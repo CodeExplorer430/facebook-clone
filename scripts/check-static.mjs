@@ -1,0 +1,114 @@
+/**
+ * Static hygiene, CSP/XSS safety, relative-path (GitHub Pages), syntax, and asset existence gate.
+ */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const IGNORE_DIRS = new Set(['.git', 'node_modules', '_site', 'test-results', 'playwright-report']);
+
+async function walk(dir, relBase = '') {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    const out = [];
+    for (const entry of entries) {
+        if (IGNORE_DIRS.has(entry.name)) continue;
+        const abs = path.join(dir, entry.name);
+        const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) out.push(...(await walk(abs, rel)));
+        else out.push({ abs, rel });
+    }
+    return out;
+}
+
+const files = await walk(ROOT_DIR);
+const errors = [];
+const referencedAssets = new Set();
+
+for (const file of files) {
+    const ext = path.extname(file.rel).toLowerCase();
+    const content = ['.html', '.css', '.js', '.mjs'].includes(ext)
+        ? await fs.readFile(file.abs, 'utf8')
+        : '';
+
+    if (ext === '.js' || ext === '.mjs') {
+        try {
+            execFileSync(process.execPath, ['--check', file.abs], { stdio: 'pipe' });
+        } catch (err) {
+            errors.push(`Syntax error in ${file.rel}: ${err.stderr?.toString() || err.message}`);
+        }
+    }
+
+    if (ext === '.html') {
+        if (/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
+            errors.push(`${file.rel}: inline <script> body forbidden`);
+        }
+        if (/\son[a-z]+\s*=/i.test(content)) {
+            errors.push(`${file.rel}: inline on* event handler forbidden`);
+        }
+        if (/(href|src)\s*=\s*["']https?:\/\//i.test(content)) {
+            errors.push(`${file.rel}: external CDN href/src forbidden`);
+        }
+        if (/(href|src)\s*=\s*["']\/(?!\/)/i.test(content)) {
+            errors.push(`${file.rel}: root-absolute path breaks GitHub Pages subpath hosting`);
+        }
+        for (const match of content.matchAll(/(?:href|src)\s*=\s*["'](\.\/[^"'#?]+)["']/g)) {
+            referencedAssets.add(match[1]);
+        }
+    }
+
+    if (file.rel.startsWith('js/') && ext === '.js') {
+        if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
+            errors.push(`${file.rel}: eval / new Function forbidden`);
+        }
+        if (/\.innerHTML\b|document\.write\s*\(/.test(content)) {
+            errors.push(`${file.rel}: unsafe innerHTML / document.write forbidden`);
+        }
+        for (const match of content.matchAll(/['"](\.\/images\/[^'"]+)['"]/g)) {
+            referencedAssets.add(match[1]);
+        }
+    }
+
+    if (ext === '.css' && file.rel !== 'css/normalize.css') {
+        if (/outline:\s*1px\s+solid\s+red/i.test(content)) {
+            errors.push(`${file.rel}: leftover debug outline found`);
+        }
+        if (/Font Awesome/i.test(content)) {
+            errors.push(`${file.rel}: legacy Font Awesome reference found`);
+        }
+    }
+}
+
+for (const asset of referencedAssets) {
+    const absAsset = path.resolve(ROOT_DIR, asset);
+    try {
+        await fs.access(absAsset);
+    } catch {
+        errors.push(`Missing referenced local asset: ${asset}`);
+    }
+}
+
+// Check total image footprint budget (< 2 MB)
+let imageBytes = 0;
+for (const file of files) {
+    if (file.rel.startsWith('images/')) {
+        const stat = await fs.stat(file.abs);
+        imageBytes += stat.size;
+    }
+}
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+if (imageBytes > MAX_IMAGE_BYTES) {
+    errors.push(`Image directory size ${(imageBytes / 1024 / 1024).toFixed(2)} MB exceeds 2.00 MB budget`);
+}
+
+if (errors.length) {
+    console.error(`[check:static] FAIL (${errors.length} issues):`);
+    for (const issue of errors) console.error(`  - ${issue}`);
+    process.exit(1);
+}
+
+console.log(
+    `[check:static] PASS — syntax, CSP/XSS hygiene, relative paths, ${referencedAssets.size} local assets, and ${(imageBytes / 1024).toFixed(0)} KB image budget verified.`
+);

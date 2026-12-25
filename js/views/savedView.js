@@ -1,0 +1,113 @@
+/**
+ * Saved Items View (#/saved): Filterable bookmarked posts, videos, and marketplace listings.
+ */
+
+import { store } from '../state/store.js';
+import { navigateTo } from '../router.js';
+import { el, formatRelativeTime } from '../utils/dom.js';
+import { iconSvg } from '../utils/icons.js';
+import { showToast } from '../components/modals.js';
+
+let savedFilter = 'all';
+
+function resolveSaved(item, state) {
+    if (item.type === 'post') {
+        const post = state.posts.find((p) => p.id === item.refId);
+        if (!post) return null;
+        const author = state.users[post.authorId];
+        return {
+            title: post.text.slice(0, 90) || 'Saved Post',
+            sub: `Post by ${author?.name || 'Facebook User'} · Saved ${formatRelativeTime(item.savedAt)}`,
+            image: post.image || author?.avatar || './images/avatars/user1.jpg',
+            route: 'feed',
+        };
+    }
+    if (item.type === 'video') {
+        const vid = state.videos.find((v) => v.id === item.refId);
+        if (!vid) return null;
+        return {
+            title: vid.title,
+            sub: `Video · ${vid.views} · Saved ${formatRelativeTime(item.savedAt)}`,
+            image: './images/stories/story2.jpg',
+            route: 'watch',
+        };
+    }
+    if (item.type === 'marketplace') {
+        const mkt = state.marketplace.find((m) => m.id === item.refId);
+        if (!mkt) return null;
+        return {
+            title: `${mkt.title} ($${mkt.price})`,
+            sub: `Marketplace · ${mkt.location}`,
+            image: mkt.image,
+            route: 'marketplace',
+        };
+    }
+    return null;
+}
+
+export function renderSavedView() {
+    const state = store.getState();
+    const resolved = state.savedItems
+        .filter((i) => savedFilter === 'all' || i.type === savedFilter)
+        .map((raw) => ({ raw, data: resolveSaved(raw, state) }))
+        .filter((entry) => entry.data);
+
+    const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Saved collections' }, [
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Saved'),
+        ...[
+            { id: 'all', label: 'All saved items' },
+            { id: 'post', label: 'Posts' },
+            { id: 'video', label: 'Videos' },
+            { id: 'marketplace', label: 'Marketplace' },
+        ].map((tab) => el('button', {
+            type: 'button',
+            className: `side-item${savedFilter === tab.id ? ' active' : ''}`,
+            onClick: () => {
+                savedFilter = tab.id;
+                store.setTheme(state.theme);
+            },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('saved', { size: 18 })),
+            el('span', {}, tab.label),
+        ])),
+    ]);
+
+    const list = resolved.length
+        ? resolved.map(({ raw, data }) => el('article', { className: 'card saved-item-card' }, [
+            el('img', { src: data.image, alt: data.title, className: 'saved-thumb', loading: 'lazy' }),
+            el('div', { style: 'flex:1;min-width:0;' }, [
+                el('h3', { style: 'font-size:16px;margin-bottom:4px;' }, data.title),
+                el('p', { className: 'search-result-meta' }, data.sub),
+                el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;' }, [
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-primary',
+                        onClick: () => navigateTo(data.route),
+                    }, 'Open'),
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-secondary',
+                        onClick: () => {
+                            store.toggleSave(raw.type, raw.refId);
+                            showToast('Removed from Saved.');
+                        },
+                    }, 'Unsave'),
+                ]),
+            ]),
+        ]))
+        : el('div', { className: 'card empty-state' }, [
+            el('h3', {}, 'No saved items'),
+            el('p', {}, 'Save posts, videos, or Marketplace listings to revisit them here.'),
+            el('button', { type: 'button', className: 'btn btn-primary', onClick: () => navigateTo('feed') }, 'Browse Feed'),
+        ]);
+
+    return el('div', { className: 'two-col-layout' }, [
+        sidebar,
+        el('div', { className: 'view-content' }, [
+            el('div', { style: 'max-width:780px;margin:0 auto;' }, [
+                el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, 'Saved Items'),
+                ...(Array.isArray(list) ? list : [list]),
+            ]),
+        ]),
+    ]);
+}

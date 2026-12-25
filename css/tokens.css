@@ -1,0 +1,94 @@
+/* Design tokens for Meta Facebook Web UI (Light & Dark modes) */
+:root {
+    /* Brand & Semantic Colors */
+    --fb-blue: #0866ff;
+    --fb-blue-hover: #0054e0;
+    --fb-blue-soft: #ebf5ff;
+    --fb-green: #42b72a;
+    --fb-green-hover: #36a420;
+    --fb-red: #e41e3f;
+    --fb-online: #31a24c;
+    --fb-warning: #f7b928;
+
+    /* Light Surfaces & Text */
+    --bg-canvas: #f0f2f5;
+    --bg-surface: #ffffff;
+    --bg-elevated: #ffffff;
+    --bg-input: #f0f2f5;
+    --bg-secondary-btn: #e4e6eb;
+    --bg-secondary-btn-hover: #d8dadf;
+    --bg-hover: rgba(0, 0, 0, 0.05);
+    --bg-active-tint: rgba(8, 102, 255, 0.1);
+    --bg-overlay: rgba(244, 244, 244, 0.8);
+    --bg-dark-backdrop: rgba(11, 11, 12, 0.86);
+
+    --text-primary: #050505;
+    --text-secondary: #65676b;
+    --text-muted: #737373;
+    --text-inverse: #ffffff;
+
+    --border-subtle: #e4e6eb;
+    --border-strong: #ced0d4;
+    --divider: #dadde1;
+
+    /* Elevation & Radii */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.1);
+    --shadow-header: 0 1px 2px rgba(0, 0, 0, 0.08);
+    --shadow-popover: 0 12px 28px 0 rgba(0, 0, 0, 0.2), 0 2px 4px 0 rgba(0, 0, 0, 0.1);
+    --shadow-chat: 0 8px 24px rgba(0, 0, 0, 0.18);
+
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 999px;
+
+    /* Layout Dimensions */
+    --header-height: 56px;
+    --sidebar-width: 300px;
+    --feed-max-width: 680px;
+
+    /* Typography */
+    --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+
+    /* Z-Index Scale */
+    --z-header: 100;
+    --z-mobile-nav: 110;
+    --z-popover: 200;
+    --z-chat: 300;
+    --z-modal: 400;
+    --z-toast: 500;
+
+    /* Motion */
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --dur-fast: 140ms;
+    --dur-med: 220ms;
+}
+
+[data-theme="dark"] {
+    --fb-blue: #2d88ff;
+    --fb-blue-hover: #4599ff;
+    --fb-blue-soft: rgba(45, 136, 255, 0.18);
+
+    --bg-canvas: #18191a;
+    --bg-surface: #242526;
+    --bg-elevated: #2c2d2e;
+    --bg-input: #3a3b3c;
+    --bg-secondary-btn: #3a3b3c;
+    --bg-secondary-btn-hover: #4e4f50;
+    --bg-hover: rgba(255, 255, 255, 0.08);
+    --bg-active-tint: rgba(45, 136, 255, 0.16);
+    --bg-overlay: rgba(11, 11, 12, 0.78);
+
+    --text-primary: #e4e6eb;
+    --text-secondary: #b0b3b8;
+    --text-muted: #8a8d91;
+
+    --border-subtle: #3a3b3c;
+    --border-strong: #4e4f50;
+    --divider: #3e4042;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-header: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow-popover: 0 12px 28px 0 rgba(0, 0, 0, 0.5), 0 2px 4px 0 rgba(0, 0, 0, 0.3);
+    --shadow-chat: 0 8px 28px rgba(0, 0, 0, 0.55);
+}

@@ -1,0 +1,12 @@
+# Runtime & OS
+.DS_Store
+Thumbs.db
+*.log
+
+# Dev & Test Artifacts
+node_modules/
+_site/
+test-results/
+playwright-report/
+.tmp/
+scratch/

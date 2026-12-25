@@ -1,0 +1,39 @@
+# Specification — 001: Facebook Web UI Vanilla Simulation
+
+- **Spec ID:** `001-facebook-ui-simulation`
+- **Status:** `VERIFIED (Gate B1 Local)`
+- **Owner:** `CodeExplorer430`
+
+## Actors
+
+1. **Visitor (Unauthenticated Demo User):** Lands on `index.html`, signs in, registers a local demo profile, or uses Demo Account quick-login.
+2. **Active User (Default: John Doe):** Browses `home.html` across all 8 views, interacts with posts/stories/friends/marketplace/groups/watch/gaming/saved/Messenger, toggles theme, and resets demo data.
+
+## Functional Requirements
+
+- **FR-001 (Login & Sign-Up):** `index.html` validates non-empty credentials with inline errors, supports password show/hide, Demo Account quick-login, Forgot Password modal, and Create New Account modal persisting a new active profile into `store` before navigating to `./home.html#/feed`.
+- **FR-002 (Persistent Shell & Hash Router):** `home.html` renders a fixed 56px header, responsive mobile bottom nav, persistent floating Messenger dock, and hash routes `#/feed`, `#/profile`, `#/profile/:userId`, `#/friends`, `#/watch`, `#/marketplace`, `#/groups`, `#/gaming`, `#/saved` with safe fallback to `#/feed`.
+- **FR-003 (Global Search):** Search bar expands and shows live typeahead across people, posts, groups, and marketplace listings; selecting a result navigates to the target view/profile.
+- **FR-004 (Header Popovers & Theme):** 9-dot Menu, Messenger inbox (with unread count), Notifications (with numeric unread badge, All/Unread filter, Mark All Read), and Account menu (Profile shortcut, Light/Dark Mode toggle persisted to `localStorage`, Reset Demo Data with confirmation, Log Out).
+- **FR-005 (Stories Rail & Viewer):** Interactive Stories rail + Create Story modal + full-screen Story Viewer with segmented progress bar, prev/next, pause/resume, keyboard arrows/Escape, quick emoji react, and Messenger reply.
+- **FR-006 (Posts CRUD & Composer):** Create/Edit Post modal supporting text (500-char counter), privacy (`public`/`friends`/`only_me`), feeling/activity, 6 colored background themes, and validated image attachment/preset. Own posts support Edit and Delete (with confirmation); any post supports Save/Unsave and Hide.
+- **FR-007 (7-Reaction Picker & Threaded Comments):** Posts support hover/keyboard 7-reaction dock (`like`, `love`, `care`, `haha`, `wow`, `sad`, `angry`) with accurate toggle/switch counts, expandable comment threads, nested replies, comment likes, and delete own comment.
+- **FR-008 (Profile View):** Cover photo, avatar, inline bio editor (self) or Friend/Message controls (others), and tabs: Posts, About, Friends, Photos (with lightbox).
+- **FR-009 (Friends Hub):** Filterable Home / Friend Requests / Suggestions / All Friends views with deterministic state machine (`none -> pending_sent`, `incoming -> friends | declined`, `friends -> none` with confirmation).
+- **FR-010 (Watch / Video):** Category filters and interactive vanilla Canvas-animated video cards with play/pause, scrubber, mute, and react/comment/save/share.
+- **FR-011 (Marketplace):** Category/search/price filters, listing detail modal, "Message Seller" wired to Messenger dock, Save listing, and Create Listing modal.
+- **FR-012 (Groups):** Your Feed, Discover, Your Groups tabs, Join/Leave state toggles, and compose post into a joined group.
+- **FR-013 (Gaming):** Featured banner, category filters, and playable vanilla JS Memory Match mini-game modal persisting best move score.
+- **FR-014 (Saved):** Aggregated saved posts, videos, and marketplace listings with category filter and Unsave action.
+- **FR-015 (Floating Messenger Chat Dock):** Persistent bottom-right chat windows (up to 3 desktop / 1 mobile), minimize to avatar bubble, send text or thumbs-up, typing indicator, and contextual simulated friend reply.
+
+## Non-Functional Requirements
+
+- **NFR-001 (Zero Runtime Dependencies):** Strictly vanilla HTML5, CSS3, ES modules; zero external CDN requests.
+- **NFR-002 (GitHub Pages Subpath Safety):** Strictly relative paths (`./...`) verified statically and under `/facebook-clone/` subpath in E2E.
+- **NFR-003 (Security & XSS):** Strict CSP (`script-src 'self'`), zero inline scripts/`on*` handlers, text rendered via `textContent`, strict image URL scheme allowlist.
+- **NFR-004 (Modularity):** All handwritten first-party source files strictly `< 500` physical lines (warn `> 400`).
+- **NFR-005 (Performance):** Optimized local JPEGs (`< 2 MB` total), `loading="lazy"` + `decoding="async"` on below-the-fold media.
+- **NFR-006 (Accessibility — WCAG 2.2 AA Target):** Keyboard focusable controls, visible focus rings, `role="dialog"` + `aria-modal="true"` + focus trap + `Escape` close, alt text on all images, accessible names on all icon buttons.
+- **NFR-007 (Responsiveness):** Zero horizontal overflow (`scrollWidth <= clientWidth`) at `1440×900`, `900×900`, and `390×844`.
+- **NFR-008 (Resilience):** Corrupt `localStorage` JSON or mismatched schema version cleanly recovers to seed data; negative/XSS inputs never crash or execute scripts.

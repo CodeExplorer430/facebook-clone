@@ -1,0 +1,137 @@
+/* Stories Rail & Create Story Card */
+.stories-wrap {
+    position: relative;
+}
+
+.stories-rail {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 6px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.stories-rail::-webkit-scrollbar {
+    display: none;
+}
+
+.story-tile {
+    position: relative;
+    width: 116px;
+    height: 204px;
+    flex: 0 0 116px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-card);
+    scroll-snap-align: start;
+    text-align: left;
+}
+
+.story-tile:hover .story-bg {
+    transform: scale(1.04);
+}
+
+.story-bg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--dur-med) var(--ease-standard);
+}
+
+.story-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.04) 45%, rgba(0, 0, 0, 0.72) 100%);
+}
+
+.story-tile-avatar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+}
+
+.story-tile-name {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.create-story-tile .story-bg {
+    height: 146px;
+}
+
+.create-story-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 58px;
+    background: var(--bg-surface);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.create-story-plus {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--fb-blue);
+    color: #fff;
+    border: 4px solid var(--bg-surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Sponsored Cards (Feed Right Sidebar) */
+.sponsored-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+}
+
+.sponsored-card:hover {
+    background: var(--bg-hover);
+    text-decoration: none;
+}
+
+.sponsored-card img {
+    width: 112px;
+    height: 82px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+}
+
+.sponsored-card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.sponsored-card p {
+    font-size: 12px;
+    color: var(--text-secondary);
+}

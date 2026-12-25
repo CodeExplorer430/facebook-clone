@@ -1,0 +1,232 @@
+/* Login & Account Creation Page Styles */
+.login-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-canvas);
+}
+
+.login-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 20px 72px;
+}
+
+.login-wrapper {
+    width: 100%;
+    max-width: 980px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 48px;
+}
+
+.login-brand {
+    flex: 1;
+    max-width: 500px;
+}
+
+.login-wordmark {
+    width: 280px;
+    height: auto;
+    margin-bottom: 16px;
+}
+
+.login-tagline {
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1.22;
+    color: var(--text-primary);
+}
+
+.login-demo-banner {
+    margin-top: 20px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--fb-blue-soft);
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.45;
+    border-left: 3px solid var(--fb-blue);
+}
+
+.login-panel {
+    width: 396px;
+    flex-shrink: 0;
+}
+
+.login-card {
+    background: var(--bg-surface);
+    border-radius: var(--radius-md);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 16px rgba(0, 0, 0, 0.1);
+    padding: 18px 16px 24px;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.login-field {
+    position: relative;
+}
+
+.login-field input {
+    width: 100%;
+    height: 52px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 16px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.login-field input:focus {
+    outline: none;
+    border-color: var(--fb-blue);
+    box-shadow: 0 0 0 2px var(--fb-blue-soft);
+}
+
+.login-field input[aria-invalid="true"] {
+    border-color: var(--fb-red);
+}
+
+.password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.password-toggle:hover {
+    background: var(--bg-hover);
+}
+
+.login-error-box {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(228, 30, 63, 0.1);
+    border: 1px solid rgba(228, 30, 63, 0.35);
+    color: var(--fb-red);
+    font-size: 13px;
+    text-align: left;
+}
+
+.btn-login-submit {
+    height: 48px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.btn-demo-login {
+    height: 40px;
+    font-size: 14px;
+}
+
+.login-forgot {
+    text-align: center;
+    font-size: 14px;
+    color: var(--fb-blue);
+    padding: 4px 0;
+}
+
+.login-signup-row {
+    text-align: center;
+    padding-top: 6px;
+}
+
+.btn-create-account {
+    height: 48px;
+    padding: 0 20px;
+    font-size: 17px;
+}
+
+.create-page-note {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.create-page-note a {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+/* Sign-up Modal Form */
+.signup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.signup-dob-grid,
+.signup-gender-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.signup-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 10px 0 4px;
+}
+
+.gender-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* Footer */
+.login-footer {
+    background: var(--bg-surface);
+    padding: 20px 16px 28px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.login-footer-inner {
+    max-width: 980px;
+    margin: 0 auto;
+}
+
+.footer-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12px;
+}
+
+.footer-list a {
+    color: var(--text-muted);
+}
+
+.footer-list a.active {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.login-copyright {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+}

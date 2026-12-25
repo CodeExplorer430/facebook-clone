@@ -1,0 +1,42 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: File-size policy gate
+        run: npm run check:sizes
+
+      - name: Static hygiene, CSP & subpath asset gate
+        run: npm run check:static
+
+      - name: Unit & negative-path tests
+        run: npm run test:unit
+
+      - name: Install dev-only Playwright Core and Chromium
+        run: npm ci && npx playwright-core install chromium
+
+      - name: E2E, subpath, responsive & accessibility tests
+        run: npm run test:e2e
