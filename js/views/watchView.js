@@ -15,34 +15,43 @@ function formatSec(sec) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function drawFrame(canvas, video, tSec, playing) {
+function drawFrame(canvas, video, tSec, playing, thumbImg) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const { width: w, height: h } = canvas;
-    const [c1, c2, c3] = video.palette || ['#0866ff', '#00c6ff', '#111827'];
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, c3);
-    grad.addColorStop(0.55, c1);
-    grad.addColorStop(1, c2);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
 
-    // Animated ambient waves
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    for (let i = 0; i < 4; i += 1) {
-        const cx = ((tSec * 45 + i * 170) % (w + 160)) - 80;
-        const cy = h * 0.45 + Math.sin(tSec * 1.4 + i) * 34;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 46 + i * 12, 0, Math.PI * 2);
-        ctx.fill();
+    if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+        const zoom = playing ? 1.04 + Math.sin(tSec * 0.45) * 0.035 : 1.0;
+        const imgAspect = thumbImg.naturalWidth / thumbImg.naturalHeight;
+        const boxAspect = w / h;
+        let dw = w * zoom;
+        let dh = h * zoom;
+        if (imgAspect > boxAspect) dw = dh * imgAspect;
+        else dh = dw / imgAspect;
+        const panX = playing ? Math.sin(tSec * 0.35) * 14 : 0;
+        ctx.drawImage(thumbImg, (w - dw) / 2 + panX, (h - dh) / 2, dw, dh);
+    } else {
+        const [c1, c2, c3] = video.palette || ['#0866ff', '#00c6ff', '#111827'];
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, c3);
+        grad.addColorStop(0.55, c1);
+        grad.addColorStop(1, c2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
     }
 
+    const scrim = ctx.createLinearGradient(0, h * 0.48, 0, h);
+    scrim.addColorStop(0, 'rgba(0,0,0,0)');
+    scrim.addColorStop(1, 'rgba(0,0,0,0.78)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, h * 0.48, w, h * 0.52);
+
     ctx.fillStyle = '#ffffff';
-    ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText(video.title.slice(0, 44), 24, h - 78);
-    ctx.font = '500 14px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(playing ? 'Playing simulated video stream' : 'Paused — press Play to preview', 24, h - 54);
+    ctx.font = '600 20px system-ui, sans-serif';
+    ctx.fillText(video.title.slice(0, 48), 20, h - 76);
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillText(playing ? 'Playing video preview' : 'Paused — press Play to watch', 20, h - 54);
 }
 
 export function renderWatchView() {
@@ -79,6 +88,9 @@ export function renderWatchView() {
         let currentSec = 0;
 
         const canvas = el('canvas', { className: 'video-canvas', width: '640', height: '360' });
+        const thumbImg = new Image();
+        thumbImg.onload = () => drawFrame(canvas, vid, currentSec, playing, thumbImg);
+        if (vid.thumbnail) thumbImg.src = vid.thumbnail;
         const timeLabel = el('span', { style: 'font-size:12px;min-width:74px;' }, `0:00 / ${formatSec(vid.durationSec)}`);
         const scrubber = el('input', {
             type: 'range',
@@ -108,7 +120,7 @@ export function renderWatchView() {
         playBtn.addEventListener('click', () => {
             playing = !playing;
             updatePlayIcon();
-            drawFrame(canvas, vid, currentSec, playing);
+            drawFrame(canvas, vid, currentSec, playing, thumbImg);
         });
 
         muteBtn.addEventListener('click', () => {
@@ -120,16 +132,16 @@ export function renderWatchView() {
         scrubber.addEventListener('input', () => {
             currentSec = Number(scrubber.value);
             timeLabel.textContent = `${formatSec(currentSec)} / ${formatSec(vid.durationSec)}`;
-            drawFrame(canvas, vid, currentSec, playing);
+            drawFrame(canvas, vid, currentSec, playing, thumbImg);
         });
 
-        drawFrame(canvas, vid, 0, false);
+        drawFrame(canvas, vid, 0, false, thumbImg);
         const interval = setInterval(() => {
             if (!playing) return;
             currentSec = (currentSec + 0.25) % vid.durationSec;
             scrubber.value = String(Math.floor(currentSec));
             timeLabel.textContent = `${formatSec(currentSec)} / ${formatSec(vid.durationSec)}`;
-            drawFrame(canvas, vid, currentSec, true);
+            drawFrame(canvas, vid, currentSec, true, thumbImg);
         }, 250);
         timers.push(interval);
 

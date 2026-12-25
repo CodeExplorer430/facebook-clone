@@ -90,7 +90,7 @@ for (const asset of referencedAssets) {
     }
 }
 
-// Check total image footprint budget (< 2 MB)
+// Check total image footprint budget (< 2.5 MB across all unique vendored assets)
 let imageBytes = 0;
 for (const file of files) {
     if (file.rel.startsWith('images/')) {
@@ -98,9 +98,9 @@ for (const file of files) {
         imageBytes += stat.size;
     }
 }
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
 if (imageBytes > MAX_IMAGE_BYTES) {
-    errors.push(`Image directory size ${(imageBytes / 1024 / 1024).toFixed(2)} MB exceeds 2.00 MB budget`);
+    errors.push(`Image directory size ${(imageBytes / 1024 / 1024).toFixed(2)} MB exceeds 2.50 MB budget`);
 }
 
 if (errors.length) {

@@ -10,37 +10,40 @@ import { openModal, showToast } from './../components/modals.js';
 
 let gamingTab = 'for_you';
 
-function drawGameplayCanvas(canvas, stream, frame) {
+function drawGameplayCanvas(canvas, stream, frame, thumbImg) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const { width: w, height: h } = canvas;
-    const [c1, c2, c3] = stream.palette || ['#0f172a', '#2563eb', '#38bdf8'];
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, c1);
-    grad.addColorStop(0.6, c2);
-    grad.addColorStop(1, c3);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
 
-    // Subtle HUD grid & dynamic radar rings representing live gameplay motion
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 4; i += 1) {
-        const radius = ((frame * 2 + i * 55) % 220) + 18;
-        ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.48, radius, 0, Math.PI * 2);
-        ctx.stroke();
+    if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+        const zoom = 1.04 + Math.sin(frame * 0.05) * 0.03;
+        const imgAspect = thumbImg.naturalWidth / thumbImg.naturalHeight;
+        const boxAspect = w / h;
+        let dw = w * zoom;
+        let dh = h * zoom;
+        if (imgAspect > boxAspect) dw = dh * imgAspect;
+        else dh = dw / imgAspect;
+        const panX = Math.sin(frame * 0.03) * 12;
+        ctx.drawImage(thumbImg, (w - dw) / 2 + panX, (h - dh) / 2, dw, dh);
+    } else {
+        const [c1, c2, c3] = stream.palette || ['#0f172a', '#2563eb', '#38bdf8'];
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(0.6, c2);
+        grad.addColorStop(1, c3);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
     }
 
-    // Minimal stream HUD bar
-    ctx.fillStyle = 'rgba(0,0,0,0.52)';
-    ctx.fillRect(16, h - 66, w - 32, 50);
+    // Minimal dark stream HUD bar
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
+    ctx.fillRect(14, h - 64, w - 28, 50);
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 16px system-ui, sans-serif';
-    ctx.fillText(stream.title.slice(0, 52), 28, h - 42);
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.fillText(stream.title.slice(0, 52), 26, h - 41);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.font = '500 13px system-ui, sans-serif';
-    ctx.fillText(`${stream.streamer} · ${stream.game} · ${stream.viewers}`, 28, h - 24);
+    ctx.fillText(`${stream.streamer} · ${stream.game} · ${stream.viewers}`, 26, h - 22);
 }
 
 function openStreamModal(streamId) {
@@ -127,11 +130,15 @@ function openStreamModal(streamId) {
         ]),
     ]);
 
+    const thumbImg = new Image();
+    thumbImg.onload = () => drawGameplayCanvas(canvas, initialStream, frame, thumbImg);
+    if (initialStream.thumbnail) thumbImg.src = initialStream.thumbnail;
+
     syncStreamUI();
-    drawGameplayCanvas(canvas, initialStream, 0);
+    drawGameplayCanvas(canvas, initialStream, 0, thumbImg);
     timer = setInterval(() => {
         frame += 1;
-        drawGameplayCanvas(canvas, initialStream, frame);
+        drawGameplayCanvas(canvas, initialStream, frame, thumbImg);
     }, 120);
 
     openModal({

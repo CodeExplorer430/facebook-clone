@@ -7,7 +7,7 @@ import { createPostsSeed } from './seedPosts.js';
 import { createGroupsAndWatchSeed } from './seedGroupsWatch.js';
 import { createMarketAndGamingSeed } from './seedMarketGaming.js';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export function createSeedState(now = Date.now()) {
     return {

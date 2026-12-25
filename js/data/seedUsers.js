@@ -83,8 +83,8 @@ export function createUsersAndStoriesSeed(now) {
             user7: {
                 id: 'user7',
                 name: 'David Wilson',
-                avatar: './images/avatars/group2.jpg',
-                cover: './images/stories/story3.jpg',
+                avatar: './images/avatars/user7.jpg',
+                cover: './images/posts/baguio-pines.jpg',
                 bio: 'Road cycling, mechanical watches, and backyard BBQ.',
                 work: 'Architect at Atelier Sol',
                 location: 'Davao City, Philippines',
@@ -95,8 +95,8 @@ export function createUsersAndStoriesSeed(now) {
             user8: {
                 id: 'user8',
                 name: 'Bianca Reyes',
-                avatar: './images/avatars/user2.jpg',
-                cover: './images/stories/story2.jpg',
+                avatar: './images/avatars/user8.jpg',
+                cover: './images/posts/cookies.jpg',
                 bio: 'Pastry baker & weekend plant mom.',
                 work: 'Founder at Flour & Fig Bakehouse',
                 location: 'Alabang, Muntinlupa',
@@ -107,8 +107,8 @@ export function createUsersAndStoriesSeed(now) {
             user9: {
                 id: 'user9',
                 name: 'Marcus Lim',
-                avatar: './images/avatars/user3.jpg',
-                cover: './images/sponsored/ad1.jpg',
+                avatar: './images/avatars/user9.jpg',
+                cover: './images/gaming/esports-arena.jpg',
                 bio: 'Esports shoutcaster and custom PC builder.',
                 work: 'Broadcast Producer at ArenaLive',
                 location: 'San Juan, Metro Manila',
@@ -119,8 +119,8 @@ export function createUsersAndStoriesSeed(now) {
             user10: {
                 id: 'user10',
                 name: 'Hannah Park',
-                avatar: './images/avatars/user4.jpg',
-                cover: './images/stories/story1.jpg',
+                avatar: './images/avatars/user10.jpg',
+                cover: './images/posts/golden-wall.jpg',
                 bio: 'Film photography on 35mm and slow travel journals.',
                 work: 'Editorial Photographer',
                 location: 'Baguio City, Philippines',
@@ -148,7 +148,7 @@ export function createUsersAndStoriesSeed(now) {
                 createdAt: now - 1 * H,
                 slides: [
                     { image: './images/stories/story1.jpg', caption: 'Saturday morning pour-over by the window before the city wakes up.' },
-                    { image: './images/sponsored/ad2.jpg', caption: 'Afternoon sketchbook session at Salcedo Park.' },
+                    { image: './images/posts/golden-wall.jpg', caption: 'Afternoon sketchbook session in golden light.' },
                 ],
             },
             {
@@ -157,7 +157,7 @@ export function createUsersAndStoriesSeed(now) {
                 viewed: false,
                 createdAt: now - 3 * H,
                 slides: [
-                    { image: './images/stories/story2.jpg', caption: 'Wrapped up a crisp 10K morning run — legs survived!' },
+                    { image: './images/posts/running-10k.jpg', caption: 'Wrapped up a crisp 10K morning run — legs survived!' },
                 ],
             },
             {
@@ -166,7 +166,7 @@ export function createUsersAndStoriesSeed(now) {
                 viewed: false,
                 createdAt: now - 4 * H,
                 slides: [
-                    { image: './images/stories/story3.jpg', caption: 'Fresh batch of cardamom buns just out of the oven.' },
+                    { image: './images/posts/cookies.jpg', caption: 'Fresh batch of brown-butter cookies just out of the oven.' },
                 ],
             },
             {
@@ -175,7 +175,7 @@ export function createUsersAndStoriesSeed(now) {
                 viewed: false,
                 createdAt: now - 6 * H,
                 slides: [
-                    { image: './images/sponsored/ad1.jpg', caption: 'Pre-show mic check for tonight\'s regional finals stream!' },
+                    { image: './images/gaming/esports-arena.jpg', caption: 'Pre-show mic check for tonight\'s regional finals stream!' },
                 ],
             },
             {
@@ -184,7 +184,7 @@ export function createUsersAndStoriesSeed(now) {
                 viewed: true,
                 createdAt: now - 9 * H,
                 slides: [
-                    { image: './images/stories/story1.jpg', caption: 'New vinyl finds from Cubao Expo.' },
+                    { image: './images/posts/vinyl-records.jpg', caption: 'New vinyl finds from Cubao Expo.' },
                 ],
             },
         ],

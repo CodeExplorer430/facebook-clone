@@ -17,11 +17,29 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 1 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 2 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 2);
+    assert.equal(s2.getState().schemaVersion, 3);
     assert.ok(s2.getState().posts.length >= 8);
     assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
+});
+
+test('seed media assets are unique and context-matched with zero duplicates per section', () => {
+    const state = createStore(createMemoryStorage()).getState();
+    const userAvatars = Object.values(state.users).map((u) => u.avatar);
+    assert.equal(new Set(userAvatars).size, userAvatars.length, 'Every user must have a unique avatar');
+
+    const marketImgs = state.marketplace.map((m) => m.image);
+    assert.equal(new Set(marketImgs).size, marketImgs.length, 'Every Marketplace listing must have a unique photo');
+
+    const gamingThumbs = state.gamingStreams.map((g) => g.thumbnail);
+    assert.equal(new Set(gamingThumbs).size, gamingThumbs.length, 'Every Gaming stream must have a unique thumbnail');
+
+    const watchThumbs = state.videos.map((v) => v.thumbnail);
+    assert.equal(new Set(watchThumbs).size, watchThumbs.length, 'Every Watch video must have a unique thumbnail');
+
+    const postImgs = state.posts.map((p) => p.image).filter(Boolean);
+    assert.equal(new Set(postImgs).size, postImgs.length, 'Every photo Feed post must have a unique photo');
 });
 
 test('survives localStorage quota errors without crashing', () => {

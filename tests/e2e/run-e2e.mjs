@@ -184,8 +184,10 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await capture(page, '04-feed-dark-chat');
 
-    // 7. Marketplace Apparel category populated + Create Listing pre-selects Apparel + native upload
+    // 7. Marketplace All ("Today's Picks") + Apparel creation with native upload
     await page.goto(`${baseUrl}/home.html#/marketplace`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Marketplace All');
+    await capture(page, '05a-marketplace-all');
     await page.click('.view-sidebar button:has-text("Apparel")');
     assert.ok(await page.locator('.listing-card').count() >= 2, 'Apparel category must have realistic seeded listings');
     await page.click('#open-create-listing-btn');
@@ -203,6 +205,7 @@ try {
     await page.goto(`${baseUrl}/home.html#/gaming`, { waitUntil: 'networkidle' });
     const gamingText = await page.locator('#app-main').textContent();
     assert.ok(!gamingText.includes('Memory Match'), 'AI-slop Memory Match Studio must be removed');
+    await capture(page, '06a-gaming-hub');
     await page.click('#watch-featured-stream-btn');
     await page.waitForSelector('.stream-chat-panel');
     await page.fill('.stream-chat-panel input', 'What a clutch play!');
@@ -211,11 +214,13 @@ try {
     await capture(page, '06-gaming-stream');
     await page.keyboard.press('Escape');
 
-    // 9. Remaining routes
+    // 9. Watch Video Feed + remaining routes
+    await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(250);
+    await capture(page, '06b-watch-feed');
     for (const [route, heading] of [
         ['#/profile', 'John Doe'],
         ['#/friends', 'Friends'],
-        ['#/watch', 'Video'],
         ['#/groups', 'Groups'],
         ['#/saved', 'Saved'],
     ]) {

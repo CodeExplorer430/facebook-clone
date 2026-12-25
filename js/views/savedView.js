@@ -28,7 +28,7 @@ function resolveSaved(item, state) {
         return {
             title: vid.title,
             sub: `Video · ${vid.views} · Saved ${formatRelativeTime(item.savedAt)}`,
-            image: './images/stories/story2.jpg',
+            image: vid.thumbnail || './images/watch/ramen.jpg',
             route: 'watch',
         };
     }

@@ -23,15 +23,25 @@
 6. **Ultra-Realistic Populated Demo Dataset (`SCHEMA_VERSION = 2`):**
    - Split cleanly across `js/data/seedUsers.js`, `seedPosts.js`, `seedGroupsWatch.js`, and `seedMarketGaming.js` (10 users, 8 rich everyday posts with comments/replies, 5 multi-slide stories, 10 Marketplace listings across 5 categories, 5 Groups, 5 Watch videos, 6 Gaming streams/clips, 5 Notifications, 3 Messenger threads).
 
+## Summary of Spec 003 Media Realism Pass
+
+1. **32 Free-Licensed, Visually Verified Local Photos (`images/`, `images/CREDITS.md`):**
+   - Sourced free-licensed Wikimedia Commons & Openverse photography, compressed locally via ImageMagick `convert` (`1,309 KB` total across all 59 local assets; zero external runtime network requests), visually audited via contact sheets, and attributed in `images/CREDITS.md`.
+   - Zero duplicates per section (enforced by automated unit test): 10 unique user avatars, 10 exact-match Marketplace product photos, 6 unique Gaming stream photos, 5 unique Watch video thumbnails, unique photo Feed posts, matched Group covers, and matched Sponsored ads.
+2. **Photo-Backed Animated Watch & Gaming Players (`js/views/watchView.js`, `js/views/gamingView.js`):**
+   - Upgraded HTML5 Canvas players to render each video/stream's real matched photograph with smooth animated pan/zoom motion and dark bottom HUD scrim.
+3. **Auto-Upgrading Browser State (`SCHEMA_VERSION = 3`):**
+   - Reloading auto-refreshes cached browser `localStorage` to v3 with all matched assets.
+
 ## Verification Matrix (Gate B1)
 
 | Check | Command | Result | Evidence |
 |---|---|---|---|
 | Impeccable Slop & Contrast Detector | `impeccable detect --json .` | PASS | `[]` (exit 0; 0 warnings, 0 advisories). |
 | Source File Size Policy | `npm run check:sizes` | PASS | 50 source files inspected (1 vendor exception: `css/normalize.css`); 0 failures (>500), 0 warnings (>400). |
-| Static Hygiene, CSP & Subpath | `npm run check:static` | PASS | Valid JS syntax (`node --check`), 0 inline scripts/`on*`, 0 external CDNs, 0 unsafe sinks, strictly relative paths, 29 local assets, 463 KB image budget. |
-| Unit & Negative-Path Tests | `npm run test:unit` | PASS | 9/9 passed (0 warnings): schema v1→v2 upgrade, corrupt storage/quota recovery, XSS plain-text preservation, 7-reaction math, Marketplace Apparel/condition/upload, Gaming follow/chat, router fallback. |
-| E2E, Subpath, Responsive & A11y | `npm run test:e2e` | PASS | Tested under `/facebook-clone/` subpath: real linear `page.mouse.move` into reaction dock, native `setInputFiles` upload in Create Post & Marketplace `Apparel`, visible comments, Gaming Live Stream modal + chat, Dark Mode + reload, all 8 views, zero horizontal overflow at `1440px`/`900px`/`390px`, 0 console/page/network errors. |
+| Static Hygiene, CSP & Subpath | `npm run check:static` | PASS | Valid JS syntax (`node --check`), 0 inline scripts/`on*`, 0 external CDNs, 0 unsafe sinks, strictly relative paths, 59 verified local assets, 1,309 KB image footprint (<2.5 MB budget). |
+| Unit & Negative-Path Tests | `npm run test:unit` | PASS | 10/10 passed (0 warnings), including strict zero-duplicate media uniqueness test across Users, Marketplace, Gaming, Watch, and Posts. |
+| E2E, Subpath, Responsive & A11y | `npm run test:e2e` | PASS | Tested under `/facebook-clone/` subpath: real linear `page.mouse.move` into reaction dock, native `setInputFiles` upload in Create Post & Marketplace `Apparel`, visible comments, Gaming Live Stream modal + chat, Watch video feed, Dark Mode + reload, all 8 views, zero horizontal overflow at `1440px`/`900px`/`390px`, 0 console/page/network errors. |
 | Hosted CI & GitHub Pages Deploy | `.github/workflows/*.yml` | NOT VERIFIED (Held) | Held at Gate B1 pending human authorization. |
 
 ## Next Safe Action
