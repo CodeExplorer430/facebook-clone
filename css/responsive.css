@@ -86,6 +86,11 @@
         padding: 16px 12px 32px;
     }
 
+    .gaming-featured-card,
+    .stream-modal-layout {
+        grid-template-columns: 1fr;
+    }
+
     .search-shell {
         width: 160px;
     }

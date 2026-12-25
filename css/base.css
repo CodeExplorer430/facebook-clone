@@ -43,6 +43,12 @@ select {
     font-family: inherit;
     font-size: inherit;
     color: inherit;
+    caret-color: var(--fb-blue);
+}
+
+::selection {
+    background: var(--fb-blue-soft);
+    color: var(--text-primary);
 }
 
 button {
@@ -305,15 +311,29 @@ img {
 }
 
 /* Form Controls */
+.field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
 .field-input,
 .field-textarea,
 .field-select {
     width: 100%;
+    max-width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     background: var(--bg-surface);
     color: var(--text-primary);
+}
+
+.field-textarea {
+    resize: vertical;
+    min-height: 78px;
 }
 
 .field-input:focus,

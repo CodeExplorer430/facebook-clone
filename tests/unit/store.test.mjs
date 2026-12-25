@@ -17,9 +17,11 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 999 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 1 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 1);
+    assert.equal(s2.getState().schemaVersion, 2);
+    assert.ok(s2.getState().posts.length >= 8);
+    assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
 });
 
 test('survives localStorage quota errors without crashing', () => {
@@ -119,6 +121,27 @@ test('comments, nested replies, friendship state machine, messenger, and reset w
     s.sendMessage('user2', 'Hello Sarah!');
     s.receiveSimulatedReply('user2');
     assert.ok(s.getState().threads.user2.messages.length >= 3);
+
+    // Marketplace listing with condition & data:image upload + Gaming stream follow/chat
+    const listingRes = s.createListing({
+        title: 'Denim Jacket',
+        price: 55,
+        category: 'Apparel',
+        condition: 'New',
+        location: 'Makati',
+        image: 'data:image/jpeg;base64,/9j/4AAQ',
+    });
+    assert.equal(listingRes.ok, true);
+    assert.equal(s.getState().marketplace[0].category, 'Apparel');
+    assert.equal(s.getState().marketplace[0].condition, 'New');
+
+    const stream0 = s.getState().gamingStreams[0];
+    const wasFollowing = stream0.following;
+    s.toggleFollowStreamer(stream0.id);
+    assert.equal(s.getState().gamingStreams[0].following, !wasFollowing);
+    const chatCount = s.getState().gamingStreams[0].chat.length;
+    s.sendStreamChat(stream0.id, 'GGs!');
+    assert.equal(s.getState().gamingStreams[0].chat.length, chatCount + 1);
 
     // Theme + Reset Demo Data
     s.toggleTheme();

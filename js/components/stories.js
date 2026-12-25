@@ -6,15 +6,16 @@ import { store } from '../state/store.js';
 import { el, clear, avatarEl, formatRelativeTime, trapFocus } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from './modals.js';
-
-const STORY_TEMPLATES = [
-    { label: 'Golden Hour', src: './images/stories/story1.jpg' },
-    { label: 'Mountain View', src: './images/stories/story2.jpg' },
-    { label: 'Studio Vibes', src: './images/stories/story3.jpg' },
-];
+import { createImageUploader } from './imageUploader.js';
 
 export function openCreateStoryModal() {
-    let selectedImg = STORY_TEMPLATES[0].src;
+    const uploader = createImageUploader({
+        initialValue: './images/stories/story1.jpg',
+        label: 'Upload Story Photo',
+        subtitle: 'Choose a photo from your device or drag and drop',
+        inputId: 'story-photo-file-input',
+    });
+
     const captionInput = el('input', {
         type: 'text',
         className: 'field-input',
@@ -23,32 +24,16 @@ export function openCreateStoryModal() {
         'aria-label': 'Story caption',
     });
 
-    const preview = el('img', {
-        src: selectedImg,
-        alt: 'Story preview',
-        style: 'width:100%;height:220px;object-fit:cover;border-radius:8px;margin-bottom:10px;',
-    });
-
     const form = el('form', {
         className: 'login-form',
         onSubmit: (event) => {
             event.preventDefault();
-            store.addStory({ caption: captionInput.value, image: selectedImg });
+            store.addStory({ caption: captionInput.value, image: uploader.getValue() || './images/stories/story2.jpg' });
             closeModal();
             showToast('Story published for 24 hours.');
         },
     }, [
-        preview,
-        el('div', { className: 'feed-filter-pills' }, STORY_TEMPLATES.map((tpl) =>
-            el('button', {
-                type: 'button',
-                className: 'pill',
-                onClick: () => {
-                    selectedImg = tpl.src;
-                    preview.src = tpl.src;
-                },
-            }, tpl.label)
-        )),
+        uploader.node,
         captionInput,
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
     ]);

@@ -1,12 +1,16 @@
 /**
- * Marketplace View (#/marketplace): Browse, filter, view listing details,
- * message seller via Messenger Chat Dock, save items, and create new listings.
+ * Marketplace View (#/marketplace): Browse 5 categories, search, view details,
+ * message seller via Messenger Chat Dock, save items, and create listings with native photo upload.
  */
 
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from '../components/modals.js';
+import { createImageUploader } from '../components/imageUploader.js';
+
+const MARKET_CATEGORIES = ['All', 'Electronics', 'Home', 'Hobbies', 'Apparel', 'Vehicles'];
+const ITEM_CONDITIONS = ['New', 'Used - Like New', 'Used - Good', 'Used - Fair'];
 
 let selectedCategory = 'All';
 let marketSearch = '';
@@ -26,6 +30,7 @@ function openListingDetailModal(item) {
             el('div', { className: 'listing-price', style: 'font-size:22px;' }, `$${item.price}`),
             el('h3', { style: 'font-size:18px;margin:4px 0;' }, item.title),
             el('p', { className: 'listing-location' }, `${item.category} · ${item.location}`),
+            item.condition ? el('span', { className: 'listing-condition-badge' }, item.condition) : null,
         ]),
         el('p', { style: 'line-height:1.5;' }, item.description),
         el('div', { className: 'post-author-row' }, [
@@ -62,36 +67,104 @@ function openListingDetailModal(item) {
 }
 
 function openCreateListingModal() {
-    const titleInput = el('input', { type: 'text', className: 'field-input', placeholder: 'Item title', required: true, 'aria-label': 'Item title' });
-    const priceInput = el('input', { type: 'number', min: '0', className: 'field-input', placeholder: 'Price (USD)', required: true, 'aria-label': 'Price' });
-    const categorySel = el('select', { className: 'field-select', 'aria-label': 'Category' }, ['Electronics', 'Home', 'Hobbies', 'Apparel'].map((c) => el('option', { value: c }, c)));
-    const locationInput = el('input', { type: 'text', className: 'field-input', value: 'Manila, Philippines', 'aria-label': 'Location' });
-    const descInput = el('textarea', { className: 'field-textarea', rows: '3', placeholder: 'Condition and details...', 'aria-label': 'Description' });
+    const defaultCategory = selectedCategory !== 'All' ? selectedCategory : 'Electronics';
+    const errorBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
+
+    const uploader = createImageUploader({
+        label: 'Add Listing Photo',
+        subtitle: 'Upload a photo from your device or drag and drop',
+        inputId: 'listing-photo-file-input',
+    });
+
+    const titleInput = el('input', {
+        id: 'listing-title-input',
+        type: 'text',
+        className: 'field-input',
+        placeholder: 'e.g., Vintage Denim Jacket (Size M)',
+        required: true,
+    });
+    const priceInput = el('input', {
+        id: 'listing-price-input',
+        type: 'number',
+        min: '0',
+        step: '1',
+        className: 'field-input',
+        placeholder: '45',
+        required: true,
+    });
+    const categorySel = el('select', { id: 'listing-category-select', className: 'field-select' },
+        MARKET_CATEGORIES.filter((c) => c !== 'All').map((c) => el('option', { value: c }, c))
+    );
+    categorySel.value = defaultCategory;
+
+    const conditionSel = el('select', { id: 'listing-condition-select', className: 'field-select' },
+        ITEM_CONDITIONS.map((c) => el('option', { value: c }, c))
+    );
+
+    const locationInput = el('input', {
+        id: 'listing-location-input',
+        type: 'text',
+        className: 'field-input',
+        value: 'Makati, Metro Manila',
+    });
+    const descInput = el('textarea', {
+        id: 'listing-desc-input',
+        className: 'field-textarea',
+        rows: '3',
+        placeholder: 'Describe condition, sizing, meetup or shipping details...',
+    });
 
     const form = el('form', {
         className: 'login-form',
+        novalidate: true,
         onSubmit: (event) => {
             event.preventDefault();
+            errorBox.classList.add('hidden');
+            if (!titleInput.value.trim()) {
+                errorBox.textContent = 'Please enter a title for your listing.';
+                errorBox.classList.remove('hidden');
+                titleInput.focus();
+                return;
+            }
+            if (priceInput.value === '' || Number(priceInput.value) < 0) {
+                errorBox.textContent = 'Please enter a valid non-negative price.';
+                errorBox.classList.remove('hidden');
+                priceInput.focus();
+                return;
+            }
+            const chosenCategory = categorySel.value;
             const res = store.createListing({
                 title: titleInput.value,
                 price: priceInput.value,
-                category: categorySel.value,
+                category: chosenCategory,
+                condition: conditionSel.value,
                 location: locationInput.value,
                 description: descInput.value,
+                image: uploader.getValue(),
             });
             if (!res.ok) {
-                showToast(res.error);
+                errorBox.textContent = res.error;
+                errorBox.classList.remove('hidden');
                 return;
             }
+            selectedCategory = chosenCategory;
             closeModal();
-            showToast('New Marketplace listing published!');
+            store.setTheme(store.getState().theme);
+            showToast(`Published "${titleInput.value.trim()}" in ${chosenCategory}.`);
         },
     }, [
-        titleInput,
-        priceInput,
-        categorySel,
-        locationInput,
-        descInput,
+        errorBox,
+        uploader.node,
+        el('div', {}, [el('label', { for: 'listing-title-input', className: 'field-label' }, 'Title'), titleInput]),
+        el('div', { className: 'signup-grid' }, [
+            el('div', {}, [el('label', { for: 'listing-price-input', className: 'field-label' }, 'Price (USD)'), priceInput]),
+            el('div', {}, [el('label', { for: 'listing-category-select', className: 'field-label' }, 'Category'), categorySel]),
+        ]),
+        el('div', { className: 'signup-grid' }, [
+            el('div', {}, [el('label', { for: 'listing-condition-select', className: 'field-label' }, 'Condition'), conditionSel]),
+            el('div', {}, [el('label', { for: 'listing-location-input', className: 'field-label' }, 'Location'), locationInput]),
+        ]),
+        el('div', {}, [el('label', { for: 'listing-desc-input', className: 'field-label' }, 'Description'), descInput]),
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Publish Listing'),
     ]);
 
@@ -100,7 +173,6 @@ function openCreateListingModal() {
 
 export function renderMarketplaceView() {
     const state = store.getState();
-    const categories = ['All', 'Electronics', 'Home', 'Hobbies', 'Apparel'];
     const filtered = state.marketplace.filter((item) => {
         if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
         if (marketSearch.trim() && !item.title.toLowerCase().includes(marketSearch.trim().toLowerCase())) return false;
@@ -125,12 +197,13 @@ export function renderMarketplaceView() {
         searchInput,
         el('button', {
             type: 'button',
+            id: 'open-create-listing-btn',
             className: 'btn btn-primary btn-block',
             style: 'margin-bottom:14px;',
             onClick: openCreateListingModal,
         }, [iconSvg('plus', { size: 17, color: '#fff' }), 'Create new listing']),
         el('div', { className: 'side-heading' }, 'Categories'),
-        ...categories.map((cat) => el('button', {
+        ...MARKET_CATEGORIES.map((cat) => el('button', {
             type: 'button',
             className: `side-item${selectedCategory === cat ? ' active' : ''}`,
             onClick: () => {
@@ -154,6 +227,7 @@ export function renderMarketplaceView() {
                 el('div', { className: 'listing-price' }, `$${item.price}`),
                 el('div', { className: 'listing-title' }, item.title),
                 el('div', { className: 'listing-location' }, item.location),
+                item.condition ? el('span', { className: 'listing-condition-badge' }, item.condition) : null,
             ]),
         ])))
         : el('div', { className: 'card empty-state' }, 'No listings match your current filter.');

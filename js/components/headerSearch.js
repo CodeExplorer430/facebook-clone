@@ -17,7 +17,7 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         const quickLinks = [
             { label: 'Friends & Requests', route: 'friends', icon: 'friends' },
             { label: 'Marketplace Deals', route: 'marketplace', icon: 'marketplace' },
-            { label: 'Web Developers Group', route: 'groups', icon: 'groups' },
+            { label: 'Street & Film Photography Club', route: 'groups', icon: 'groups' },
             { label: 'Saved Items', route: 'saved', icon: 'saved' },
         ];
         for (const item of quickLinks) {

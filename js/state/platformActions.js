@@ -90,7 +90,7 @@ export function createPlatformActions(getState, commit) {
             });
         },
 
-        createListing({ title, price, category, location, description, image }) {
+        createListing({ title, price, category, condition = 'Used - Like New', location, description, image }) {
             const cleanTitle = String(title || '').trim();
             const numPrice = Math.max(0, Number(price) || 0);
             if (!cleanTitle) return { ok: false, error: 'Listing title is required.' };
@@ -100,22 +100,39 @@ export function createPlatformActions(getState, commit) {
                     title: cleanTitle.slice(0, 80),
                     price: numPrice,
                     category: category || 'Electronics',
-                    location: String(location || 'Manila, Philippines').trim().slice(0, 60),
+                    condition: String(condition || 'Used - Like New').slice(0, 30),
+                    location: String(location || 'Makati, Metro Manila').trim().slice(0, 60),
                     sellerId: s.currentUserId,
                     image: isSafeImageUrl(image) ? image.trim() : './images/sponsored/ad1.jpg',
-                    description: String(description || 'Listed via Facebook Marketplace demo.').trim().slice(0, 300),
+                    description: String(description || 'Available for local pickup or meetup.').trim().slice(0, 300),
                     createdAt: Date.now(),
                 });
             });
             return { ok: true };
         },
 
-        recordMemoryScore(moves) {
+        toggleFollowStreamer(streamId) {
             commit((s) => {
-                if (s.memoryBestMoves === null || moves < s.memoryBestMoves) {
-                    s.memoryBestMoves = moves;
-                }
+                const stream = (s.gamingStreams || []).find((g) => g.id === streamId);
+                if (stream) stream.following = !stream.following;
             });
+        },
+
+        sendStreamChat(streamId, text) {
+            const trimmed = String(text || '').trim();
+            if (!trimmed) return { ok: false };
+            commit((s) => {
+                const stream = (s.gamingStreams || []).find((g) => g.id === streamId);
+                if (!stream) return;
+                if (!Array.isArray(stream.chat)) stream.chat = [];
+                const me = s.users[s.currentUserId];
+                stream.chat.push({
+                    id: uid('sc'),
+                    author: me?.name || 'John Doe',
+                    text: trimmed.slice(0, 180),
+                });
+            });
+            return { ok: true };
         },
 
         updateProfileBio(bio) {

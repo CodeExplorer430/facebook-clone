@@ -260,18 +260,20 @@
 .post-action-btn.reacted-sad { color: #f7b125; }
 .post-action-btn.reacted-angry { color: #e9710f; }
 
-/* 7-Reaction Floating Dock */
+/* 7-Reaction Floating Dock with Zero-Gap Hover Bridge */
 .reaction-dock {
     position: absolute;
     left: 0;
-    bottom: calc(100% + 4px);
+    bottom: 100%;
+    margin-bottom: 4px;
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 6px 8px;
+    padding: 6px 10px;
     border-radius: var(--radius-pill);
     background: var(--bg-surface);
     box-shadow: var(--shadow-popover);
+    border: 1px solid var(--border-subtle);
     z-index: var(--z-popover);
     opacity: 0;
     pointer-events: none;
@@ -279,115 +281,58 @@
     transition: opacity var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 
-.post-action-item:hover .reaction-dock,
-.post-action-item:focus-within .reaction-dock,
-.reaction-dock.open {
+.reaction-dock::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 14px;
+}
+
+.reaction-dock.open,
+.post-action-item:focus-within .reaction-dock {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0) scale(1);
 }
 
 .reaction-choice {
-    width: 38px;
-    height: 38px;
+    position: relative;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 24px;
     transition: transform var(--dur-fast) var(--ease-standard);
 }
 
 .reaction-choice:hover,
 .reaction-choice:focus-visible {
-    transform: scale(1.28) translateY(-4px);
+    transform: scale(1.3) translateY(-5px);
 }
 
-/* Comments Section */
-.comments-section {
-    padding: 10px 16px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.comment-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-}
-
-.comment-bubble-wrap {
-    flex: 1;
-    min-width: 0;
-}
-
-.comment-bubble {
-    display: inline-block;
-    max-width: 100%;
-    padding: 8px 12px;
-    border-radius: 16px;
-    background: var(--bg-input);
-}
-
-.comment-author {
-    display: block;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.comment-text {
-    font-size: 14px;
-    word-break: break-word;
-}
-
-.comment-meta {
-    display: flex;
-    gap: 12px;
-    padding: 3px 12px 0;
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-.comment-meta button {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-secondary);
-}
-
-.comment-meta button.liked {
-    color: var(--fb-blue);
-}
-
-.comment-replies {
-    margin-top: 8px;
-    margin-left: 36px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.comment-form {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.comment-input-box {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    background: var(--bg-input);
+.reaction-choice::before {
+    content: attr(data-label);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 7px;
     border-radius: var(--radius-pill);
-    padding: 4px 12px;
+    background: #1c1e21;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
 }
 
-.comment-input-box input {
-    flex: 1;
-    border: none;
-    background: transparent;
-    outline: none;
-    min-height: 32px;
-    font-size: 14px;
+.reaction-choice:hover::before,
+.reaction-choice:focus-visible::before {
+    opacity: 1;
 }

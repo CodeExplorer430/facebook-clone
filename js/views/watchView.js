@@ -49,7 +49,7 @@ export function renderWatchView() {
     const state = store.getState();
     const timers = [];
 
-    const categories = ['All', 'Live', 'Tech', 'Design', 'Reels'];
+    const categories = ['All', 'Live', 'Reels', 'Food', 'Travel', 'Tech'];
     const filtered = state.videos.filter((v) => {
         if (activeCategory === 'All') return true;
         if (activeCategory === 'Live') return v.isLive;

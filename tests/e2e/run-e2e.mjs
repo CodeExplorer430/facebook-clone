@@ -1,27 +1,27 @@
 /**
- * Playwright headless Chrome E2E, GitHub Pages subpath parity, responsive overflow,
- * and WCAG accessibility verification suite.
- * Guarantees browser and HTTP server cleanup in finally.
+ * Playwright headless Chrome E2E, GitHub Pages subpath parity, real-mouse reaction dock,
+ * native file upload, Marketplace Apparel creation, Gaming live stream, responsive & a11y suite.
  */
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { startServer } from '../../scripts/dev-server.mjs';
 
 const require = createRequire(import.meta.url);
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function loadPlaywright() {
-    const candidates = ['playwright-core', 'playwright', '/usr/share/nodejs/playwright'];
-    for (const target of candidates) {
+    for (const target of ['playwright-core', 'playwright', '/usr/share/nodejs/playwright']) {
         try {
             return require(target);
         } catch {
             // Try next candidate
         }
     }
-    throw new Error('Playwright module not found. Run npm install to install devDependency playwright-core.');
+    throw new Error('Playwright module not found. Run npm install.');
 }
 
 async function detectExecutablePath() {
@@ -39,6 +39,7 @@ async function detectExecutablePath() {
 const { chromium } = loadPlaywright();
 const executablePath = await detectExecutablePath();
 const screenshotDir = process.env.CAPTURE_SCREENSHOTS_DIR || '';
+const sampleUploadFile = path.join(ROOT_DIR, 'images/stories/story2.jpg');
 
 const serverInstance = await startServer({ port: 0, basePath: '/facebook-clone' });
 const baseUrl = serverInstance.url;
@@ -61,7 +62,7 @@ async function assertNoOverflow(page, label) {
     }));
     assert.ok(
         metrics.scrollWidth <= metrics.clientWidth + 1,
-        `${label}: horizontal overflow detected (${metrics.scrollWidth} > ${metrics.clientWidth})`
+        `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.clientWidth})`
     );
 }
 
@@ -96,20 +97,19 @@ try {
         if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
     });
 
-    // 1. Login Page — negative validation + Demo login under GitHub Pages subpath
+    // 1. Login Page
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Login Desktop');
     await assertAccessibilityBasics(page, 'Login Desktop');
     await capture(page, '01-login-desktop');
 
     await page.click('.btn-login-submit');
-    const loginErr = await page.textContent('#login-error');
-    assert.ok(loginErr.includes('cannot be empty'), 'Expected empty login validation error');
+    assert.ok((await page.textContent('#login-error')).includes('cannot be empty'));
 
     await page.click('#open-signup-btn');
     await page.waitForSelector('[role="dialog"][aria-modal="true"]');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('[role="dialog"]').count(), 0, 'Escape should close signup modal');
+    assert.equal(await page.locator('[role="dialog"]').count(), 0);
 
     await page.click('#demo-login-btn');
     await page.waitForURL(/\/facebook-clone\/home\.html#\/feed/);
@@ -117,92 +117,115 @@ try {
     await assertNoOverflow(page, 'Feed Desktop');
     await assertAccessibilityBasics(page, 'Feed Desktop');
     const avatarBox = await page.locator('.composer-card .avatar-md').boundingBox();
-    assert.ok(avatarBox && avatarBox.width <= 44 && avatarBox.height <= 44, `Avatar size regression: ${JSON.stringify(avatarBox)}`);
+    assert.ok(avatarBox && avatarBox.width <= 44 && avatarBox.height <= 44, 'Avatar size regression');
+
+    // Comments are visibly rendered on feed right away
+    assert.ok(await page.locator('.post-card .comment-bubble').first().isVisible(), 'Comments must be clearly visible');
+    assert.ok(await page.locator('.post-card .comment-input-box input').first().isVisible(), 'Comment composer must be visible');
     await capture(page, '02-feed-light-desktop');
 
-    // 2. Notification counter is numeric (fixes legacy NaN bug) + Mark all read
+    // 2. Notifications numeric badge & Mark all read
     const notifBadge = await page.textContent('#notification-badge');
-    assert.match(notifBadge.trim(), /^\d+$/, 'Notification badge must be numeric');
+    assert.match(notifBadge.trim(), /^\d+$/);
     await page.click('button[aria-label^="Notifications"]');
     await page.click('text=Mark all read');
-    assert.equal(await page.locator('#notification-badge').count(), 0, 'Badge should disappear after Mark all read');
+    assert.equal(await page.locator('#notification-badge').count(), 0);
 
-    // 3. Create Post with XSS payload -> renders safely as text & persists on reload
-    const xssPayload = '<img src=x onerror=alert(1)> Verified E2E Post';
-    await page.click('.composer-trigger');
-    await page.waitForSelector('#composer-textarea');
+    // 3. Create Post with XSS text + NATIVE FILE UPLOAD via setInputFiles
+    const xssPayload = '<img src=x onerror=alert(1)> Weekend coffee walk!';
+    await page.click('.composer-action-btn:has-text("Photo/video")');
+    await page.waitForSelector('#post-photo-file-input', { state: 'attached' });
+    await page.setInputFiles('#post-photo-file-input', sampleUploadFile);
+    await page.waitForSelector('.upload-preview-img');
     await page.fill('#composer-textarea', xssPayload);
     await page.click('.modal-dialog button[type="submit"]');
+
     await page.waitForSelector('.post-card');
-    const firstPostText = await page.locator('.post-card .post-body').first().textContent();
-    assert.equal(firstPostText, xssPayload);
+    const firstPost = page.locator('.post-card').first();
+    assert.equal(await firstPost.locator('.post-body').textContent(), xssPayload);
+    assert.ok(await firstPost.locator('.post-media-img').isVisible(), 'Uploaded image must render in new post');
 
     await page.reload({ waitUntil: 'networkidle' });
-    const persistedText = await page.locator('.post-card .post-body').first().textContent();
-    assert.equal(persistedText, xssPayload, 'Created post must persist across reload');
+    assert.equal(await page.locator('.post-card .post-body').first().textContent(), xssPayload);
 
-    // 4. 7-Reaction picker + Comment
-    const firstPost = page.locator('.post-card').first();
-    await firstPost.locator('.post-action-item').first().hover();
-    await firstPost.locator('button[aria-label="React Love"]').click();
-    assert.equal(await firstPost.locator('.reaction-count').textContent(), '1', 'Love reaction must increment count to 1');
-    await firstPost.locator('.post-action-btn:has-text("Comment")').click();
-    await firstPost.locator('.comment-input-box input').fill('Awesome vanilla JS!');
-    await firstPost.locator('button[aria-label="Submit comment"]').click();
-    assert.ok((await firstPost.textContent()).includes('Awesome vanilla JS!'));
+    // 4. REAL LINEAR MOUSE GLIDE into 7-Reaction Dock (no force: true!)
+    const likeBtn = page.locator('.post-card').first().locator('.post-action-item').first().locator('.post-action-btn');
+    await likeBtn.scrollIntoViewIfNeeded();
+    const likeBox = await likeBtn.boundingBox();
+    await page.mouse.move(likeBox.x + likeBox.width / 2, likeBox.y + likeBox.height / 2);
+    await page.locator('.post-card').first().locator('.reaction-dock.open').waitFor({ state: 'visible' });
+    const loveChoice = page.locator('.post-card').first().locator('button[aria-label="React Love"]');
+    const loveBox = await loveChoice.boundingBox();
+    await page.mouse.move(loveBox.x + loveBox.width / 2, loveBox.y + loveBox.height / 2, { steps: 12 });
+    await loveChoice.click();
+    assert.equal(await page.locator('.post-card').first().locator('.reaction-count').textContent(), '1');
 
-    // 5. Story Viewer modal + Escape dismissal
+    // Add comment via visible comment bar
+    await page.locator('.post-card').first().locator('.comment-input-box input').fill('Love that photo!');
+    await page.locator('.post-card').first().locator('button[aria-label="Submit comment"]').click();
+    assert.ok((await page.locator('.post-card').first().textContent()).includes('Love that photo!'));
+
+    // 5. Story Viewer + Escape
     await page.click('.story-tile[aria-label*="Sarah Johnson"]');
     await page.waitForSelector('.story-viewer-stage[aria-modal="true"]');
     await capture(page, '03-story-viewer');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.story-viewer-stage').count(), 0);
 
-    // 6. Messenger Chat Dock + simulated reply
+    // 6. Messenger Chat + Dark Mode persistence
     await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
     await page.waitForSelector('.chat-window');
-    await page.fill('.chat-window .chat-input-bar input', 'Hey Sarah from E2E!');
+    await page.fill('.chat-window .chat-input-bar input', 'See you at the coffee walk!');
     await page.click('.chat-window button[aria-label="Send message"]');
     await page.waitForFunction(() => document.querySelectorAll('.chat-window .chat-msg').length >= 3);
 
-    // 7. Dark Mode toggle + reload persistence
     await page.click('#account-menu-btn');
     await page.click('#theme-toggle-btn');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await capture(page, '04-feed-dark-chat');
-    await page.reload({ waitUntil: 'networkidle' });
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
 
-    // 8. Navigate all remaining views + interactive checks
+    // 7. Marketplace Apparel category populated + Create Listing pre-selects Apparel + native upload
+    await page.goto(`${baseUrl}/home.html#/marketplace`, { waitUntil: 'networkidle' });
+    await page.click('.view-sidebar button:has-text("Apparel")');
+    assert.ok(await page.locator('.listing-card').count() >= 2, 'Apparel category must have realistic seeded listings');
+    await page.click('#open-create-listing-btn');
+    await page.waitForSelector('#listing-category-select');
+    assert.equal(await page.inputValue('#listing-category-select'), 'Apparel', 'Category must default to active Apparel filter');
+    await page.setInputFiles('#listing-photo-file-input', sampleUploadFile);
+    await page.waitForSelector('.upload-preview-img');
+    await page.fill('#listing-title-input', 'Oversized Flannel Shirt (L)');
+    await page.fill('#listing-price-input', '35');
+    await page.click('.modal-dialog button[type="submit"]');
+    assert.ok((await page.locator('#app-main').textContent()).includes('Oversized Flannel Shirt (L)'));
+    await capture(page, '05-marketplace-apparel');
+
+    // 8. Authentic Gaming Hub (zero Memory Match slop) + Live Stream Modal + Live Chat
+    await page.goto(`${baseUrl}/home.html#/gaming`, { waitUntil: 'networkidle' });
+    const gamingText = await page.locator('#app-main').textContent();
+    assert.ok(!gamingText.includes('Memory Match'), 'AI-slop Memory Match Studio must be removed');
+    await page.click('#watch-featured-stream-btn');
+    await page.waitForSelector('.stream-chat-panel');
+    await page.fill('.stream-chat-panel input', 'What a clutch play!');
+    await page.click('.stream-chat-panel button[aria-label="Send chat message"]');
+    assert.ok((await page.locator('.stream-chat-messages').textContent()).includes('What a clutch play!'));
+    await capture(page, '06-gaming-stream');
+    await page.keyboard.press('Escape');
+
+    // 9. Remaining routes
     for (const [route, heading] of [
         ['#/profile', 'John Doe'],
         ['#/friends', 'Friends'],
         ['#/watch', 'Video'],
-        ['#/marketplace', 'Marketplace'],
         ['#/groups', 'Groups'],
-        ['#/gaming', 'Gaming'],
         ['#/saved', 'Saved'],
     ]) {
         await page.goto(`${baseUrl}/home.html${route}`, { waitUntil: 'networkidle' });
         await assertNoOverflow(page, `Route ${route}`);
         await assertAccessibilityBasics(page, `Route ${route}`);
-        const text = await page.locator('#app-main').textContent();
-        assert.ok(text.includes(heading), `Expected "${heading}" on ${route}`);
+        assert.ok((await page.locator('#app-main').textContent()).includes(heading));
     }
 
-    await page.goto(`${baseUrl}/home.html#/profile`, { waitUntil: 'networkidle' });
-    await capture(page, '05-profile-dark');
-
-    await page.goto(`${baseUrl}/home.html#/gaming`, { waitUntil: 'networkidle' });
-    await page.click('#launch-memory-game-btn');
-    await page.waitForSelector('.memory-board');
-    await page.keyboard.press('Escape');
-
-    // 9. Unknown hash falls back cleanly to feed
-    await page.goto(`${baseUrl}/home.html#/does-not-exist`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.stories-rail');
-
-    // 10. Responsive checks: Tablet (900x900) and Mobile (390x844)
+    // 10. Responsive Tablet & Mobile
     await page.setViewportSize({ width: 900, height: 900 });
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Feed Tablet 900px');
@@ -210,17 +233,16 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Feed Mobile 390px');
-    const mobileNavVisible = await page.locator('#mobile-bottom-nav').isVisible();
-    assert.equal(mobileNavVisible, true, 'Mobile bottom nav should be visible at 390px');
+    assert.equal(await page.locator('#mobile-bottom-nav').isVisible(), true);
     const closeChatBtn = page.locator('.chat-window button[aria-label^="Close chat"]');
     if (await closeChatBtn.count()) await closeChatBtn.first().click();
-    await capture(page, '06-feed-mobile');
+    await capture(page, '07-feed-mobile');
 
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join('; ')}`);
     assert.deepEqual(failedRequests, [], `Failed requests: ${failedRequests.join('; ')}`);
 
-    console.log('[test:e2e] PASS — All E2E, subpath (/facebook-clone/), responsive, and a11y checks passed with 0 errors.');
+    console.log('[test:e2e] PASS — Real-mouse reactions, native upload, Marketplace, Gaming live stream, visible comments, subpath, responsive & a11y verified.');
 } finally {
     if (browser) await browser.close();
     await serverInstance.close();

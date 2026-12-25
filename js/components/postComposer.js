@@ -1,11 +1,13 @@
 /**
- * Create/Edit Post composer trigger card and accessible composer modal.
+ * Create/Edit Post composer trigger card and accessible composer modal
+ * with native file-upload dropzone.
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl, isSafeImageUrl } from '../utils/dom.js';
+import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from './modals.js';
+import { createImageUploader } from './imageUploader.js';
 
 const BG_PRESETS = [
     { key: '', label: 'Default' },
@@ -17,20 +19,14 @@ const BG_PRESETS = [
     { key: 'bg-preset-gold', label: 'Gold' },
 ];
 
-const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'creative', 'relaxed'];
-
-const SAMPLE_PHOTOS = [
-    { label: 'Golden Hour', src: './images/stories/story1.jpg' },
-    { label: 'Mountain Trail', src: './images/stories/story2.jpg' },
-    { label: 'Studio Desk', src: './images/stories/story3.jpg' },
-];
+const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'relaxed', 'blessed'];
 
 export function openPostComposerModal({ editPost = null, groupId = null, initialTab = '' } = {}) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
 
     let selectedBg = editPost?.bgPreset || '';
-    let selectedPhoto = editPost?.image || '';
+    let showUploader = initialTab === 'photo' || Boolean(editPost?.image);
 
     const privacySelect = el('select', { className: 'field-select', 'aria-label': 'Post audience', style: 'width:auto;padding:4px 8px;font-size:13px;' }, [
         el('option', { value: 'public' }, 'Public'),
@@ -57,43 +53,21 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const errorMsg = el('div', { className: 'field-error hidden', role: 'alert' });
     const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, editPost ? 'Save Changes' : 'Post');
 
-    const photoUrlInput = el('input', {
-        type: 'text',
-        className: 'field-input',
-        placeholder: 'Image URL (https://... or choose a sample below)',
-        value: selectedPhoto,
-        'aria-label': 'Photo URL',
+    const uploader = createImageUploader({
+        initialValue: editPost?.image || '',
+        label: 'Add Photos/Videos',
+        subtitle: 'Click to upload from your device or drag and drop',
+        inputId: 'post-photo-file-input',
+        onChange: (val) => {
+            if (val) {
+                selectedBg = '';
+                updateSwatchUI();
+            }
+            updateSubmitState();
+        },
     });
 
-    const photoPanel = el('div', {
-        className: initialTab === 'photo' || selectedPhoto ? '' : 'hidden',
-        style: 'margin:10px 0;padding:10px;border:1px solid var(--border-subtle);border-radius:8px;',
-    }, [
-        photoUrlInput,
-        el('div', { className: 'feed-filter-pills', style: 'margin-top:8px;' }, [
-            ...SAMPLE_PHOTOS.map((sample) => el('button', {
-                type: 'button',
-                className: 'pill',
-                onClick: () => {
-                    selectedPhoto = sample.src;
-                    photoUrlInput.value = sample.src;
-                    selectedBg = '';
-                    updateSwatchUI();
-                    updateSubmitState();
-                },
-            }, sample.label)),
-            el('button', {
-                type: 'button',
-                className: 'pill',
-                onClick: () => {
-                    selectedPhoto = '';
-                    photoUrlInput.value = '';
-                    updateSubmitState();
-                },
-            }, 'Clear photo'),
-        ]),
-    ]);
-
+    const uploaderWrap = el('div', { className: showUploader ? '' : 'hidden' }, uploader.node);
     const swatchRow = el('div', { className: 'preset-swatches', 'aria-label': 'Background color presets' });
 
     function updateSwatchUI() {
@@ -111,10 +85,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             'aria-label': `Background ${preset.label}`,
             onClick: () => {
                 selectedBg = preset.key;
-                if (selectedBg) {
-                    selectedPhoto = '';
-                    photoUrlInput.value = '';
-                }
+                if (selectedBg) uploader.clear();
                 updateSwatchUI();
             },
         }));
@@ -122,26 +93,16 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
 
     function updateSubmitState() {
         charCount.textContent = `${textarea.value.length}/500`;
-        submitBtn.disabled = !textarea.value.trim() && !photoUrlInput.value.trim();
+        submitBtn.disabled = !textarea.value.trim() && !uploader.getValue();
     }
 
     textarea.addEventListener('input', updateSubmitState);
-    photoUrlInput.addEventListener('input', () => {
-        selectedPhoto = photoUrlInput.value.trim();
-        updateSubmitState();
-    });
     updateSubmitState();
 
     const form = el('form', {
         onSubmit: (event) => {
             event.preventDefault();
             errorMsg.classList.add('hidden');
-            const imgVal = photoUrlInput.value.trim();
-            if (imgVal && !isSafeImageUrl(imgVal)) {
-                errorMsg.textContent = 'Please provide a valid relative ./images/ or https:// image URL.';
-                errorMsg.classList.remove('hidden');
-                return;
-            }
             if (editPost) {
                 const res = store.editPost(editPost.id, {
                     text: textarea.value,
@@ -158,7 +119,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             } else {
                 const res = store.createPost({
                     text: textarea.value,
-                    image: imgVal,
+                    image: uploader.getValue(),
                     privacy: privacySelect.value,
                     feeling: feelingSelect.value,
                     bgPreset: selectedBg,
@@ -184,15 +145,18 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         textarea,
         charCount,
         !editPost ? swatchRow : null,
-        !editPost ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:12px;' }, [
+        !editPost ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:10px;' }, [
             el('span', { style: 'font-weight:600;font-size:14px;' }, 'Add to your post'),
             el('button', {
                 type: 'button',
                 className: 'btn btn-ghost',
-                onClick: () => photoPanel.classList.toggle('hidden'),
+                onClick: () => {
+                    showUploader = !showUploader;
+                    uploaderWrap.classList.toggle('hidden', !showUploader);
+                },
             }, [iconSvg('photo', { size: 18, color: '#45bd62' }), 'Photo']),
         ]) : null,
-        !editPost ? photoPanel : null,
+        !editPost ? uploaderWrap : null,
         errorMsg,
         submitBtn,
     ]);
@@ -218,7 +182,7 @@ export function renderComposerTrigger({ groupId = null } = {}) {
             el('button', {
                 type: 'button',
                 className: 'composer-action-btn',
-                onClick: () => showToast('Live video simulation available in Watch.'),
+                onClick: () => showToast('Live streams are available in Watch and Gaming.'),
             }, [iconSvg('video', { size: 20, color: '#f3425f' }), el('span', {}, 'Live video')]),
             el('button', {
                 type: 'button',

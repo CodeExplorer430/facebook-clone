@@ -1,6 +1,6 @@
 /**
- * Reusable Facebook Post Card with 7-reaction hover/keyboard dock,
- * threaded comments + replies, save/edit/delete/hide menu, and lightbox.
+ * Reusable Facebook Post Card with reliable hover-intent 7-reaction dock,
+ * always-visible threaded comments + replies, save/edit/delete/hide menu, and lightbox.
  */
 
 import { store } from '../state/store.js';
@@ -9,7 +9,7 @@ import { iconSvg, REACTIONS, REACTION_BY_KEY, reactionBadge } from '../utils/ico
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 
-const expandedComments = new Set();
+const showAllCommentsPosts = new Set();
 const activeReplyBoxes = new Set();
 
 function totalReactions(post) {
@@ -91,13 +91,13 @@ function buildCommentNode(post, comment, state) {
                     type: 'button',
                     className: comment.likedByMe ? 'liked' : '',
                     onClick: () => store.toggleCommentLike(post.id, comment.id),
-                }, comment.likes > 0 ? `Like (${comment.likes})` : 'Like'),
+                }, 'Like'),
                 el('button', {
                     type: 'button',
                     onClick: () => {
                         if (activeReplyBoxes.has(replyKey)) activeReplyBoxes.delete(replyKey);
                         else activeReplyBoxes.add(replyKey);
-                        store.setTheme(state.theme); // trigger clean rerender
+                        store.setTheme(state.theme);
                     },
                 }, 'Reply'),
                 isOwn ? el('button', {
@@ -105,6 +105,7 @@ function buildCommentNode(post, comment, state) {
                     onClick: () => store.deleteComment(post.id, comment.id),
                 }, 'Delete') : null,
                 el('span', {}, formatRelativeTime(comment.createdAt)),
+                comment.likes > 0 ? el('span', { className: 'comment-like-pill' }, `👍 ${comment.likes}`) : null,
             ]),
             (comment.replies?.length || activeReplyBoxes.has(replyKey)) ? repliesNode : null,
         ]),
@@ -221,6 +222,12 @@ export function renderPostCard(post) {
         })));
     }
 
+    const commentInput = el('input', {
+        type: 'text',
+        placeholder: `Write a comment as ${me.name.split(' ')[0]}...`,
+        'aria-label': `Write a comment on ${author.name}'s post`,
+    });
+
     const stats = el('div', { className: 'post-stats' }, [
         el('div', { className: 'reaction-summary' }, totalReacts > 0 ? [
             el('span', { className: 'reaction-stack' }, topReactions(post).map((k) => reactionBadge(k))),
@@ -230,47 +237,84 @@ export function renderPostCard(post) {
             el('button', {
                 type: 'button',
                 onClick: () => {
-                    if (expandedComments.has(post.id)) expandedComments.delete(post.id);
-                    else expandedComments.add(post.id);
-                    store.setTheme(state.theme);
+                    showAllCommentsPosts.add(post.id);
+                    commentInput.focus();
                 },
             }, `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`),
             el('span', {}, `${post.shares} ${post.shares === 1 ? 'share' : 'shares'}`),
         ]),
     ]);
 
+    // Hover-intent reaction picker (eliminates 4px dead-gap vanish bug)
+    let openTimer = null;
+    let closeTimer = null;
+
     const reactionDock = el('div', { className: 'reaction-dock', role: 'toolbar', 'aria-label': 'Choose a reaction' },
         REACTIONS.map((r) => el('button', {
             type: 'button',
             className: 'reaction-choice',
+            dataset: { label: r.label },
             title: r.label,
             'aria-label': `React ${r.label}`,
-            onClick: () => store.setReaction(post.id, r.key),
+            onClick: (event) => {
+                event.stopPropagation();
+                clearTimeout(openTimer);
+                clearTimeout(closeTimer);
+                reactionDock.classList.remove('open');
+                store.setReaction(post.id, r.key);
+            },
         }, r.emoji))
     );
 
-    const actions = el('div', { className: 'post-action-bar' }, [
-        el('div', { className: 'post-action-item' }, [
-            reactionDock,
-            el('button', {
-                type: 'button',
-                className: `post-action-btn${activeReaction ? ` reacted-${activeReaction.key}` : ''}`,
-                'aria-pressed': String(Boolean(activeReaction)),
-                onClick: () => store.setReaction(post.id, activeReaction ? activeReaction.key : 'like'),
-            }, [
-                activeReaction
-                    ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji)
-                    : iconSvg('thumbsUp', { size: 18 }),
-                el('span', {}, activeReaction ? activeReaction.label : 'Like'),
-            ]),
+    const openDockSoon = () => {
+        clearTimeout(closeTimer);
+        clearTimeout(openTimer);
+        openTimer = setTimeout(() => reactionDock.classList.add('open'), 150);
+    };
+
+    const closeDockSoon = () => {
+        clearTimeout(openTimer);
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => reactionDock.classList.remove('open'), 360);
+    };
+
+    reactionDock.addEventListener('mouseenter', () => {
+        clearTimeout(closeTimer);
+        reactionDock.classList.add('open');
+    });
+    reactionDock.addEventListener('mouseleave', closeDockSoon);
+
+    const reactActionItem = el('div', { className: 'post-action-item' }, [
+        reactionDock,
+        el('button', {
+            type: 'button',
+            className: `post-action-btn${activeReaction ? ` reacted-${activeReaction.key}` : ''}`,
+            'aria-pressed': String(Boolean(activeReaction)),
+            onClick: () => {
+                clearTimeout(openTimer);
+                clearTimeout(closeTimer);
+                reactionDock.classList.remove('open');
+                store.setReaction(post.id, activeReaction ? activeReaction.key : 'like');
+            },
+        }, [
+            activeReaction
+                ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji)
+                : iconSvg('thumbsUp', { size: 18 }),
+            el('span', {}, activeReaction ? activeReaction.label : 'Like'),
         ]),
+    ]);
+    reactActionItem.addEventListener('mouseenter', openDockSoon);
+    reactActionItem.addEventListener('mouseleave', closeDockSoon);
+
+    const actions = el('div', { className: 'post-action-bar' }, [
+        reactActionItem,
         el('div', { className: 'post-action-item' }, [
             el('button', {
                 type: 'button',
                 className: 'post-action-btn',
                 onClick: () => {
-                    expandedComments.add(post.id);
-                    store.setTheme(state.theme);
+                    commentInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    commentInput.focus();
                 },
             }, [iconSvg('comment', { size: 18 }), el('span', {}, 'Comment')]),
         ]),
@@ -286,22 +330,27 @@ export function renderPostCard(post) {
         ]),
     ]);
 
-    const showComments = expandedComments.has(post.id) || (post.comments && post.comments.length > 0);
-    const commentInput = el('input', {
-        type: 'text',
-        placeholder: 'Write a comment...',
-        'aria-label': `Write a comment on ${author.name}'s post`,
-    });
+    const allComments = post.comments || [];
+    const showingAll = showAllCommentsPosts.has(post.id) || allComments.length <= 2;
+    const visibleComments = showingAll ? allComments : allComments.slice(-2);
 
-    const commentsWrap = showComments ? el('div', { className: 'comments-section' }, [
-        ...(post.comments || []).map((c) => buildCommentNode(post, c, state)),
+    const commentsWrap = el('div', { className: 'comments-section' }, [
+        !showingAll ? el('button', {
+            type: 'button',
+            className: 'comments-view-more',
+            onClick: () => {
+                showAllCommentsPosts.add(post.id);
+                store.setTheme(state.theme);
+            },
+        }, `View all ${allComments.length} comments`) : null,
+        ...visibleComments.map((c) => buildCommentNode(post, c, state)),
         el('form', {
             className: 'comment-form',
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!commentInput.value.trim()) return;
                 store.addComment(post.id, commentInput.value);
-                expandedComments.add(post.id);
+                showAllCommentsPosts.add(post.id);
             },
         }, [
             avatarEl(me, { size: 'sm' }),
@@ -310,7 +359,7 @@ export function renderPostCard(post) {
                 el('button', { type: 'submit', className: 'btn btn-ghost', 'aria-label': 'Submit comment' }, iconSvg('send', { size: 16 })),
             ]),
         ]),
-    ]) : null;
+    ]);
 
     return el('article', { className: 'card post-card', dataset: { postId: post.id } }, [
         header,

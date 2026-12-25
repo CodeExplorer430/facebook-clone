@@ -1,11 +1,13 @@
 /**
- * Combined synthetic seed state builder.
+ * Combined realistic synthetic seed state builder (SCHEMA_VERSION 2).
  */
 
-import { createSocialSeed } from './seedSocial.js';
-import { createCatalogSeed } from './seedCatalog.js';
+import { createUsersAndStoriesSeed } from './seedUsers.js';
+import { createPostsSeed } from './seedPosts.js';
+import { createGroupsAndWatchSeed } from './seedGroupsWatch.js';
+import { createMarketAndGamingSeed } from './seedMarketGaming.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export function createSeedState(now = Date.now()) {
     return {
@@ -14,10 +16,11 @@ export function createSeedState(now = Date.now()) {
         authenticated: true,
         currentUserId: 'user1',
         hiddenPostIds: [],
-        memoryBestMoves: null,
         openChats: [],
         minimizedChats: [],
-        ...createSocialSeed(now),
-        ...createCatalogSeed(now),
+        ...createUsersAndStoriesSeed(now),
+        ...createPostsSeed(now),
+        ...createGroupsAndWatchSeed(now),
+        ...createMarketAndGamingSeed(now),
     };
 }

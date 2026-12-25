@@ -4,8 +4,8 @@
     --fb-blue: #0866ff;
     --fb-blue-hover: #0054e0;
     --fb-blue-soft: #ebf5ff;
-    --fb-green: #42b72a;
-    --fb-green-hover: #36a420;
+    --fb-green: #267d19;
+    --fb-green-hover: #1f6814;
     --fb-red: #e41e3f;
     --fb-online: #31a24c;
     --fb-warning: #f7b928;
@@ -15,6 +15,8 @@
     --bg-surface: #ffffff;
     --bg-elevated: #ffffff;
     --bg-input: #f0f2f5;
+    --comment-bubble-bg: #ebedf0;
+    --comment-bubble-border: #dcdfe4;
     --bg-secondary-btn: #e4e6eb;
     --bg-secondary-btn-hover: #d8dadf;
     --bg-hover: rgba(0, 0, 0, 0.05);
@@ -73,6 +75,8 @@
     --bg-surface: #242526;
     --bg-elevated: #2c2d2e;
     --bg-input: #3a3b3c;
+    --comment-bubble-bg: #3a3b3c;
+    --comment-bubble-border: #4e4f50;
     --bg-secondary-btn: #3a3b3c;
     --bg-secondary-btn-hover: #4e4f50;
     --bg-hover: rgba(255, 255, 255, 0.08);

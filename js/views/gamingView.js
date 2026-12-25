@@ -1,138 +1,248 @@
 /**
- * Gaming View (#/gaming): Featured games + playable vanilla JS Memory Match mini-game.
+ * Authentic Meta Facebook Gaming Hub (#/gaming):
+ * Featured Live Stream, Live Channels, Tournaments, Clips, Following & Interactive Live Stream Viewer.
  */
 
 import { store } from '../state/store.js';
-import { el, clear } from '../utils/dom.js';
+import { el, clear, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
-import { openModal, showToast } from '../components/modals.js';
+import { openModal, showToast } from './../components/modals.js';
 
-const SYMBOLS = ['🚀', '🎨', '⚡', '🎯', '🧩', '🎮', '🌟', '🔥'];
+let gamingTab = 'for_you';
 
-function openMemoryGameModal() {
-    const deck = [...SYMBOLS, ...SYMBOLS]
-        .map((sym, idx) => ({ id: idx, sym, flipped: false, matched: false }))
-        .sort(() => Math.random() - 0.5);
+function drawGameplayCanvas(canvas, stream, frame) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const { width: w, height: h } = canvas;
+    const [c1, c2, c3] = stream.palette || ['#0f172a', '#2563eb', '#38bdf8'];
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, c1);
+    grad.addColorStop(0.6, c2);
+    grad.addColorStop(1, c3);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
 
-    let firstPick = null;
-    let locked = false;
-    let moves = 0;
-
-    const statusLine = el('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600;' });
-    const board = el('div', { className: 'memory-board', role: 'grid', 'aria-label': 'Memory Match cards' });
-
-    function renderBoard() {
-        const best = store.getState().memoryBestMoves;
-        statusLine.textContent = `Moves: ${moves}   ·   Best: ${best === null ? '—' : `${best} moves`}`;
-        clear(board);
-        for (const card of deck) {
-            const visible = card.flipped || card.matched;
-            board.appendChild(el('button', {
-                type: 'button',
-                className: `memory-card${card.flipped ? ' flipped' : ''}${card.matched ? ' matched' : ''}`,
-                disabled: card.matched,
-                'aria-label': visible ? `Card ${card.sym}` : 'Hidden card',
-                onClick: () => onFlip(card),
-            }, visible ? card.sym : '?'));
-        }
+    // Subtle HUD grid & dynamic radar rings representing live gameplay motion
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i += 1) {
+        const radius = ((frame * 2 + i * 55) % 220) + 18;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.48, radius, 0, Math.PI * 2);
+        ctx.stroke();
     }
 
-    function onFlip(card) {
-        if (locked || card.flipped || card.matched) return;
-        card.flipped = true;
-        renderBoard();
+    // Minimal stream HUD bar
+    ctx.fillStyle = 'rgba(0,0,0,0.52)';
+    ctx.fillRect(16, h - 66, w - 32, 50);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.fillText(stream.title.slice(0, 52), 28, h - 42);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.fillText(`${stream.streamer} · ${stream.game} · ${stream.viewers}`, 28, h - 24);
+}
 
-        if (!firstPick) {
-            firstPick = card;
-            return;
+function openStreamModal(streamId) {
+    let frame = 0;
+    let timer = null;
+
+    const canvas = el('canvas', { className: 'video-canvas', width: '640', height: '360' });
+    const chatList = el('div', { className: 'stream-chat-messages' });
+    const followBtn = el('button', { type: 'button', className: 'btn btn-primary' });
+
+    function syncStreamUI() {
+        const state = store.getState();
+        const stream = state.gamingStreams.find((s) => s.id === streamId);
+        if (!stream) return;
+
+        followBtn.textContent = stream.following ? 'Following' : 'Follow';
+        followBtn.className = `btn ${stream.following ? 'btn-secondary' : 'btn-primary'}`;
+
+        clear(chatList);
+        for (const msg of stream.chat || []) {
+            chatList.appendChild(el('div', { className: 'stream-chat-msg' }, [
+                el('strong', {}, msg.author),
+                el('span', {}, msg.text),
+            ]));
         }
-        moves += 1;
-        if (firstPick.sym === card.sym) {
-            firstPick.matched = true;
-            card.matched = true;
-            firstPick = null;
-            renderBoard();
-            if (deck.every((c) => c.matched)) {
-                store.recordMemoryScore(moves);
-                renderBoard();
-                showToast(`You won Memory Match in ${moves} moves!`);
-            }
-        } else {
-            locked = true;
-            const prev = firstPick;
-            firstPick = null;
-            setTimeout(() => {
-                prev.flipped = false;
-                card.flipped = false;
-                locked = false;
-                renderBoard();
-            }, 600);
-        }
+        chatList.scrollTop = chatList.scrollHeight;
     }
 
-    renderBoard();
-    openModal({
-        title: 'Memory Match Studio',
-        body: el('div', {}, [
-            statusLine,
-            board,
-            el('button', {
-                type: 'button',
-                className: 'btn btn-secondary btn-block',
-                onClick: openMemoryGameModal,
-            }, 'Restart Game'),
+    const state0 = store.getState();
+    const initialStream = state0.gamingStreams.find((s) => s.id === streamId);
+    if (!initialStream) return;
+
+    followBtn.addEventListener('click', () => {
+        store.toggleFollowStreamer(streamId);
+        syncStreamUI();
+    });
+
+    const chatInput = el('input', {
+        type: 'text',
+        placeholder: 'Say something in live chat...',
+        'aria-label': 'Send live stream chat message',
+    });
+
+    const chatForm = el('form', {
+        className: 'chat-input-bar',
+        onSubmit: (event) => {
+            event.preventDefault();
+            if (!chatInput.value.trim()) return;
+            store.sendStreamChat(streamId, chatInput.value);
+            chatInput.value = '';
+            syncStreamUI();
+        },
+    }, [
+        chatInput,
+        el('button', { type: 'submit', className: 'icon-btn icon-btn-sm btn-ghost', 'aria-label': 'Send chat message' }, iconSvg('send', { size: 16, color: 'var(--fb-blue)' })),
+    ]);
+
+    const body = el('div', { className: 'stream-modal-layout' }, [
+        el('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, [
+            el('div', { className: 'video-stage', style: 'border-radius:8px;' }, [
+                canvas,
+                initialStream.isLive ? el('span', { className: 'live-pill' }, 'LIVE') : null,
+                el('span', { className: 'viewer-pill' }, initialStream.viewers),
+            ]),
+            el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' }, [
+                el('div', {}, [
+                    el('div', { style: 'font-weight:700;font-size:16px;' }, initialStream.streamer),
+                    el('div', { className: 'search-result-meta' }, `${initialStream.game} · ${initialStream.category}`),
+                ]),
+                el('div', { style: 'display:flex;gap:8px;' }, [
+                    followBtn,
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-secondary',
+                        onClick: () => showToast(`Shared ${initialStream.streamer}'s stream link.`),
+                    }, 'Share'),
+                ]),
+            ]),
         ]),
+        el('aside', { className: 'stream-chat-panel', 'aria-label': 'Live stream chat' }, [
+            el('div', { style: 'padding:10px;font-weight:700;border-bottom:1px solid var(--border-subtle);font-size:14px;' }, 'Live Chat'),
+            chatList,
+            chatForm,
+        ]),
+    ]);
+
+    syncStreamUI();
+    drawGameplayCanvas(canvas, initialStream, 0);
+    timer = setInterval(() => {
+        frame += 1;
+        drawGameplayCanvas(canvas, initialStream, frame);
+    }, 120);
+
+    openModal({
+        title: initialStream.title,
+        body,
+        wide: true,
+        onClose: () => clearInterval(timer),
     });
 }
 
 export function renderGamingView() {
     const state = store.getState();
+    const streams = state.gamingStreams || [];
 
-    const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Gaming menu' }, [
+    const filtered = streams.filter((item) => {
+        if (gamingTab === 'live') return item.isLive;
+        if (gamingTab === 'tournaments') return item.category === 'Tournament';
+        if (gamingTab === 'clips') return item.category === 'Clip';
+        if (gamingTab === 'following') return item.following;
+        return true;
+    });
+
+    const featured = streams.find((s) => s.isLive) || streams[0];
+
+    const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Gaming sections' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Gaming'),
-        el('button', { type: 'button', className: 'side-item active', onClick: openMemoryGameModal }, [
+        ...[
+            { id: 'for_you', label: 'For You' },
+            { id: 'live', label: 'Live Streams' },
+            { id: 'tournaments', label: 'Tournaments' },
+            { id: 'clips', label: 'Top Clips' },
+            { id: 'following', label: `Following (${streams.filter((s) => s.following).length})` },
+        ].map((tab) => el('button', {
+            type: 'button',
+            className: `side-item${gamingTab === tab.id ? ' active' : ''}`,
+            onClick: () => {
+                gamingTab = tab.id;
+                store.setTheme(state.theme);
+            },
+        }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('gaming', { size: 18 })),
-            el('span', {}, 'Play Memory Match'),
-        ]),
-        el('div', { className: 'divider' }),
-        el('div', { style: 'padding:0 10px;font-size:13px;color:var(--text-secondary);' },
-            state.memoryBestMoves !== null
-                ? `Your best Memory Match score: ${state.memoryBestMoves} moves`
-                : 'Complete Memory Match to record your personal best!'
-        ),
+            el('span', {}, tab.label),
+        ])),
     ]);
 
     const content = el('div', { className: 'view-content' }, [
-        el('section', { className: 'gaming-hero' }, [
-            el('div', {}, [
-                el('h2', { style: 'font-size:24px;margin-bottom:6px;' }, 'Instant Play: Memory Match Studio'),
-                el('p', { style: 'opacity:0.9;font-size:14px;' }, 'Pure vanilla JavaScript puzzle game — zero installs, instant play.'),
+        featured && gamingTab === 'for_you' ? el('section', { className: 'gaming-featured-card' }, [
+            el('div', { className: 'gaming-featured-media' }, [
+                el('img', { src: featured.thumbnail, alt: featured.title }),
+                el('span', { className: 'live-pill' }, 'LIVE'),
+                el('span', { className: 'viewer-pill' }, featured.viewers),
             ]),
-            el('button', {
-                type: 'button',
-                id: 'launch-memory-game-btn',
-                className: 'btn btn-success',
-                onClick: openMemoryGameModal,
-            }, 'Play Now'),
-        ]),
-        el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, 'Featured Games'),
-        el('div', { className: 'marketplace-grid' }, state.games.map((game) => el('article', { className: 'card listing-card' }, [
-            el('img', { src: game.banner, alt: game.title, className: 'listing-card-img', loading: 'lazy' }),
-            el('div', { className: 'listing-card-body', style: 'display:flex;flex-direction:column;gap:8px;flex:1;' }, [
-                el('div', { className: 'listing-price', style: 'font-size:16px;' }, game.title),
-                el('div', { className: 'listing-location' }, `${game.category} · ${game.players}`),
-                el('p', { style: 'font-size:13px;color:var(--text-secondary);' }, game.description),
-                el('button', {
-                    type: 'button',
-                    className: `btn ${game.playable ? 'btn-primary' : 'btn-secondary'} btn-block`,
-                    style: 'margin-top:auto;',
-                    onClick: () => {
-                        if (game.playable) openMemoryGameModal();
-                        else showToast(`${game.title} is a featured showcase tile. Try Memory Match Studio to play!`);
-                    },
-                }, game.playable ? 'Play Now' : 'Preview'),
+            el('div', { className: 'gaming-featured-info' }, [
+                el('span', { className: 'game-tag', style: 'align-self:flex-start;' }, featured.game),
+                el('h2', { style: 'font-size:22px;line-height:1.25;' }, featured.title),
+                el('p', { style: 'font-size:14px;opacity:0.86;' }, `${featured.streamer} · ${featured.description}`),
+                el('div', { style: 'display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;' }, [
+                    el('button', {
+                        type: 'button',
+                        id: 'watch-featured-stream-btn',
+                        className: 'btn btn-primary',
+                        onClick: () => openStreamModal(featured.id),
+                    }, [iconSvg('play', { size: 15, color: '#fff' }), 'Watch Live']),
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-secondary',
+                        onClick: () => store.toggleFollowStreamer(featured.id),
+                    }, featured.following ? 'Following' : 'Follow'),
+                ]),
             ]),
-        ]))),
+        ]) : null,
+        el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, gamingTab === 'for_you' ? 'Suggested Live Streams & Clips' : 'Browse Gaming'),
+        filtered.length
+            ? el('div', { className: 'gaming-stream-grid' }, filtered.map((stream) => {
+                const host = state.users[stream.hostUserId] || { name: stream.streamer, avatar: stream.thumbnail };
+                return el('article', { className: 'card listing-card' }, [
+                    el('button', {
+                        type: 'button',
+                        className: 'stream-thumb-wrap',
+                        'aria-label': `Watch ${stream.title}`,
+                        onClick: () => openStreamModal(stream.id),
+                    }, [
+                        el('img', { src: stream.thumbnail, alt: stream.title, loading: 'lazy' }),
+                        stream.isLive ? el('span', { className: 'live-pill' }, 'LIVE') : null,
+                        el('span', { className: 'viewer-pill' }, stream.viewers),
+                    ]),
+                    el('div', { className: 'listing-card-body', style: 'display:flex;flex-direction:column;gap:8px;flex:1;' }, [
+                        el('div', { className: 'post-author-row' }, [
+                            avatarEl(host, { size: 'sm', showOnline: stream.isLive }),
+                            el('div', { style: 'min-width:0;' }, [
+                                el('div', { style: 'font-weight:700;font-size:14px;' }, stream.title),
+                                el('div', { className: 'search-result-meta' }, `${stream.streamer} · ${stream.game}`),
+                            ]),
+                        ]),
+                        el('div', { style: 'display:flex;gap:8px;margin-top:auto;' }, [
+                            el('button', {
+                                type: 'button',
+                                className: 'btn btn-primary',
+                                style: 'flex:1;',
+                                onClick: () => openStreamModal(stream.id),
+                            }, stream.isLive ? 'Watch' : 'Play Clip'),
+                            el('button', {
+                                type: 'button',
+                                className: 'btn btn-secondary',
+                                onClick: () => store.toggleFollowStreamer(stream.id),
+                            }, stream.following ? 'Following' : 'Follow'),
+                        ]),
+                    ]),
+                ]);
+            }))
+            : el('div', { className: 'card empty-state' }, 'No streams match this filter yet. Follow streamers in For You to see them here.'),
     ]);
 
     return el('div', { className: 'two-col-layout' }, [sidebar, content]);

@@ -41,17 +41,6 @@
     color: var(--text-primary);
 }
 
-.login-demo-banner {
-    margin-top: 20px;
-    padding: 12px 14px;
-    border-radius: var(--radius-md);
-    background: var(--fb-blue-soft);
-    color: var(--text-primary);
-    font-size: 13px;
-    line-height: 1.45;
-    border-left: 3px solid var(--fb-blue);
-}
-
 .login-panel {
     width: 396px;
     flex-shrink: 0;

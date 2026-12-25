@@ -77,7 +77,7 @@ export function renderFeedView() {
             }),
             el('span', {}, grp.name),
         ])),
-        el('div', { className: 'sidebar-footer' }, 'Privacy · Terms · Cookies · Vanilla Facebook UI Simulation'),
+        el('div', { className: 'sidebar-footer' }, 'Privacy · Terms · Advertising · Ad Choices · Cookies · Meta © 2026'),
     ]);
 
     const visiblePosts = state.posts.filter((p) => {
