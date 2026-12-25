@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facebook</title>
+    <link rel="stylesheet" href="css/normalize.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body class="home-page">
+    <header class="main-header">
+        <div class="header-left">
+            <div class="logo">
+                <a href="home.html">
+                    <img src="images/icons/logo.svg" alt="Facebook" class="fb-logo-small">
+                </a>
+            </div>
+            <div class="search-bar">
+                <input type="text" 
+                       placeholder="Search Facebook" 
+                       onfocus="expandSearch(this)"
+                       onblur="collapseSearch(this)">
+            </div>
+            
+            <script>
+            function expandSearch(input) {
+                input.parentElement.style.width = '300px';
+            }
+            
+            function collapseSearch(input) {
+                input.parentElement.style.width = '240px';
+            }
+            </script>
+        </div>
+        <nav class="main-nav">
+            <ul class="nav-tabs">
+                <li class="nav-item active">
+                    <a href="#" aria-label="Home">
+                        <span class="nav-icon home-icon"><i class="fas fa-home"></i></span>
+                        <span class="nav-label">Home</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" aria-label="Watch">
+                        <span class="nav-icon watch-icon"><i class="fas fa-tv"></i></span>
+                        <span class="nav-label">Watch</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" aria-label="Marketplace">
+                        <span class="nav-icon marketplace-icon"><i class="fas fa-store"></i></span>
+                        <span class="nav-label">Marketplace</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" aria-label="Groups">
+                        <span class="nav-icon groups-icon"><i class="fas fa-users"></i></span>
+                        <span class="nav-label">Groups</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" aria-label="Gaming">
+                        <span class="nav-icon gaming-icon"><i class="fas fa-gamepad"></i></span>
+                        <span class="nav-label">Gaming</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        <div class="header-right">
+            <div class="user-menu">
+                <a href="#" class="profile-link" aria-label="Your profile">
+                    <div class="avatar">
+                        <img src="images/avatars/user1.jpg" alt="User Avatar">
+                    </div>
+                    <span class="username">John Doe</span>
+                </a>
+            </div>
+            <div class="action-buttons">
+                <button class="icon-button" aria-label="Menu" 
+                        onclick="toggleMobileNav()">
+                    <span class="menu-icon"><i class="fas fa-bars"></i></span>
+                </button>
+
+                <script>
+                    function toggleMobileNav() {
+                        const nav = document.querySelector('.main-nav');
+                        nav.style.display = nav.style.display === 'flex' ? 'none' : 'flex';
+                    }
+                </script>
+
+                <button type="button" class="icon-button" aria-label="Messenger">
+                    <span class="messenger-icon"><i class="fab fa-facebook-messenger"></i></span>
+                </button>
+                <button class="icon-button" aria-label="Notifications">
+                    <span class="notifications-icon">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge" id="notificationCounter"></span>
+                    </span>
+                </button>
+    
+                <script>
+                function updateNotificationCount() {
+                    const counter = document.getElementById('notificationCounter');
+                    counter.textContent = parseInt(counter.textContent) + 1;
+                }
+                
+                // Call this when new notifications arrive
+                setInterval(updateNotificationCount, 30000); // Demo update every 30s
+                </script>
+
+                <button type="button" class="icon-button" aria-label="Account">
+                    <span class="account-icon"><i class="fas fa-caret-down"></i></span>
+                </button>
+            </div>
+            <div class="dropdown-menu" style="display: none;">
+                <a href="#">Profile</a>
+                <a href="#">Settings</a>
+                <a href="#">Log Out</a>
+            </div>
+            <script>
+                function toggleDropdown(menu) {
+                    const dropdown = menu.querySelector('.dropdown-menu');
+                    dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+                    
+                    // Close when clicking outside
+                    document.addEventListener('click', function closeDropdown(e) {
+                        if (!menu.contains(e.target)) {
+                            dropdown.style.display = 'none';
+                            document.removeEventListener('click', closeDropdown);
+                        }
+                    });
+                }
+            </script>
+        </div>
+    </header>
+
+    <script>
+        // Function to handle navigation selection
+        function selectNavItem(selectedItem) {
+            // Remove 'active' class from all nav items
+            const navItems = document.querySelectorAll('.nav-item');
+            navItems.forEach(item => {
+                item.classList.remove('active');
+                // Remove any existing underline elements
+                const underline = item.querySelector('.nav-underline');
+                if (underline) {
+                    underline.remove();
+                }
+            });
+            
+            // Add 'active' class to selected item
+            selectedItem.classList.add('active');
+            
+            // Create and append underline element
+            const underline = document.createElement('div');
+            underline.className = 'nav-underline';
+            underline.style.position = 'absolute';
+            underline.style.bottom = '0';
+            underline.style.left = '50%';
+            underline.style.width = '0';
+            underline.style.height = '3px';
+            underline.style.backgroundColor = '#1877f2';
+            underline.style.transition = 'width 0.3s ease, left 0.3s ease';
+            underline.style.transform = 'translateX(-50%)';
+            selectedItem.appendChild(underline);
+            
+            // Animate the underline
+            setTimeout(() => {
+                underline.style.width = '80%';
+            }, 10);
+        }
+        
+        // Initialize navigation items with click event
+        document.addEventListener('DOMContentLoaded', function() {
+            const navItems = document.querySelectorAll('.nav-item');
+            
+            // Set the initial active item
+            const activeItem = document.querySelector('.nav-item.active');
+            if (activeItem) {
+                selectNavItem(activeItem);
+            }
+            
+            // Add click event to all nav items
+            navItems.forEach(item => {
+                item.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    selectNavItem(this);
+                });
+            });
+        });
+    </script>
+
+    <main class="content-area">
+        <div class="sidebar-left">
+            <nav class="side-nav">
+                <ul>
+                    <li><a href="#" class="side-nav-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user1.jpg" alt="User Avatar">
+                        </div>
+                        <span>John Doe</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon friends-icon"><i class="fas fa-user-friends"></i></span>
+                        <span>Friends</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon groups-icon"><i class="fas fa-users"></i></span>
+                        <span>Groups</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon marketplace-icon"><i class="fas fa-store"></i></span>
+                        <span>Marketplace</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon watch-icon"><i class="fas fa-tv"></i></span>
+                        <span>Watch</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon memories-icon"><i class="fas fa-history"></i></span>
+                        <span>Memories</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon saved-icon"><i class="fas fa-bookmark"></i></span>
+                        <span>Saved</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon pages-icon"><i class="fas fa-flag"></i></span>
+                        <span>Pages</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item">
+                        <span class="side-icon events-icon"><i class="fas fa-calendar-alt"></i></span>
+                        <span>Events</span>
+                    </a></li>
+                    <li><a href="#" class="side-nav-item see-more">
+                        <span class="side-icon see-more-icon"><i class="fas fa-chevron-down"></i></span>
+                        <span>See More</span>
+                    </a></li>
+                </ul>
+                <div class="shortcuts-section">
+                    <h2>Your Shortcuts</h2>
+                    <ul>
+                        <li><a href="#" class="side-nav-item">
+                            <span class="shortcut-icon gaming"><i class="fas fa-gamepad"></i></span>
+                            <span>Games</span>
+                        </a></li>
+                        <li><a href="#" class="side-nav-item">
+                            <span class="shortcut-icon"><i class="fas fa-code"></i></span>
+                            <span>Web Developers Group</span>
+                        </a></li>
+                        <li><a href="#" class="side-nav-item">
+                            <span class="shortcut-icon"><i class="fas fa-paint-brush"></i></span>
+                            <span>UI/UX Design Community</span>
+                        </a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <a href="#">Privacy</a> · <a href="#">Terms</a> · <a href="#">Advertising</a> · 
+                    <a href="#">Ad Choices</a> · <a href="#">Cookies</a> · <a href="#">More</a> · 
+                    Meta © 2025
+                </div>
+            </nav>
+        </div>
+
+        <div class="feed-container">
+            <div class="stories-container">
+                <div class="story-card create-story">
+                    <div class="story-image">
+                        <img src="images/avatars/user1.jpg" alt="User Avatar">
+                    </div>
+                    <div class="create-story-footer">
+                        <span class="create-icon"></span>
+                        <span class="story-text">Create Story</span>
+                    </div>
+                </div>
+                <div class="story-card"
+                    onmouseover="scaleElement(this)" 
+                    onmouseout="resetElement(this)"
+                    onclick="showStory('Sarah Johnson')">
+                    <div class="story-image story-1">
+                        <img src="images/stories/story1.jpg" alt="Story Image">
+                        <div class="avatar story-avatar">
+                            <img src="images/avatars/user2.jpg" alt="User Avatar">
+                        </div>
+                    </div>
+                    <div class="story-footer">
+                        <span class="story-text">Sarah Johnson</span>
+                    </div>
+                </div>
+                <div class="story-card"
+                    onmouseover="scaleElement(this)"
+                    onmouseout="resetElement(this)"
+                    onclick="showStory('Michael Chen')">
+                    <div class="story-image story-2">
+                        <img src="images/stories/story2.jpg" alt="Story Image">
+                        <div class="avatar story-avatar">
+                            <img src="images/avatars/user3.jpg" alt="User Avatar">
+                        </div>
+                    </div>
+                    <div class="story-footer">
+                        <span class="story-text">Michael Chen</span>
+                    </div>
+                </div>
+                <div class="story-card"
+                    onmouseover="scaleElement(this)"
+                    onmouseout="resetElement(this)"
+                    onclick="showStory('Taylor Smith')">
+                    <div class="story-image story-3">
+                        <img src="images/stories/story3.jpg" alt="Story Image">
+                        <div class="avatar story-avatar">
+                            <img src="images/avatars/user4.jpg" alt="User Avatar">
+                        </div>
+                    </div>
+                    <div class="story-footer">
+                        <span class="story-text">Taylor Smith</span>
+                    </div>
+                </div>
+                <script>
+                    function scaleElement(el) {
+                        el.style.transform = 'scale(1.02)';
+                        el.style.transition = 'transform 0.2s ease';
+                    }
+                        
+                    function resetElement(el) {
+                        el.style.transform = 'scale(1)';
+                    }
+                        
+                    function showStory(author) {
+                        alert(`Viewing ${author}'s story`);
+                    }
+                </script>
+                </div>
+
+            <div class="create-post">
+                <div class="create-post-header">
+                    <div class="avatar">
+                        <img src="images/avatars/user1.jpg" alt="User Avatar">
+                    </div>
+                    <div class="post-input">
+                        <input type="text" 
+                               placeholder="What's on your mind, John?" 
+                               oninput="togglePostButton(this)"
+                               oninput="updateCharCount(this)"
+                               maxlength="500">
+                        <span class="char-counter" style="display: none;">500</span>
+                    </div>
+                    
+                    <script>
+                    function updateCharCount(input) {
+                        const counter = input.nextElementSibling;
+                        const remaining = 500 - input.value.length;
+                        counter.textContent = remaining;
+                        counter.style.display = input.value.length > 0 ? 'block' : 'none';
+                    }
+                    </script>
+
+                    <script>
+                        function togglePostButton(input) {
+                            const buttons = input.closest('.create-post').querySelectorAll('button');
+                            buttons.forEach(btn => {
+                                btn.disabled = input.value.trim().length === 0;
+                            });
+                        }
+                        
+                        function createPost(text) {
+                            const postContainer = document.querySelector('.feed-container');
+                            const newPost = document.createElement('div');
+                            newPost.className = 'post';
+                            newPost.innerHTML = `
+                                <!-- Post HTML structure -->
+                                <div class="post">
+                                    <div class="post-header">
+                                        <div class="post-author">
+                                            <div class="avatar">
+                                                <img src="images/avatars/user1.jpg" alt="User Avatar">
+                                            </div>
+                                            <div class="post-info">
+                                                <h3 class="author-name">John Doe</h3>
+                                                <p class="post-time">Just now · <span class="privacy-icon"></span></p>
+                                            </div>
+                                        </div>
+                                        <div class="post-options">
+                                            <button class="options-btn" aria-label="More options"></button>
+                                        </div>
+                                    </div>
+                                    <div class="post-content">
+                                        <p>${text}</p>
+                                    </div>
+                                    <div class="post-stats
+                            `;
+                            postContainer.insertBefore(newPost, postContainer.firstChild);
+                        }
+                        </script>
+                </div>
+                <div class="create-post-actions">
+                    <button class="post-action-btn">
+                        <span class="action-icon live-video"><i class="fas fa-video"></i></span>
+                        <span>Live Video</span>
+                    </button>
+                    <button class="post-action-btn">
+                        <span class="action-icon photo-video"><i class="fas fa-image"></i></span>
+                        <span>Photo/Video</span>
+                    </button>
+                    <button class="post-action-btn">
+                        <span class="action-icon feeling"><i class="far fa-smile"></i></span>
+                        <span>Feeling/Activity</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="post">
+                <div class="post-header">
+                    <div class="post-author">
+                        <div class="avatar">
+                            <img src="images/avatars/user2.jpg" alt="User Avatar">
+                        </div>
+                        <div class="post-info">
+                            <h3 class="author-name">Sarah Johnson</h3>
+                            <p class="post-time">3 hrs · <span class="privacy-icon"></span></p>
+                        </div>
+                    </div>
+                    <div class="post-options">
+                        <button class="options-btn" aria-label="More options"></button>
+                    </div>
+                </div>
+                <div class="post-content">
+                    <p>Just finished my UI/UX certification! Can't wait to apply these new skills to my projects. #WebDevelopment #UIUX</p>
+                </div>
+                <div class="post-stats">
+                    <div class="reactions">
+                        <span class="reaction-icon like"></span>
+                        <span class="reaction-icon love"></span>
+                        <span class="reaction-count">127</span>
+                    </div>
+                    <div class="comments-shares">
+                        <span>42 comments</span>
+                        <span>5 shares</span>
+                    </div>
+                </div>
+                <div class="post-actions">
+                    <button class="post-action-btn" onclick="toggleLike(this)">
+                        <span class="action-icon like"><i class="far fa-thumbs-up"></i></span>
+                        <span>Like</span>
+                    </button>
+                    <script>
+                        function toggleLike(btn) {
+                            const icon = btn.querySelector('i');
+                            const isLiked = icon.classList.contains('fas');
+                            
+                            icon.classList.toggle('fas', !isLiked);
+                            icon.classList.toggle('far', isLiked);
+                            icon.style.color = isLiked ? '' : '#1877f2';
+                            
+                            // Update counter
+                            const counter = btn.closest('.post').querySelector('.reaction-count');
+                            counter.textContent = parseInt(counter.textContent) + (isLiked ? -1 : 1);
+                        }
+                    </script>
+                    <button class="post-action-btn">
+                        <span class="action-icon comment"><i class="far fa-comment"></i></span>
+                        <span>Comment</span>
+                    </button>
+                    <button class="post-action-btn">
+                        <span class="action-icon share"><i class="fas fa-share"></i></span>
+                        <span>Share</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="post">
+                <div class="post-header">
+                    <div class="post-author">
+                        <div class="avatar">
+                            <img src="images/avatars/group1.jpg" alt="User Avatar">
+                        </div>
+                        <div class="post-info">
+                            <h3 class="author-name">Web Developers Group</h3>
+                            <p class="post-time">12 hrs · <span class="privacy-icon"></span></p>
+                        </div>
+                    </div>
+                    <div class="post-options">
+                        <button class="options-btn" aria-label="More options"></button>
+                    </div>
+                </div>
+                <div class="post-content">
+                    <p>What's your favorite CSS methodology? BEM, SMACSS, or something else? Let's discuss best practices for maintaining large-scale stylesheets!</p>
+                </div>
+                <div class="post-stats">
+                    <div class="reactions">
+                        <span class="reaction-icon like"></span>
+                        <span class="reaction-icon love"></span>
+                        <span class="reaction-count">86</span>
+                    </div>
+                    <div class="comments-shares">
+                        <span>75 comments</span>
+                        <span>12 shares</span>
+                    </div>
+                </div>
+                <div class="post-actions">
+                    <button class="post-action-btn">
+                        <span class="action-icon like"><i class="far fa-thumbs-up"></i></span>
+                        <span>Like</span>
+                    </button>
+                    <button class="post-action-btn">
+                        <span class="action-icon comment"><i class="far fa-comment"></i></span>
+                        <span>Comment</span>
+                    </button>
+                    <button class="post-action-btn">
+                        <span class="action-icon share"><i class="fas fa-share"></i></span>
+                        <span>Share</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-right">
+            <div class="sponsored-section">
+                <h2>Sponsored</h2>
+                <div class="sponsored-item">
+                    <img class="sponsored-image" src="images/sponsored/ad1.jpg" alt="Sponsored Content">
+                    <div class="sponsored-content">
+                        <h3>Web Development Bootcamp</h3>
+                        <p>Learn HTML, CSS, and JavaScript from experts.</p>
+                    </div>
+                </div>
+                <div class="sponsored-item">
+                    <img class="sponsored-image" src="images/sponsored/ad2.jpg" alt="Sponsored Content">
+                    <div class="sponsored-content">
+                        <h3>UI/UX Design Tools</h3>
+                        <p>Boost your design workflow with premium tools.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="birthdays-section">
+                <h2>Birthdays</h2>
+                <div class="birthday-item">
+                    <span class="birthday-icon"></span>
+                    <p><strong>David Wilson</strong> and <strong>2 others</strong> have birthdays today.</p>
+                </div>
+            </div>
+            
+            <div class="contacts-section">
+                <div class="contacts-header">
+                    <h2>Contacts</h2>
+                    <div class="contacts-actions">
+                        <button class="icon-button" aria-label="New Room">
+                            <span class="new-room-icon"><i class="fas fa-plus"></i></span>
+                        </button>
+                        <button class="icon-button" aria-label="Search">
+                            <span class="search-icon"><i class="fas fa-search"></i></span>
+                        </button>
+                        <button class="icon-button" aria-label="Options">
+                            <span class="options-icon"><i class="fas fa-ellipsis-v"></i></span>
+                        </button>
+                    </div>
+                </div>
+                <ul class="contacts-list">
+                    <li class="contact-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user2.jpg" alt="User Avatar">
+                            <span class="active-indicator"></span>
+                        </div>
+                        <span class="contact-name">Sarah Johnson</span>
+                    </li>
+                    <li class="contact-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user3.jpg" alt="User Avatar">
+                            <span class="active-indicator"></span>
+                        </div>
+                        <span class="contact-name">Michael Chen</span>
+                    </li>
+                    <li class="contact-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user4.jpg" alt="User Avatar">
+                        </div>
+                        <span class="contact-name">Taylor Smith</span>
+                    </li>
+                    <li class="contact-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user5.jpg" alt="User Avatar">
+                            <span class="active-indicator"></span>
+                        </div>
+                        <span class="contact-name">Alex Rodriguez</span>
+                    </li>
+                    <li class="contact-item">
+                        <div class="avatar">
+                            <img src="images/avatars/user6.jpg" alt="User Avatar">
+                        </div>
+                        <span class="contact-name">Jamie Williams</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
