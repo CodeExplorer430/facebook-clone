@@ -1,46 +1,26 @@
-# Gate B1 Handoff Report — Facebook Web UI Simulation (Specs 001–004)
+# Release Handoff Report — Facebook Web UI Simulation (Gates A → D Complete)
 
-- **Current Gate:** `Gate B1 — Local Candidate Verified (PASS)`
-- **Held Gates:** `Gate B2 (GitHub Push/CI)`, `Gate C (GitHub Pages Release)`, `Gate D (Post-Deploy Smoke)` — held pending explicit human go-ahead.
-- **Base Commit:** `e290795` (`chore: record untouched brownfield baseline`)
-- **Runtime Stack:** 100% vanilla HTML5, modular CSS3, native ES Module JavaScript (zero runtime dependencies, zero bundlers, zero external CDN requests, zero backend).
-- **Tooling Identity:** Node.js `v26.15.0`, `playwright-core` (dev-only), Google Chrome `159.0.8154.112`, ImageMagick `convert`, Impeccable `v4.13.21`.
+- **Lifecycle Status:** `Gate D — Live Post-Deploy Verified (ALL GATES PASS)`
+- **Public Repository:** [https://github.com/CodeExplorer430/facebook-clone](https://github.com/CodeExplorer430/facebook-clone)
+- **Live GitHub Pages URL:** [https://codeexplorer430.github.io/facebook-clone/](https://codeexplorer430.github.io/facebook-clone/)
+- **Deployed Commit SHA:** `9a2a292` (built atop baseline `e290795` through Spec 004 `99f77a4`)
+- **Runtime Stack:** 100% vanilla HTML5, modular CSS3, native ES Module JavaScript (zero frameworks, zero bundlers, zero runtime npm dependencies, zero external CDN requests, zero backend).
+- **Tooling Identity:** Node.js `v26.15.0` (local) / `v22` (GitHub Actions `ubuntu-latest`), `playwright-core` (dev-only), Google Chrome, ImageMagick `convert`, Impeccable `v4.13.21`.
 
 ## Summary of Delivered Capabilities
 
-### Spec 001–003 (Committed Baseline)
-- Vanilla two-entry shell (`index.html`, `home.html`), Light/Dark design tokens, Impeccable-verified craft (`impeccable detect --json .` -> `[]`), 7-reaction hover dock with hover bridge, native file upload dropzone, visible threaded comments, authentic Gaming live stream hub, and 32 free-licensed visually audited local photos (`1,309 KB` total across all assets, zero duplicates per section).
+- **Specs 001–003:** Two-entry vanilla shell (`index.html`, `home.html`), Light/Dark design tokens, Impeccable-verified UI (`impeccable detect --json .` -> `[]`), 7-reaction hover dock with hover bridge, native file upload dropzone, visible threaded comments, authentic Gaming live stream hub, and 32 free-licensed visually audited local photos (`1,309 KB` total across 62 assets, zero duplicates per section, attributed in `images/CREDITS.md`).
+- **Spec 004 (`SCHEMA_VERSION = 4`):** Full 3-pane Facebook Messenger (`#/messages`, `#/messages/:threadId`) with 1-on-1 & Group Chats, rich attachments (photo/file/voice notes via `MediaRecorder` + simulated fallback), per-message reactions/reply/forward/edit/unsend, 5 Chat Themes, Right Info Drawer, Voice/Video Call Modal (`getUserMedia` + simulated fallback + clean track teardown), Feed Reaction Breakdown & Share-to-Feed quoted posts, multi-photo collage grids, Photo/Text Story creator, Full Edit Profile modal, Friends Birthdays, Watch 9:16 Reels & video comments, Marketplace Buying/Selling & Make Offer, Group Detail pages & Create Group, Gaming Send Stars, Events (`#/events`), Memories (`#/memories`), Pages (`#/pages`), Full Search (`#/search/:query`), Settings & Privacy (`#/settings`), and 2-column 9-dot Menu.
 
-### Spec 004 — Complete Facebook Platform & Full Messenger (`SCHEMA_VERSION = 4`)
-1. **Full 3-Pane Facebook Messenger (`#/messages`, `#/messages/:threadId`) & Upgraded Chat Dock:**
-   - **Left Pane:** Thread search, `Inbox / Unread / Groups / Archived` filters, 1-on-1 & Group Chats (`Salcedo Weekend Crew`, `5:30 AM 10K Pace Group`), **Create New Group Chat** modal.
-   - **Center Pane:** Rich messages (text, inline photo + lightbox, file attachment cards, Voice Notes via real `MediaRecorder` with automatic simulated fallback), per-message Emoji Reactions, Reply/Quote, Forward, Edit, Unsend, Seen receipts, Emoji Picker, and custom Quick Reaction Emoji.
-   - **Right Info Drawer:** Search in Conversation, 5 Chat Themes (`Classic Blue`, `Berry Sunset`, `Emerald Mint`, `Midnight Violet`, `Warm Amber`), Quick Reaction Emoji picker, Nickname editor, Shared Media gallery, Shared Files list, Mute, Archive, and Delete Chat.
-   - **Voice & Video Call Modal (`js/components/callModal.js`):** Attempts real `navigator.mediaDevices.getUserMedia` with automatic simulated fallback, live call timer, mic/camera toggles, and clean `MediaStream` track teardown on close/end/Escape. Floating `#chat-dock` hides automatically on `#/messages`.
-2. **Feed, Stories, Profile & Friends Completeness:**
-   - Multi-photo collage grids (2/3/4 photos), double-click photo to Like, **Reaction Breakdown Modal** (tabbed by reaction), **Share Post Modal** (quoted Share-to-Feed embed, Send in Messenger, Copy Link), Pin Post, Snooze Author, Undo Hide banner, Tag Friends & Check-in Location in composer, and Group Conversations in right sidebar.
-   - Photo vs Text Story creator, 7-reaction bar, view count, delete own story.
-   - Full **Edit Profile Modal** (avatar/cover upload, bio, work, education, location, relationship, hobbies), 3×3 Photos & Friends intro grids, Pinned post sorting, Videos tab.
-   - Mutual friend avatar stacks, Friends search, and **Birthdays** sub-tab with inline wish form.
-3. **Watch/Reels, Marketplace, Groups Detail, Gaming, Events, Memories, Pages, Search & Settings:**
-   - **Watch (`#/watch`):** 9:16 Vertical **Reels** tab, persisted Video Comments, Follow Creator, `1x`/`1.5x`/`2x` speed selector.
-   - **Marketplace (`#/marketplace`):** Max Price & Sort By filters, Buying/Selling tabs, Mark Sold/Available, Delete own listing, and **Make Offer** directly into Messenger.
-   - **Groups (`#/groups` & `#/groups/:groupId`):** Dedicated **Group Detail Page** (cover banner, Discussion/Members/Media/About tabs, inline group composer, group post search) + **Create New Group** modal.
-   - **Gaming (`#/gaming`):** Game filter chips, stream search, and **Send Stars** in live stream chat.
-   - **New Views:** **Events (`#/events`)** with RSVP & Create Event modal, **Memories (`#/memories`)** with Share to Feed, **Pages (`#/pages`)** with Follow & Create Page modal, **Full Search (`#/search/:query`)** across all 8 entity categories, and **Settings & Privacy (`#/settings`)** with General, Privacy, Display & Accessibility (Dark Mode, Compact Mode, Reduced Motion, Reset Demo Data), and Activity Log.
-   - **Header Upgrades:** Authentic 2-column 9-dot Menu (All routes + one-click Create column), Messenger popover search + "See all in Messenger", clearable Recent Searches + Enter-to-Search, per-notification read/delete controls, and Settings & Privacy in Account menu.
+## Verification & Release Matrix (Gates B1 → D)
 
-## Verification Matrix (Gate B1)
-
-| Check | Command | Result | Evidence |
+| Gate | Check | Result | Evidence |
 |---|---|---|---|
-| Impeccable Slop & Contrast Detector | `impeccable detect --json .` | PASS | `[]` (exit 0; 0 warnings, 0 advisories). |
-| Source File Size Policy | `npm run check:sizes` | PASS | 71 source files inspected (1 vendor exception: `css/normalize.css`); 0 failures (>500), 0 warnings (>400). |
-| Static Hygiene, CSP & Subpath | `npm run check:static` | PASS | Valid JS syntax (`node --check`), 0 inline scripts/`on*`, 0 external CDNs, 0 unsafe sinks, `media-src 'self' blob: data:;` CSP, strictly relative paths, 62 verified local assets, 1,309 KB image footprint (<2.5 MB budget). |
-| Unit & Negative-Path Tests | `npm run test:unit` | PASS | 12/12 passed (0 warnings), covering store recovery, schema v4 migration, media uniqueness, Messenger rich payloads/reactions/edit/unsend/forward/group chats, and all Community/Events/Pages/Settings actions. |
-| E2E, Subpath, Responsive & A11y | `npm run test:e2e` | PASS | Tested under `/facebook-clone/` subpath across all 14 routes: real-mouse reactions, native upload, full 3-pane Messenger + voice note + theme + Video Call modal fallback, Share-to-Feed, Reaction Breakdown, Watch Reels, Marketplace Apparel, Gaming live stream, Group Detail, Events, Memories, Pages, Search, Settings, zero horizontal overflow at `1440px`/`900px`/`390px`, 0 console/page/network errors. |
-| Hosted CI & GitHub Pages Deploy | `.github/workflows/*.yml` | NOT VERIFIED (Held) | Held at Gate B1 pending human authorization. |
-
-## Next Safe Action
-
-Inspect locally (`npm run dev` -> `http://127.0.0.1:4173/index.html`) and review the updated walkthrough screenshots. Reply to authorize **Gate B2/C/D** when ready to create `CodeExplorer430/facebook-clone`, push `main`, enable GitHub Pages, and run the live smoke test.
+| **Gate B1** | `impeccable detect --json .` | **PASS** | `[]` (exit 0; 0 warnings, 0 advisories). |
+| **Gate B1** | `npm run check:sizes` | **PASS** | 71 source files inspected (1 vendor exception: `css/normalize.css`); 0 failures (>500), 0 warnings (>400). |
+| **Gate B1** | `npm run check:static` | **PASS** | Valid JS syntax, 0 inline scripts/`on*`, 0 external CDNs, 0 unsafe sinks, `media-src 'self' blob: data:;` CSP, strictly relative paths, 62 local assets, 1,309 KB image budget. |
+| **Gate B1** | `npm run test:unit` | **PASS** | 12/12 passed (0 warnings) across `store.test.mjs`, `router-and-dom.test.mjs`, and `messenger-and-community.test.mjs`. |
+| **Gate B1** | `npm run test:e2e` | **PASS** | All 14 routes verified under `/facebook-clone/` subpath (`1440px`/`900px`/`390px`), 0 console/page/network errors. |
+| **Gate B2** | Hosted GitHub Actions `CI Verification` | **PASS** | Run [#51868679517](https://github.com/CodeExplorer430/facebook-clone/actions/runs/51868679517) succeeded in 39s on `ubuntu-latest` for commit `9a2a292`. |
+| **Gate C** | GitHub Pages Deployment (`Deploy GitHub Pages`) | **PASS** | Run [#51868679488](https://github.com/CodeExplorer430/facebook-clone/actions/runs/51868679488) staged runtime-only `_site/` and deployed cleanly (`https_enforced: true`, `build_type: workflow`). |
+| **Gate D** | Live Post-Deploy HTTP & Playwright Smoke Check | **PASS** | `https://codeexplorer430.github.io/facebook-clone/` returned `HTTP/2 200`; Playwright verified Login -> Demo Login -> Feed (30/30 imgs), Messenger (13/13 imgs), Marketplace (12/12 imgs), Events (10/10 imgs) with `0` console errors, `0` page errors, `0` HTTP `>=400` responses, and `0` horizontal overflow. |
