@@ -77,7 +77,11 @@ export function createGroupsAndWatchSeed(now) {
                 createdAt: now - 3 * H,
                 likes: 2140,
                 likedByMe: false,
-                commentsCount: 164,
+                commentsCount: 2,
+                comments: [
+                    { id: 'vc-1', authorId: 'user2', text: 'Tried this tonight with soft-boiled eggs — tasted restaurant quality!', createdAt: now - 2 * H },
+                    { id: 'vc-2', authorId: 'user3', text: 'Adding toasted sesame oil at the end makes a huge difference.', createdAt: now - 70 * M },
+                ],
             },
             {
                 id: 'vid-2',
@@ -182,30 +186,6 @@ export function createGroupsAndWatchSeed(now) {
                 read: true,
             },
         ],
-        threads: {
-            user2: {
-                userId: 'user2',
-                unread: 1,
-                messages: [
-                    { id: 'm-1', from: 'user2', text: 'Hey John! Are you joining the Salcedo coffee walk tomorrow morning?', createdAt: now - 22 * M },
-                ],
-            },
-            user3: {
-                userId: 'user3',
-                unread: 0,
-                messages: [
-                    { id: 'm-2', from: 'user1', text: 'Congrats on the sub-48 10K man!!', createdAt: now - 2 * H },
-                    { id: 'm-3', from: 'user3', text: 'Appreciate it! Come run the easy 5K recovery loop with us on Sunday.', createdAt: now - 95 * M },
-                ],
-            },
-            user8: {
-                userId: 'user8',
-                unread: 1,
-                messages: [
-                    { id: 'm-4', from: 'user8', text: 'Saved a box of miso chocolate chip cookies for you whenever you pass by!', createdAt: now - 4 * H },
-                ],
-            },
-        },
         sponsored: [
             {
                 id: 'ad-1',

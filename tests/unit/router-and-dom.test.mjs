@@ -7,6 +7,13 @@ test('parseHash resolves valid routes, params, and falls back safely to feed', (
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
     assert.deepEqual(parseHash('#/feed'), { name: 'feed', param: null });
     assert.deepEqual(parseHash('#/profile/user2'), { name: 'profile', param: 'user2' });
+    assert.deepEqual(parseHash('#/messages/gchat-crew'), { name: 'messages', param: 'gchat-crew' });
+    assert.deepEqual(parseHash('#/groups/grp-1'), { name: 'groups', param: 'grp-1' });
+    assert.deepEqual(parseHash('#/events'), { name: 'events', param: null });
+    assert.deepEqual(parseHash('#/memories'), { name: 'memories', param: null });
+    assert.deepEqual(parseHash('#/pages'), { name: 'pages', param: null });
+    assert.deepEqual(parseHash('#/search/coffee'), { name: 'search', param: 'coffee' });
+    assert.deepEqual(parseHash('#/settings'), { name: 'settings', param: null });
     assert.deepEqual(parseHash('#/MARKETPLACE'), { name: 'marketplace', param: null });
     assert.deepEqual(parseHash('#/unknown-route/abc'), { name: 'feed', param: null });
 });

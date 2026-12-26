@@ -11,9 +11,13 @@ export function uid(prefix) {
 
 export function createSocialActions(getState, commit) {
     return {
-        createPost({ text = '', image = '', privacy = 'public', feeling = '', bgPreset = '', groupId = null }) {
+        createPost({ text = '', image = '', images = [], privacy = 'public', feeling = '', bgPreset = '', groupId = null, location = '', taggedUserIds = [] }) {
             const trimmed = String(text).trim();
-            const safeImg = isSafeImageUrl(image) ? image.trim() : '';
+            const safeList = (Array.isArray(images) ? images : [])
+                .filter((u) => isSafeImageUrl(u))
+                .map((u) => u.trim())
+                .slice(0, 4);
+            const safeImg = safeList[0] || (isSafeImageUrl(image) ? image.trim() : '');
             if (!trimmed && !safeImg) return { ok: false, error: 'Write something or attach a photo first.' };
             const post = {
                 id: uid('post'),
@@ -22,9 +26,12 @@ export function createSocialActions(getState, commit) {
                 createdAt: Date.now(),
                 privacy: ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public',
                 feeling: String(feeling || '').trim().slice(0, 40),
+                location: String(location || '').trim().slice(0, 60),
+                taggedUserIds: Array.isArray(taggedUserIds) ? taggedUserIds.slice(0, 6) : [],
                 bgPreset: safeImg ? '' : String(bgPreset || ''),
                 text: trimmed.slice(0, 500),
                 image: safeImg,
+                images: safeList.length > 1 ? safeList : [],
                 reactions: {},
                 userReaction: null,
                 shares: 0,
@@ -144,16 +151,23 @@ export function createSocialActions(getState, commit) {
             });
         },
 
-        addStory({ caption, image }) {
-            const safeImg = isSafeImageUrl(image) ? image.trim() : './images/stories/story2.jpg';
-            const text = String(caption || '').trim().slice(0, 140);
+        addStory({ caption, image, mode = 'photo', bgPreset = 'bg-preset-blue' }) {
+            const isText = mode === 'text';
+            const safeImg = !isText && isSafeImageUrl(image) ? image.trim() : (!isText ? './images/stories/story1.jpg' : '');
+            const text = String(caption || '').trim().slice(0, 160);
             commit((s) => {
                 s.stories.unshift({
                     id: uid('story'),
                     authorId: s.currentUserId,
                     viewed: false,
+                    viewsCount: 1,
+                    reactions: [],
                     createdAt: Date.now(),
-                    slides: [{ image: safeImg, caption: text || 'Sharing a quick moment!' }],
+                    slides: [{
+                        image: safeImg,
+                        bgPreset: isText ? bgPreset : '',
+                        caption: text || 'Sharing a quick moment!',
+                    }],
                 });
             });
         },

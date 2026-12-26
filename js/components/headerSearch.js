@@ -1,5 +1,5 @@
 /**
- * Global search typeahead dropdown for header navigation.
+ * Global search typeahead dropdown with Recent Searches and full-page search handoff.
  */
 
 import { store } from '../state/store.js';
@@ -10,15 +10,48 @@ import { iconSvg } from '../utils/icons.js';
 export function renderSearchDropdown(dropdown, searchQuery) {
     clear(dropdown);
     const state = store.getState();
-    const q = String(searchQuery || '').trim().toLowerCase();
+    const raw = String(searchQuery || '').trim();
+    const q = raw.toLowerCase();
 
     if (!q) {
+        const recent = state.recentSearches || [];
+        if (recent.length) {
+            dropdown.appendChild(el('div', { className: 'search-section-label' }, 'Recent searches'));
+            for (const term of recent) {
+                dropdown.appendChild(el('div', { className: 'notif-row-wrap' }, [
+                    el('button', {
+                        type: 'button',
+                        className: 'search-result-item',
+                        style: 'flex:1;',
+                        onClick: () => {
+                            dropdown.classList.add('hidden');
+                            navigateTo('search', term);
+                        },
+                    }, [
+                        el('span', { className: 'side-icon-circle' }, iconSvg('clock', { size: 16 })),
+                        el('span', {}, term),
+                    ]),
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-ghost',
+                        style: 'padding:4px 8px;',
+                        'aria-label': `Remove recent search ${term}`,
+                        onClick: (event) => {
+                            event.stopPropagation();
+                            store.removeRecentSearch(term);
+                            renderSearchDropdown(dropdown, '');
+                        },
+                    }, iconSvg('close', { size: 14 })),
+                ]));
+            }
+        }
+
         dropdown.appendChild(el('div', { className: 'search-section-label' }, 'Quick Explore'));
         const quickLinks = [
-            { label: 'Friends & Requests', route: 'friends', icon: 'friends' },
+            { label: 'Messenger Chats', route: 'messages', icon: 'messenger' },
+            { label: 'Events Near You', route: 'events', icon: 'calendar' },
             { label: 'Marketplace Deals', route: 'marketplace', icon: 'marketplace' },
-            { label: 'Street & Film Photography Club', route: 'groups', icon: 'groups' },
-            { label: 'Saved Items', route: 'saved', icon: 'saved' },
+            { label: 'Pages & Creators', route: 'pages', icon: 'flag' },
         ];
         for (const item of quickLinks) {
             dropdown.appendChild(el('button', {
@@ -39,20 +72,16 @@ export function renderSearchDropdown(dropdown, searchQuery) {
     const people = Object.values(state.users).filter((u) => u.name.toLowerCase().includes(q));
     const groups = state.groups.filter((g) => g.name.toLowerCase().includes(q));
     const listings = state.marketplace.filter((m) => m.title.toLowerCase().includes(q));
-    const posts = state.posts.filter((p) => p.text.toLowerCase().includes(q)).slice(0, 3);
-
-    if (!people.length && !groups.length && !listings.length && !posts.length) {
-        dropdown.appendChild(el('p', { className: 'empty-state', style: 'padding:16px;' }, `No results for "${searchQuery.trim()}"`));
-        return;
-    }
+    const events = (state.events || []).filter((e) => e.title.toLowerCase().includes(q));
 
     if (people.length) {
         dropdown.appendChild(el('div', { className: 'search-section-label' }, 'People'));
-        for (const person of people.slice(0, 4)) {
+        for (const person of people.slice(0, 3)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
                 className: 'search-result-item',
                 onClick: () => {
+                    store.addRecentSearch(person.name);
                     dropdown.classList.add('hidden');
                     navigateTo('profile', person.id);
                 },
@@ -68,13 +97,14 @@ export function renderSearchDropdown(dropdown, searchQuery) {
 
     if (groups.length) {
         dropdown.appendChild(el('div', { className: 'search-section-label' }, 'Groups'));
-        for (const grp of groups.slice(0, 3)) {
+        for (const grp of groups.slice(0, 2)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
                 className: 'search-result-item',
                 onClick: () => {
+                    store.addRecentSearch(grp.name);
                     dropdown.classList.add('hidden');
-                    navigateTo('groups');
+                    navigateTo('groups', grp.id);
                 },
             }, [
                 el('span', { className: 'side-icon-circle' }, iconSvg('groups', { size: 18 })),
@@ -88,11 +118,12 @@ export function renderSearchDropdown(dropdown, searchQuery) {
 
     if (listings.length) {
         dropdown.appendChild(el('div', { className: 'search-section-label' }, 'Marketplace'));
-        for (const item of listings.slice(0, 3)) {
+        for (const item of listings.slice(0, 2)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
                 className: 'search-result-item',
                 onClick: () => {
+                    store.addRecentSearch(item.title);
                     dropdown.classList.add('hidden');
                     navigateTo('marketplace');
                 },
@@ -105,4 +136,39 @@ export function renderSearchDropdown(dropdown, searchQuery) {
             ]));
         }
     }
+
+    if (events.length) {
+        dropdown.appendChild(el('div', { className: 'search-section-label' }, 'Events'));
+        for (const ev of events.slice(0, 2)) {
+            dropdown.appendChild(el('button', {
+                type: 'button',
+                className: 'search-result-item',
+                onClick: () => {
+                    store.addRecentSearch(ev.title);
+                    dropdown.classList.add('hidden');
+                    navigateTo('events');
+                },
+            }, [
+                el('span', { className: 'side-icon-circle' }, iconSvg('calendar', { size: 18 })),
+                el('div', {}, [
+                    el('div', { className: 'popover-item-title' }, ev.title),
+                    el('div', { className: 'search-result-meta' }, ev.dateLabel),
+                ]),
+            ]));
+        }
+    }
+
+    dropdown.appendChild(el('button', {
+        type: 'button',
+        className: 'search-result-item',
+        style: 'color:var(--fb-blue);font-weight:600;',
+        onClick: () => {
+            store.addRecentSearch(raw);
+            dropdown.classList.add('hidden');
+            navigateTo('search', raw);
+        },
+    }, [
+        el('span', { className: 'side-icon-circle' }, iconSvg('search', { size: 17, color: 'var(--fb-blue)' })),
+        el('span', {}, `Search all Facebook for "${raw}"`),
+    ]));
 }

@@ -17,9 +17,9 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 2 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 3 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 3);
+    assert.equal(s2.getState().schemaVersion, 4);
     assert.ok(s2.getState().posts.length >= 8);
     assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
 });

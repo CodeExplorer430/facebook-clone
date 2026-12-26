@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createStore } from '../../js/state/store.js';
+
+function createMemoryStorage() {
+    const map = new Map();
+    return {
+        getItem: (k) => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => { map.set(k, String(v)); },
+        removeItem: (k) => { map.delete(k); },
+    };
+}
+
+test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend, group chat & thread controls', () => {
+    const s = createStore(createMemoryStorage());
+    const tId = 'user2';
+
+    // Send text, photo, file, and voice note
+    const txt = s.sendMessage(tId, { text: 'Meet at Salcedo?' });
+    assert.equal(txt.ok, true);
+    const photo = s.sendMessage(tId, { image: './images/posts/cookies.jpg', text: 'Fresh batch' });
+    assert.equal(photo.ok, true);
+    const file = s.sendMessage(tId, { file: { name: 'itinerary.pdf', size: '420 KB' } });
+    assert.equal(file.ok, true);
+    const voice = s.sendMessage(tId, { voice: { durationSec: 7 } });
+    assert.equal(voice.ok, true);
+
+    // Reject unsafe photo URL with empty text
+    const unsafe = s.sendMessage(tId, { image: 'javascript:alert(1)' });
+    assert.equal(unsafe.ok, false);
+
+    // React, Reply, Edit, Forward, Unsend
+    s.reactToMessage(tId, txt.message.id, '❤️');
+    let msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
+    assert.equal(msg.reactions.user1, '❤️');
+    s.reactToMessage(tId, txt.message.id, '❤️');
+    msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
+    assert.equal(msg.reactions.user1, undefined);
+
+    const reply = s.sendMessage(tId, { text: 'Yes 8am works!', replyToId: txt.message.id });
+    assert.equal(reply.message.replyToId, txt.message.id);
+
+    assert.equal(s.editMessage(tId, txt.message.id, 'Meet at Salcedo Park?').ok, true);
+    msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
+    assert.equal(msg.text, 'Meet at Salcedo Park?');
+    assert.equal(msg.edited, true);
+
+    const fwd = s.forwardMessage(tId, txt.message.id, 'user3');
+    assert.equal(fwd.ok, true);
+    assert.ok(s.getState().threads.user3.messages.some((m) => m.text.includes('Meet at Salcedo Park?')));
+
+    s.unsendMessage(tId, txt.message.id);
+    msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
+    assert.equal(msg.unsent, true);
+
+    // Customization & Archive / Mute / Delete
+    s.setChatTheme(tId, 'berry');
+    s.setChatQuickEmoji(tId, '🔥');
+    s.setChatNickname(tId, 'user2', 'SJ');
+    s.toggleMuteThread(tId);
+    s.toggleArchiveThread(tId);
+    const t = s.getState().threads[tId];
+    assert.equal(t.theme, 'berry');
+    assert.equal(t.quickEmoji, '🔥');
+    assert.equal(t.nicknames.user2, 'SJ');
+    assert.equal(t.muted, true);
+    assert.equal(t.archived, true);
+
+    // Group chat creation validation & success
+    assert.equal(s.createGroupChat({ name: 'Solo', memberIds: ['user2'] }).ok, false);
+    const gc = s.createGroupChat({ name: 'Baguio Roadtrip', memberIds: ['user2', 'user3'] });
+    assert.equal(gc.ok, true);
+    assert.equal(s.getState().threads[gc.threadId].isGroup, true);
+
+    s.deleteThread(gc.threadId);
+    assert.equal(s.getState().threads[gc.threadId], undefined);
+});
+
+test('community completeness: share post, pin, snooze/unhide, edit comment, story react/delete, profile, watch, market, groups, events, pages, settings', () => {
+    const s = createStore(createMemoryStorage());
+
+    // Share post to feed & Pin
+    const shared = s.sharePostToFeed('post-1', 'Check this out!', 'friends');
+    assert.equal(shared.ok, true);
+    assert.equal(shared.post.sharedPostId, 'post-1');
+    s.togglePinPost(shared.post.id);
+    assert.equal(s.getState().posts.find((p) => p.id === shared.post.id).pinned, true);
+
+    // Hide + Unhide, Snooze + Unsnooze
+    s.hidePost('post-1');
+    assert.ok(s.getState().hiddenPostIds.includes('post-1'));
+    s.unhidePost('post-1');
+    assert.ok(!s.getState().hiddenPostIds.includes('post-1'));
+    s.snoozeAuthor('user2');
+    assert.ok(s.getState().snoozedAuthorIds.includes('user2'));
+    s.unsnoozeAuthor('user2');
+    assert.ok(!s.getState().snoozedAuthorIds.includes('user2'));
+
+    // Edit own comment
+    s.addComment('post-1', 'Original comment');
+    const c = s.getState().posts.find((p) => p.id === 'post-1').comments.at(-1);
+    assert.equal(s.editComment('post-1', c.id, 'Edited comment').ok, true);
+    assert.equal(s.getState().posts.find((p) => p.id === 'post-1').comments.at(-1).edited, true);
+
+    // Story react & delete own story
+    s.addStory({ mode: 'text', caption: 'Hello world', bgPreset: 'bg-preset-blue' });
+    const storyId = s.getState().stories[0].id;
+    s.reactToStory(storyId, '🔥');
+    assert.equal(s.getState().stories[0].reactions.length, 1);
+    s.deleteStory(storyId);
+    assert.ok(!s.getState().stories.some((item) => item.id === storyId));
+
+    // Full Profile Update
+    s.updateFullProfile({ name: 'John D.', bio: 'Building web apps', location: 'Cebu', hobbies: ['Coffee', 'Film'] });
+    assert.equal(s.getState().users.user1.location, 'Cebu');
+    assert.equal(s.getState().users.user1.hobbies.length, 2);
+
+    // Watch comment & follow creator
+    assert.equal(s.addVideoComment('vid-1', 'Awesome cinematography!').ok, true);
+    assert.ok(s.getState().videos.find((v) => v.id === 'vid-1').comments.some((vc) => vc.text === 'Awesome cinematography!'));
+    s.toggleFollowCreator('user3');
+    assert.ok(s.getState().followedCreatorIds.includes('user3'));
+
+    // Marketplace selling: sold + delete
+    s.createListing({ title: 'Desk Lamp', price: 25, category: 'Home', location: 'Makati' });
+    const listingId = s.getState().marketplace[0].id;
+    s.toggleListingSold(listingId);
+    assert.equal(s.getState().marketplace[0].sold, true);
+    s.deleteListing(listingId);
+    assert.ok(!s.getState().marketplace.some((m) => m.id === listingId));
+
+    // Groups, Events, Pages, Settings, Recent Searches, Notification toggle/delete
+    const grp = s.createGroup({ name: 'Manila Film Shooters', category: 'Photography' });
+    assert.equal(grp.ok, true);
+
+    assert.equal(s.createEvent({ title: 'Night Photo Walk', dateLabel: 'Fri 8PM', location: 'BGC' }).ok, true);
+    const evId = s.getState().events[0].id;
+    s.rsvpEvent(evId, 'interested');
+    assert.equal(s.getState().events[0].rsvp, 'interested');
+
+    assert.equal(s.createPage({ name: 'Studio Sol', category: 'Local Business' }).ok, true);
+    const pgId = s.getState().pages[0].id;
+    s.toggleFollowPage(pgId);
+    assert.equal(s.getState().pages[0].following, false);
+
+    s.updateSettings({ compactMode: true, reducedMotion: true });
+    assert.equal(s.getState().settings.compactMode, true);
+
+    s.addRecentSearch('Camera');
+    assert.equal(s.getState().recentSearches[0], 'Camera');
+    s.removeRecentSearch('Camera');
+    assert.ok(!s.getState().recentSearches.includes('Camera'));
+
+    const n0 = s.getState().notifications[0];
+    const wasRead = n0.read;
+    s.toggleNotificationRead(n0.id);
+    assert.equal(s.getState().notifications[0].read, !wasRead);
+    s.deleteNotification(n0.id);
+    assert.ok(!s.getState().notifications.some((n) => n.id === n0.id));
+});

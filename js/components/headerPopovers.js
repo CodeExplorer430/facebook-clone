@@ -1,0 +1,302 @@
+/**
+ * Header Popovers: 2-Column 9-Dot Menu, Messenger Chats (with See All in Messenger),
+ * Notifications (per-item read/delete), and Account (with Settings & Privacy).
+ */
+
+import { store } from '../state/store.js';
+import { navigateTo } from '../router.js';
+import { el, clear, avatarEl, formatRelativeTime } from '../utils/dom.js';
+import { iconSvg } from '../utils/icons.js';
+import { confirmDialog, showToast } from './modals.js';
+import { openPostComposerModal } from './postComposer.js';
+import { openCreateStoryModal } from './stories.js';
+import { openCreateGroupModal } from '../views/groupsView.js';
+import { openCreateEventModal } from '../views/eventsView.js';
+import { openCreatePageModal } from '../views/pagesView.js';
+import { openCreateListingModal } from '../views/marketplaceView.js';
+
+let notifFilter = 'all';
+let msgFilter = 'inbox';
+let msgSearch = '';
+
+function threadPreview(thread) {
+    const last = thread.messages[thread.messages.length - 1];
+    if (!last) return 'Start a conversation';
+    if (last.unsent) return 'Message unsent';
+    if (last.image) return '📷 Photo';
+    if (last.voice) return '🎤 Voice message';
+    if (last.file) return `📎 ${last.file.name || 'Attachment'}`;
+    return last.text || 'Message';
+}
+
+export function renderHeaderPopover(activePopover, closePopovers, rerender) {
+    const root = document.getElementById('popover-root');
+    if (!root) return;
+    clear(root);
+    if (!activePopover) return;
+
+    const state = store.getState();
+    const me = state.users[state.currentUserId];
+    const panel = el('section', {
+        className: `popover-panel${activePopover === 'menu' ? ' menu-popover-wide' : ''}`,
+        role: 'region',
+        'aria-label': `${activePopover} panel`,
+    });
+
+    if (activePopover === 'menu') {
+        panel.appendChild(el('div', { className: 'popover-header' }, el('h2', {}, 'Menu')));
+        const socialEntries = [
+            { label: 'Feed', sub: 'Latest updates from friends', route: 'feed', icon: 'home' },
+            { label: 'Messenger', sub: 'Full 3-pane chats & calls', route: 'messages', icon: 'messenger' },
+            { label: 'Friends', sub: 'Requests, birthdays & suggestions', route: 'friends', icon: 'friends' },
+            { label: 'Groups', sub: 'Communities & discussions', route: 'groups', icon: 'groups' },
+            { label: 'Marketplace', sub: 'Buy and sell locally', route: 'marketplace', icon: 'marketplace' },
+            { label: 'Watch & Reels', sub: 'Videos, live & vertical reels', route: 'watch', icon: 'watch' },
+            { label: 'Gaming', sub: 'Live streams & creators', route: 'gaming', icon: 'gaming' },
+            { label: 'Events', sub: 'Local meetups & RSVPs', route: 'events', icon: 'calendar' },
+            { label: 'Memories', sub: 'On This Day throwbacks', route: 'memories', icon: 'clock' },
+            { label: 'Pages', sub: 'Brands, cafes & studios', route: 'pages', icon: 'flag' },
+            { label: 'Saved', sub: 'Your bookmarked items', route: 'saved', icon: 'saved' },
+        ];
+        const createActions = [
+            { label: 'Post', icon: 'edit', run: () => openPostComposerModal() },
+            { label: 'Story', icon: 'photo', run: () => openCreateStoryModal() },
+            { label: 'Group', icon: 'groups', run: () => openCreateGroupModal() },
+            { label: 'Event', icon: 'calendar', run: () => openCreateEventModal() },
+            { label: 'Page', icon: 'flag', run: () => openCreatePageModal() },
+            { label: 'Marketplace Listing', icon: 'marketplace', run: () => openCreateListingModal() },
+        ];
+
+        panel.appendChild(el('div', { className: 'menu-two-col' }, [
+            el('div', {}, socialEntries.map((entry) => el('button', {
+                type: 'button',
+                className: 'popover-item',
+                onClick: () => {
+                    closePopovers();
+                    navigateTo(entry.route);
+                },
+            }, [
+                el('span', { className: 'side-icon-circle' }, iconSvg(entry.icon, { size: 18 })),
+                el('div', { className: 'popover-item-body' }, [
+                    el('div', { className: 'popover-item-title' }, entry.label),
+                    el('div', { className: 'popover-item-sub' }, entry.sub),
+                ]),
+            ]))),
+            el('div', { className: 'menu-create-col' }, [
+                el('div', { className: 'side-heading', style: 'padding-top:2px;' }, 'Create'),
+                ...createActions.map((act) => el('button', {
+                    type: 'button',
+                    className: 'popover-item',
+                    onClick: () => {
+                        closePopovers();
+                        act.run();
+                    },
+                }, [
+                    el('span', { className: 'side-icon-circle' }, iconSvg(act.icon, { size: 17 })),
+                    el('div', { className: 'popover-item-body' }, el('div', { className: 'popover-item-title' }, act.label)),
+                ])),
+            ]),
+        ]));
+    } else if (activePopover === 'messenger') {
+        panel.appendChild(el('div', { className: 'popover-header' }, [
+            el('h2', {}, 'Chats'),
+            el('button', {
+                type: 'button',
+                className: 'btn btn-ghost',
+                onClick: () => {
+                    closePopovers();
+                    navigateTo('messages');
+                },
+            }, [iconSvg('maximize', { size: 16 }), el('span', {}, 'Full View')]),
+        ]));
+        panel.appendChild(el('input', {
+            type: 'search',
+            className: 'field-input',
+            style: 'margin-bottom:8px;border-radius:999px;padding:7px 12px;font-size:13.5px;',
+            placeholder: 'Search Messenger...',
+            value: msgSearch,
+            'aria-label': 'Search Messenger popover',
+            onInput: (e) => { msgSearch = e.target.value; rerender(); },
+        }));
+        panel.appendChild(el('div', { className: 'feed-filter-pills', style: 'margin-bottom:8px;' }, [
+            el('button', { type: 'button', className: `pill${msgFilter === 'inbox' ? ' active' : ''}`, onClick: () => { msgFilter = 'inbox'; rerender(); } }, 'Inbox'),
+            el('button', { type: 'button', className: `pill${msgFilter === 'unread' ? ' active' : ''}`, onClick: () => { msgFilter = 'unread'; rerender(); } }, 'Unread'),
+        ]));
+
+        const q = msgSearch.trim().toLowerCase();
+        const threads = Object.values(state.threads)
+            .filter((t) => !t.archived)
+            .filter((t) => msgFilter === 'inbox' || t.unread > 0)
+            .filter((t) => {
+                const label = t.isGroup ? t.name : (state.users[t.userId]?.name || '');
+                return !q || label.toLowerCase().includes(q);
+            });
+
+        if (!threads.length) {
+            panel.appendChild(el('div', { className: 'empty-state', style: 'padding:18px;' }, 'No matching chats.'));
+        }
+        for (const thread of threads) {
+            const peer = thread.isGroup
+                ? { name: thread.name, avatar: state.users[thread.participants.find((id) => id !== state.currentUserId)]?.avatar || './images/avatars/group1.jpg', online: true }
+                : (state.users[thread.userId] || me);
+            panel.appendChild(el('button', {
+                type: 'button',
+                className: `popover-item${thread.unread ? ' unread' : ''}`,
+                onClick: () => {
+                    closePopovers();
+                    if (thread.isGroup) navigateTo('messages', thread.id);
+                    else store.openChat(thread.id);
+                },
+            }, [
+                avatarEl(peer, { size: 'md', showOnline: peer.online }),
+                el('div', { className: 'popover-item-body' }, [
+                    el('div', { className: 'popover-item-title' }, thread.isGroup ? `${peer.name} · Group` : peer.name),
+                    el('div', { className: 'popover-item-sub' }, threadPreview(thread)),
+                ]),
+                thread.unread ? el('span', { className: 'unread-dot', 'aria-label': 'Unread message' }) : null,
+            ]));
+        }
+        panel.appendChild(el('div', { className: 'divider' }));
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-block',
+            style: 'color:var(--fb-blue);',
+            onClick: () => {
+                closePopovers();
+                navigateTo('messages');
+            },
+        }, 'See all in Messenger'));
+    } else if (activePopover === 'notifications') {
+        panel.appendChild(el('div', { className: 'popover-header' }, [
+            el('h2', {}, 'Notifications'),
+            el('button', {
+                type: 'button',
+                className: 'btn btn-ghost',
+                onClick: () => {
+                    store.markAllNotificationsRead();
+                    showToast('All notifications marked as read.');
+                },
+            }, 'Mark all read'),
+        ]));
+        panel.appendChild(el('div', { className: 'feed-filter-pills', style: 'margin-bottom:8px;' }, [
+            el('button', { type: 'button', className: `pill${notifFilter === 'all' ? ' active' : ''}`, onClick: () => { notifFilter = 'all'; rerender(); } }, 'All'),
+            el('button', { type: 'button', className: `pill${notifFilter === 'unread' ? ' active' : ''}`, onClick: () => { notifFilter = 'unread'; rerender(); } }, 'Unread'),
+        ]));
+
+        const list = state.notifications.filter((n) => notifFilter === 'all' || !n.read);
+        if (!list.length) {
+            panel.appendChild(el('div', { className: 'empty-state', style: 'padding:20px;' }, 'You are all caught up!'));
+        }
+        for (const item of list) {
+            const actor = state.users[item.actorId] || me;
+            panel.appendChild(el('div', { className: 'notif-row-wrap' }, [
+                el('button', {
+                    type: 'button',
+                    className: `popover-item${item.read ? '' : ' unread'}`,
+                    onClick: () => {
+                        store.markNotificationRead(item.id);
+                        closePopovers();
+                        window.location.hash = item.route || '#/feed';
+                    },
+                }, [
+                    avatarEl(actor, { size: 'md' }),
+                    el('div', { className: 'popover-item-body' }, [
+                        el('div', { className: 'popover-item-title' }, item.text),
+                        el('div', { className: 'popover-item-sub' }, formatRelativeTime(item.createdAt)),
+                    ]),
+                    !item.read ? el('span', { className: 'unread-dot' }) : null,
+                ]),
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-ghost',
+                    style: 'padding:4px 6px;',
+                    title: item.read ? 'Mark as unread' : 'Mark as read',
+                    'aria-label': item.read ? 'Mark notification unread' : 'Mark notification read',
+                    onClick: () => store.toggleNotificationRead(item.id),
+                }, iconSvg('check', { size: 14 })),
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-ghost',
+                    style: 'padding:4px 6px;',
+                    title: 'Remove notification',
+                    'aria-label': 'Remove notification',
+                    onClick: () => store.deleteNotification(item.id),
+                }, iconSvg('close', { size: 14 })),
+            ]));
+        }
+    } else if (activePopover === 'account') {
+        const isDark = state.theme === 'dark';
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'popover-item',
+            onClick: () => { closePopovers(); navigateTo('profile'); },
+        }, [
+            avatarEl(me, { size: 'md' }),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, me.name),
+                el('div', { className: 'popover-item-sub' }, 'See your profile'),
+            ]),
+        ]));
+        panel.appendChild(el('div', { className: 'divider' }));
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'popover-item',
+            onClick: () => { closePopovers(); navigateTo('settings'); },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('settings', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, 'Settings & Privacy'),
+                el('div', { className: 'popover-item-sub' }, 'Account, privacy & activity log'),
+            ]),
+        ]));
+        panel.appendChild(el('button', {
+            type: 'button',
+            id: 'theme-toggle-btn',
+            className: 'popover-item',
+            onClick: () => {
+                const next = store.toggleTheme();
+                showToast(`Switched to ${next === 'dark' ? 'Dark' : 'Light'} Mode.`);
+            },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg(isDark ? 'sun' : 'moon', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
+                el('div', { className: 'popover-item-sub' }, 'Display & accessibility'),
+            ]),
+        ]));
+        panel.appendChild(el('button', {
+            type: 'button',
+            id: 'reset-demo-btn',
+            className: 'popover-item',
+            onClick: () => {
+                closePopovers();
+                confirmDialog({
+                    title: 'Reset Demo Data?',
+                    message: 'This clears your local posts, reactions, comments, chats, and restores the initial synthetic dataset.',
+                    confirmLabel: 'Reset Demo Data',
+                    danger: true,
+                    onConfirm: () => { store.resetDemoData(); showToast('Demo data restored.'); },
+                });
+            },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('refresh', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, 'Reset Demo Data'),
+                el('div', { className: 'popover-item-sub' }, 'Restore default synthetic state'),
+            ]),
+        ]));
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'popover-item',
+            onClick: () => { store.logout(); window.location.href = './index.html'; },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('logout', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, 'Log Out'),
+                el('div', { className: 'popover-item-sub' }, 'Return to login page'),
+            ]),
+        ]));
+    }
+
+    root.appendChild(panel);
+}

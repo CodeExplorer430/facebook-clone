@@ -1,17 +1,18 @@
 /**
- * User Profile View (#/profile and #/profile/:userId).
- * Supports Cover Photo, Bio Inline Editor, Friend/Message Actions, and Posts/About/Friends/Photos tabs.
+ * Complete Facebook Profile View (#/profile and #/profile/:userId):
+ * Edit Profile modal, 3x3 Intro Photos & Friends preview grids, Pinned posts,
+ * structured About sections, Friends, Photos lightbox, and Videos tab.
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl } from '../utils/dom.js';
+import { el } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
 import { renderPostCard } from '../components/postCard.js';
 import { confirmDialog, openLightbox, showToast } from '../components/modals.js';
+import { openEditProfileModal } from '../components/profileEditModal.js';
 
 let activeTab = 'posts';
-let editingBio = false;
 
 export function renderProfileView(targetUserId = null) {
     const state = store.getState();
@@ -25,23 +26,27 @@ export function renderProfileView(targetUserId = null) {
         .map(([id]) => state.users[id])
         .filter(Boolean);
 
-    const userPosts = state.posts.filter((p) => p.authorId === userId && !state.hiddenPostIds.includes(p.id));
+    const userPosts = state.posts
+        .filter((p) => p.authorId === userId && !state.hiddenPostIds.includes(p.id))
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
     const userPhotos = [
         user.avatar,
         user.cover,
         ...userPosts.map((p) => p.image).filter(Boolean),
     ].filter((src, idx, arr) => src && arr.indexOf(src) === idx);
 
+    const userVideos = (state.videos || []).filter((v) => v.authorId === userId);
+    const hobbies = user.hobbies || ['Photography', 'Espresso', 'Hiking'];
+
     const actionButtons = [];
     if (isSelf) {
         actionButtons.push(el('button', {
             type: 'button',
+            id: 'edit-profile-btn',
             className: 'btn btn-primary',
-            onClick: () => {
-                editingBio = !editingBio;
-                store.setTheme(state.theme);
-            },
-        }, [iconSvg('edit', { size: 16, color: '#fff' }), editingBio ? 'Cancel Edit' : 'Edit bio']));
+            onClick: openEditProfileModal,
+        }, [iconSvg('edit', { size: 16, color: '#fff' }), 'Edit profile']));
     } else {
         if (relation === 'friends') {
             actionButtons.push(el('button', {
@@ -52,45 +57,17 @@ export function renderProfileView(targetUserId = null) {
                     message: `Are you sure you want to remove ${user.name} from your friends list?`,
                     confirmLabel: 'Unfriend',
                     danger: true,
-                    onConfirm: () => {
-                        store.unfriend(userId);
-                        showToast(`Removed ${user.name} from friends.`);
-                    },
+                    onConfirm: () => { store.unfriend(userId); showToast(`Removed ${user.name} from friends.`); },
                 }),
             }, [iconSvg('check', { size: 16 }), 'Friends']));
         } else if (relation === 'incoming') {
-            actionButtons.push(el('button', {
-                type: 'button',
-                className: 'btn btn-primary',
-                onClick: () => {
-                    store.acceptFriend(userId);
-                    showToast(`You and ${user.name} are now friends!`);
-                },
-            }, 'Confirm Request'));
+            actionButtons.push(el('button', { type: 'button', className: 'btn btn-primary', onClick: () => { store.acceptFriend(userId); showToast(`You and ${user.name} are now friends!`); } }, 'Confirm Request'));
         } else if (relation === 'pending_sent') {
-            actionButtons.push(el('button', {
-                type: 'button',
-                className: 'btn btn-secondary',
-                onClick: () => {
-                    store.cancelFriendRequest(userId);
-                    showToast('Friend request canceled.');
-                },
-            }, 'Cancel Request'));
+            actionButtons.push(el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { store.cancelFriendRequest(userId); showToast('Friend request canceled.'); } }, 'Cancel Request'));
         } else {
-            actionButtons.push(el('button', {
-                type: 'button',
-                className: 'btn btn-primary',
-                onClick: () => {
-                    store.sendFriendRequest(userId);
-                    showToast(`Friend request sent to ${user.name}.`);
-                },
-            }, [iconSvg('plus', { size: 16, color: '#fff' }), 'Add friend']));
+            actionButtons.push(el('button', { type: 'button', className: 'btn btn-primary', onClick: () => { store.sendFriendRequest(userId); showToast(`Friend request sent to ${user.name}.`); } }, [iconSvg('plus', { size: 16, color: '#fff' }), 'Add friend']));
         }
-        actionButtons.push(el('button', {
-            type: 'button',
-            className: 'btn btn-secondary',
-            onClick: () => store.openChat(userId),
-        }, [iconSvg('messenger', { size: 16 }), 'Message']));
+        actionButtons.push(el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => store.openChat(userId) }, [iconSvg('messenger', { size: 16 }), 'Message']));
     }
 
     const headerBand = el('section', { className: 'profile-header-band', 'aria-label': `${user.name} profile header` }, [
@@ -100,12 +77,10 @@ export function renderProfileView(targetUserId = null) {
             ]),
             el('div', { className: 'profile-identity-bar' }, [
                 el('div', { className: 'profile-identity-left' }, [
-                    el('span', { className: 'avatar avatar-xl profile-avatar-frame' }, [
-                        el('img', { src: user.avatar, alt: user.name }),
-                    ]),
+                    el('span', { className: 'avatar avatar-xl profile-avatar-frame' }, [el('img', { src: user.avatar, alt: user.name })]),
                     el('div', { className: 'profile-name-block' }, [
                         el('h1', {}, user.name),
-                        el('div', { className: 'profile-friends-count' }, `${friendsList.length} friends`),
+                        el('div', { className: 'profile-friends-count' }, `${friendsList.length} friends · ${userPosts.length} posts`),
                     ]),
                 ]),
                 el('div', { className: 'profile-actions' }, actionButtons),
@@ -115,63 +90,60 @@ export function renderProfileView(targetUserId = null) {
                 { id: 'about', label: 'About' },
                 { id: 'friends', label: 'Friends' },
                 { id: 'photos', label: 'Photos' },
+                { id: 'videos', label: 'Videos' },
             ].map((tab) => el('button', {
                 type: 'button',
                 role: 'tab',
                 'aria-selected': String(activeTab === tab.id),
                 className: `profile-tab-btn${activeTab === tab.id ? ' active' : ''}`,
-                onClick: () => {
-                    activeTab = tab.id;
-                    store.setTheme(state.theme);
-                },
+                onClick: () => { activeTab = tab.id; store.setTheme(state.theme); },
             }, tab.label))),
         ]),
     ]);
 
-    const bioInput = el('textarea', {
-        className: 'field-textarea',
-        rows: '3',
-        maxlength: '160',
-        value: user.bio || '',
-        'aria-label': 'Edit your bio',
-    });
-
-    const introCard = el('aside', { className: 'card intro-card' }, [
-        el('h2', { style: 'font-size:20px;' }, 'Intro'),
-        editingBio && isSelf
-            ? el('form', {
-                style: 'display:flex;flex-direction:column;gap:8px;',
-                onSubmit: (event) => {
-                    event.preventDefault();
-                    store.updateProfileBio(bioInput.value);
-                    editingBio = false;
-                    showToast('Bio updated.');
-                },
-            }, [
-                bioInput,
-                el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, [
-                    el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { editingBio = false; store.setTheme(state.theme); } }, 'Cancel'),
-                    el('button', { type: 'submit', className: 'btn btn-primary' }, 'Save'),
-                ]),
-            ])
-            : el('p', { className: 'intro-bio' }, user.bio || 'No bio yet.'),
-        user.work ? el('div', { className: 'intro-detail-row' }, [iconSvg('briefcase', { size: 18 }), el('span', {}, user.work)]) : null,
-        user.location ? el('div', { className: 'intro-detail-row' }, [iconSvg('mapPin', { size: 18 }), el('span', {}, `Lives in ${user.location}`)]) : null,
-        user.joined ? el('div', { className: 'intro-detail-row' }, [iconSvg('clock', { size: 18 }), el('span', {}, `Joined ${user.joined}`)]) : null,
+    const leftColumn = el('div', { style: 'display:flex;flex-direction:column;gap:14px;' }, [
+        el('aside', { className: 'card intro-card' }, [
+            el('h2', { style: 'font-size:20px;' }, 'Intro'),
+            el('p', { className: 'intro-bio' }, user.bio || 'No bio yet.'),
+            user.work ? el('div', { className: 'intro-detail-row' }, [iconSvg('briefcase', { size: 17 }), el('span', {}, user.work)]) : null,
+            user.location ? el('div', { className: 'intro-detail-row' }, [iconSvg('mapPin', { size: 17 }), el('span', {}, `Lives in ${user.location}`)]) : null,
+            user.relationship ? el('div', { className: 'intro-detail-row' }, [iconSvg('smile', { size: 17 }), el('span', {}, user.relationship)]) : null,
+            user.joined ? el('div', { className: 'intro-detail-row' }, [iconSvg('clock', { size: 17 }), el('span', {}, `Joined ${user.joined}`)]) : null,
+            el('div', { className: 'hobby-chips' }, hobbies.map((h) => el('span', { className: 'pill', style: 'font-size:12.5px;padding:4px 10px;' }, h))),
+            isSelf ? el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: openEditProfileModal }, 'Edit details') : null,
+        ]),
+        el('section', { className: 'card intro-card' }, [
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
+                el('h2', { style: 'font-size:18px;' }, 'Photos'),
+                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'photos'; store.setTheme(state.theme); } }, 'See all'),
+            ]),
+            el('div', { className: 'mini-grid-3' }, userPhotos.slice(0, 6).map((src, i) =>
+                el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy', style: 'cursor:pointer;', onClick: () => openLightbox(src, `${user.name}'s photo`) })
+            )),
+        ]),
+        el('section', { className: 'card intro-card' }, [
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
+                el('h2', { style: 'font-size:18px;' }, `Friends (${friendsList.length})`),
+                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'friends'; store.setTheme(state.theme); } }, 'See all'),
+            ]),
+            el('div', { className: 'mini-grid-3' }, friendsList.slice(0, 6).map((f) =>
+                el('a', { href: `#/profile/${f.id}`, style: 'text-align:center;color:var(--text-primary);font-size:12px;font-weight:600;' }, [
+                    el('img', { src: f.avatar, alt: f.name, loading: 'lazy' }),
+                    el('div', { style: 'margin-top:3px;' }, f.name.split(' ')[0]),
+                ])
+            )),
+        ]),
     ]);
 
     let bodyNode;
     if (activeTab === 'posts') {
         bodyNode = el('div', { className: 'profile-body' }, [
-            introCard,
+            leftColumn,
             el('div', { style: 'display:flex;flex-direction:column;gap:16px;' }, [
                 isSelf ? renderComposerTrigger() : null,
                 userPosts.length
                     ? userPosts.map((post) => renderPostCard(post))
-                    : el('div', { className: 'card empty-state' }, [
-                        el('h3', {}, 'No posts yet'),
-                        el('p', {}, `${user.name} hasn't shared any posts yet.`),
-                    ]),
+                    : el('div', { className: 'card empty-state' }, [el('h3', {}, 'No posts yet'), el('p', {}, `${user.name} hasn't shared any posts yet.`)]),
             ]),
         ]);
     } else if (activeTab === 'about') {
@@ -183,6 +155,7 @@ export function renderProfileView(targetUserId = null) {
                 el('div', { className: 'intro-detail-row' }, [iconSvg('briefcase', { size: 18 }), el('span', {}, `Work: ${user.work || 'Not specified'}`)]),
                 el('div', { className: 'intro-detail-row' }, [iconSvg('mapPin', { size: 18 }), el('span', {}, `Location: ${user.location || 'Not specified'}`)]),
                 el('div', { className: 'intro-detail-row' }, [iconSvg('clock', { size: 18 }), el('span', {}, `Education: ${user.education || 'Not specified'}`)]),
+                el('div', { className: 'intro-detail-row' }, [iconSvg('smile', { size: 18 }), el('span', {}, `Relationship: ${user.relationship || 'Not specified'}`)]),
             ]),
         ]);
     } else if (activeTab === 'friends') {
@@ -199,7 +172,7 @@ export function renderProfileView(targetUserId = null) {
                 ]))),
             ]),
         ]);
-    } else {
+    } else if (activeTab === 'photos') {
         bodyNode = el('div', { className: 'profile-body single-col' }, [
             el('section', { className: 'card', style: 'padding:18px;' }, [
                 el('h2', { style: 'margin-bottom:14px;' }, `Photos (${userPhotos.length})`),
@@ -209,6 +182,21 @@ export function renderProfileView(targetUserId = null) {
                     'aria-label': `Open photo ${i + 1}`,
                     onClick: () => openLightbox(src, `${user.name}'s photo`),
                 }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy' })))),
+            ]),
+        ]);
+    } else {
+        bodyNode = el('div', { className: 'profile-body single-col' }, [
+            el('section', { className: 'card', style: 'padding:18px;' }, [
+                el('h2', { style: 'margin-bottom:14px;' }, `Videos (${userVideos.length})`),
+                userVideos.length
+                    ? el('div', { className: 'marketplace-grid' }, userVideos.map((v) => el('a', { href: '#/watch', className: 'card listing-card' }, [
+                        el('img', { src: v.thumbnail, alt: v.title, className: 'listing-card-img', loading: 'lazy' }),
+                        el('div', { className: 'listing-card-body' }, [
+                            el('div', { className: 'listing-title', style: 'font-weight:600;' }, v.title),
+                            el('div', { className: 'listing-location' }, v.views),
+                        ]),
+                    ])))
+                    : el('div', { className: 'empty-state' }, 'No videos shared yet.'),
             ]),
         ]);
     }

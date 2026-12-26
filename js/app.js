@@ -10,6 +10,7 @@ import { renderChatDock } from './components/chatDock.js';
 import { closeModal } from './components/modals.js';
 
 import { renderFeedView } from './views/feedView.js';
+import { renderMessagesView } from './views/messagesView.js';
 import { renderProfileView } from './views/profileView.js';
 import { renderFriendsView } from './views/friendsView.js';
 import { renderWatchView } from './views/watchView.js';
@@ -17,9 +18,15 @@ import { renderMarketplaceView } from './views/marketplaceView.js';
 import { renderGroupsView } from './views/groupsView.js';
 import { renderGamingView } from './views/gamingView.js';
 import { renderSavedView } from './views/savedView.js';
+import { renderEventsView } from './views/eventsView.js';
+import { renderMemoriesView } from './views/memoriesView.js';
+import { renderPagesView } from './views/pagesView.js';
+import { renderSearchView } from './views/searchView.js';
+import { renderSettingsView } from './views/settingsView.js';
 
 const VIEW_MAP = {
     feed: renderFeedView,
+    messages: renderMessagesView,
     profile: renderProfileView,
     friends: renderFriendsView,
     watch: renderWatchView,
@@ -27,13 +34,22 @@ const VIEW_MAP = {
     groups: renderGroupsView,
     gaming: renderGamingView,
     saved: renderSavedView,
+    events: renderEventsView,
+    memories: renderMemoriesView,
+    pages: renderPagesView,
+    search: renderSearchView,
+    settings: renderSettingsView,
 };
 
 let currentRoute = { name: 'feed', param: null };
 let activeViewCleanup = null;
 
-function applyTheme() {
-    document.documentElement.dataset.theme = store.getState().theme;
+function applyDisplayPreferences() {
+    const state = store.getState();
+    const root = document.documentElement;
+    root.dataset.theme = state.theme;
+    root.classList.toggle('compact-mode', Boolean(state.settings?.compactMode));
+    root.classList.toggle('reduced-motion', Boolean(state.settings?.reducedMotion));
 }
 
 function renderActiveView() {
@@ -55,14 +71,19 @@ function renderActiveView() {
 }
 
 function renderAll() {
-    applyTheme();
+    applyDisplayPreferences();
     renderHeader(currentRoute.name);
     renderActiveView();
-    renderChatDock();
+    const dock = document.getElementById('chat-dock');
+    if (currentRoute.name === 'messages') {
+        if (dock) clear(dock);
+    } else {
+        renderChatDock();
+    }
 }
 
 function init() {
-    applyTheme();
+    applyDisplayPreferences();
     bindHeaderGlobalDismiss();
 
     store.subscribe(() => {

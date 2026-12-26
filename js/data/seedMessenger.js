@@ -1,0 +1,168 @@
+/**
+ * Rich Messenger conversation threads: 1-on-1 chats, Group Chats,
+ * shared photo messages, voice note sample, reactions, themes, and nicknames.
+ */
+
+export function createMessengerSeed(now) {
+    const H = 3_600_000;
+    const M = 60_000;
+
+    return {
+        threads: {
+            user2: {
+                id: 'user2',
+                userId: 'user2',
+                isGroup: false,
+                name: null,
+                participants: ['user1', 'user2'],
+                unread: 1,
+                muted: false,
+                archived: false,
+                theme: 'classic',
+                quickEmoji: '☕',
+                nicknames: {},
+                seenBy: ['user2'],
+                messages: [
+                    {
+                        id: 'm-1',
+                        from: 'user2',
+                        text: 'Hey John! Are you joining the Salcedo coffee walk tomorrow morning?',
+                        reactions: { user1: '👍' },
+                        createdAt: now - 38 * M,
+                    },
+                    {
+                        id: 'm-1b',
+                        from: 'user2',
+                        text: 'Here is the spot we found by the park!',
+                        image: './images/stories/story1.jpg',
+                        reactions: {},
+                        createdAt: now - 22 * M,
+                    },
+                ],
+            },
+            user3: {
+                id: 'user3',
+                userId: 'user3',
+                isGroup: false,
+                name: null,
+                participants: ['user1', 'user3'],
+                unread: 0,
+                muted: false,
+                archived: false,
+                theme: 'emerald',
+                quickEmoji: '🏃',
+                nicknames: { user3: 'Coach Mike' },
+                seenBy: ['user3'],
+                messages: [
+                    {
+                        id: 'm-2',
+                        from: 'user1',
+                        text: 'Congrats on the sub-48 10K man!!',
+                        reactions: { user3: '❤️' },
+                        createdAt: now - 2 * H,
+                    },
+                    {
+                        id: 'm-3',
+                        from: 'user3',
+                        text: 'Appreciate it! Come run the easy 5K recovery loop with us on Sunday.',
+                        reactions: {},
+                        createdAt: now - 95 * M,
+                    },
+                    {
+                        id: 'm-3v',
+                        from: 'user3',
+                        text: '',
+                        voice: { durationSec: 9, audioUrl: '' },
+                        reactions: {},
+                        createdAt: now - 90 * M,
+                    },
+                ],
+            },
+            user8: {
+                id: 'user8',
+                userId: 'user8',
+                isGroup: false,
+                name: null,
+                participants: ['user1', 'user8'],
+                unread: 1,
+                muted: false,
+                archived: false,
+                theme: 'amber',
+                quickEmoji: '🍪',
+                nicknames: {},
+                seenBy: [],
+                messages: [
+                    {
+                        id: 'm-4',
+                        from: 'user8',
+                        text: 'Saved a box of miso chocolate chip cookies for you whenever you pass by!',
+                        image: './images/posts/cookies.jpg',
+                        reactions: {},
+                        createdAt: now - 4 * H,
+                    },
+                ],
+            },
+            'gchat-crew': {
+                id: 'gchat-crew',
+                userId: null,
+                isGroup: true,
+                name: 'Salcedo Weekend Crew',
+                participants: ['user1', 'user2', 'user3', 'user4', 'user8'],
+                unread: 2,
+                muted: false,
+                archived: false,
+                theme: 'berry',
+                quickEmoji: '🎉',
+                nicknames: {},
+                seenBy: ['user2', 'user3'],
+                messages: [
+                    {
+                        id: 'gm-1',
+                        from: 'user2',
+                        text: 'Saturday meetup at 8:00 AM sharp — coffee first then photo walk!',
+                        reactions: { user1: '❤️', user3: '👍' },
+                        createdAt: now - 5 * H,
+                    },
+                    {
+                        id: 'gm-2',
+                        from: 'user8',
+                        text: 'Bringing warm cookies fresh out of the oven for everyone.',
+                        reactions: { user2: '😍', user4: '🔥' },
+                        createdAt: now - 3 * H,
+                    },
+                    {
+                        id: 'gm-3',
+                        from: 'user4',
+                        text: '@John Doe bring your 35mm lens if you have room in your sling!',
+                        reactions: {},
+                        createdAt: now - 45 * M,
+                    },
+                ],
+            },
+            'gchat-run': {
+                id: 'gchat-run',
+                userId: null,
+                isGroup: true,
+                name: '5:30 AM 10K Pace Group',
+                participants: ['user1', 'user3', 'user6', 'user7'],
+                unread: 0,
+                muted: false,
+                archived: false,
+                theme: 'violet',
+                quickEmoji: '⚡',
+                nicknames: {},
+                seenBy: ['user3', 'user6'],
+                messages: [
+                    {
+                        id: 'gm-4',
+                        from: 'user3',
+                        text: 'Uploaded Sunday route map GPX for everyone.',
+                        file: { name: 'ayala-triangle-10k-route.gpx', size: '48 KB' },
+                        reactions: { user6: '👍' },
+                        createdAt: now - 7 * H,
+                    },
+                ],
+            },
+        },
+    };
+}

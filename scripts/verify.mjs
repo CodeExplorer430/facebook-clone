@@ -12,7 +12,7 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const STEPS = [
     { name: 'check:sizes', args: ['scripts/check-file-sizes.mjs'] },
     { name: 'check:static', args: ['scripts/check-static.mjs'] },
-    { name: 'test:unit', args: ['--test', 'tests/unit/store.test.mjs', 'tests/unit/router-and-dom.test.mjs'] },
+    { name: 'test:unit', args: ['--test', 'tests/unit/store.test.mjs', 'tests/unit/router-and-dom.test.mjs', 'tests/unit/messenger-and-community.test.mjs'] },
     { name: 'test:e2e', args: ['tests/e2e/run-e2e.mjs'] },
 ];
 

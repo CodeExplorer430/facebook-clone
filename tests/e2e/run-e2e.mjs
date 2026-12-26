@@ -214,14 +214,70 @@ try {
     await capture(page, '06-gaming-stream');
     await page.keyboard.press('Escape');
 
-    // 9. Watch Video Feed + remaining routes
+    // 9. Watch Video Feed + Reels + Video Comments
     await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
     await capture(page, '06b-watch-feed');
+    await page.click('.view-sidebar button:has-text("Reels")');
+    await page.waitForSelector('.reel-card');
+
+    // 10. Full 3-Pane Messenger (#/messages): Send, React, Reply, Edit, Unsend, Theme, Call Modal & Group Chat
+    await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.messenger-layout');
+    await assertNoOverflow(page, 'Messenger Desktop');
+    await assertAccessibilityBasics(page, 'Messenger Desktop');
+    await page.fill('.messenger-composer-bar input[type="text"]', 'Ready for the weekend shoot!');
+    await page.click('.messenger-composer-bar button[aria-label="Send message"]');
+    assert.ok((await page.locator('.messenger-messages-scroll').textContent()).includes('Ready for the weekend shoot!'));
+    // Switch chat theme & record simulated voice note
+    await page.click('.theme-dots button[aria-label*="Berry"]');
+    await page.click('.messenger-composer-bar button[aria-label="Record voice note"]');
+    await page.waitForTimeout(250);
+    await page.click('.messenger-composer-bar button[aria-label="Stop and send voice note"]');
+    assert.ok(await page.locator('.msg-voice-pill').count() >= 1);
+    await capture(page, '08-messenger-desktop');
+    // Open & close Voice/Video Call modal cleanly (graceful fallback, 0 errors)
+    await page.click('#messenger-video-call-btn');
+    await page.waitForSelector('.call-stage');
+    await capture(page, '09-messenger-call');
+    await page.click('#end-call-btn');
+    assert.equal(await page.locator('.call-stage').count(), 0);
+
+    // 11. Feed Share-to-Feed Modal + Reaction Breakdown Modal
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.locator('.post-card').first().locator('.reaction-count').click();
+    await page.waitForSelector('[role="dialog"][aria-modal="true"]');
+    await page.keyboard.press('Escape');
+    await page.locator('.post-card').first().locator('button:has-text("Share")').click();
+    await page.waitForSelector('[role="dialog"][aria-modal="true"]');
+    await page.click('#confirm-share-feed-btn');
+
+    // 12. Group Detail, Events, Memories, Pages, Search, Settings, Profile, Friends, Saved
+    const dockClose = page.locator('.chat-window button[aria-label^="Close chat"]');
+    if (await dockClose.count()) await dockClose.first().click();
+
+    await page.goto(`${baseUrl}/home.html#/groups/grp-1`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Group Detail');
+    await assertAccessibilityBasics(page, 'Group Detail');
+    await capture(page, '10-group-detail');
+
+    await page.goto(`${baseUrl}/home.html#/events`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Events');
+    await assertAccessibilityBasics(page, 'Events');
+    await capture(page, '11-events');
+
+    await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Settings');
+    await assertAccessibilityBasics(page, 'Settings');
+    await capture(page, '12-settings');
+
     for (const [route, heading] of [
         ['#/profile', 'John Doe'],
         ['#/friends', 'Friends'],
         ['#/groups', 'Groups'],
+        ['#/memories', 'Memories'],
+        ['#/pages', 'Pages'],
+        ['#/search/coffee', 'Search Results'],
         ['#/saved', 'Saved'],
     ]) {
         await page.goto(`${baseUrl}/home.html${route}`, { waitUntil: 'networkidle' });
@@ -230,7 +286,7 @@ try {
         assert.ok((await page.locator('#app-main').textContent()).includes(heading));
     }
 
-    // 10. Responsive Tablet & Mobile
+    // 13. Responsive Tablet & Mobile (including Mobile Messenger)
     await page.setViewportSize({ width: 900, height: 900 });
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Feed Tablet 900px');
@@ -242,6 +298,10 @@ try {
     const closeChatBtn = page.locator('.chat-window button[aria-label^="Close chat"]');
     if (await closeChatBtn.count()) await closeChatBtn.first().click();
     await capture(page, '07-feed-mobile');
+
+    await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Messenger Mobile 390px');
+    await capture(page, '13-messenger-mobile');
 
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join('; ')}`);

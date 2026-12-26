@@ -1,14 +1,18 @@
 /**
- * Stories horizontal rail, interactive full-screen Story Viewer, and Create Story modal.
+ * Stories horizontal rail, Photo/Text Create Story modal, and full-screen Story Viewer
+ * with 7-reaction emoji bar, viewer counts, and delete own story.
  */
 
 import { store } from '../state/store.js';
 import { el, clear, avatarEl, formatRelativeTime, trapFocus } from '../utils/dom.js';
-import { iconSvg } from '../utils/icons.js';
+import { iconSvg, REACTIONS } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 
 export function openCreateStoryModal() {
+    let storyMode = 'photo';
+    let bgPreset = 'bg-preset-blue';
+
     const uploader = createImageUploader({
         initialValue: './images/stories/story1.jpg',
         label: 'Upload Story Photo',
@@ -19,21 +23,63 @@ export function openCreateStoryModal() {
     const captionInput = el('input', {
         type: 'text',
         className: 'field-input',
-        maxlength: '140',
-        placeholder: 'Add a short story caption...',
-        'aria-label': 'Story caption',
+        maxlength: '160',
+        placeholder: 'Write your story caption or text...',
+        'aria-label': 'Story text',
+    });
+
+    const photoSection = el('div', {}, uploader.node);
+    const textSection = el('div', { className: 'hidden' }, [
+        el('div', { className: 'field-label' }, 'Choose background gradient'),
+        el('div', { className: 'preset-swatches' }, ['bg-preset-blue', 'bg-preset-sunset', 'bg-preset-violet', 'bg-preset-emerald', 'bg-preset-midnight'].map((p) =>
+            el('button', {
+                type: 'button',
+                className: `swatch-btn ${p}${bgPreset === p ? ' active' : ''}`,
+                'aria-label': `Select ${p}`,
+                onClick: (event) => {
+                    bgPreset = p;
+                    for (const b of event.currentTarget.parentElement.querySelectorAll('button')) b.classList.remove('active');
+                    event.currentTarget.classList.add('active');
+                },
+            })
+        )),
+    ]);
+
+    const photoTab = el('button', { type: 'button', className: 'pill active' }, 'Photo Story');
+    const textTab = el('button', { type: 'button', className: 'pill' }, 'Text Story');
+
+    photoTab.addEventListener('click', () => {
+        storyMode = 'photo';
+        photoTab.classList.add('active');
+        textTab.classList.remove('active');
+        photoSection.classList.remove('hidden');
+        textSection.classList.add('hidden');
+    });
+    textTab.addEventListener('click', () => {
+        storyMode = 'text';
+        textTab.classList.add('active');
+        photoTab.classList.remove('active');
+        photoSection.classList.add('hidden');
+        textSection.classList.remove('hidden');
     });
 
     const form = el('form', {
         className: 'login-form',
         onSubmit: (event) => {
             event.preventDefault();
-            store.addStory({ caption: captionInput.value, image: uploader.getValue() || './images/stories/story2.jpg' });
+            store.addStory({
+                mode: storyMode,
+                bgPreset,
+                caption: captionInput.value,
+                image: uploader.getValue() || './images/stories/story1.jpg',
+            });
             closeModal();
             showToast('Story published for 24 hours.');
         },
     }, [
-        uploader.node,
+        el('div', { className: 'feed-filter-pills' }, [photoTab, textTab]),
+        photoSection,
+        textSection,
         captionInput,
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
     ]);
@@ -46,7 +92,6 @@ export function openStoryViewer(startStoryIndex) {
     if (!root) return;
     closeModal();
 
-    const state = store.getState();
     let storyIdx = startStoryIndex;
     let slideIdx = 0;
     let paused = false;
@@ -63,10 +108,7 @@ export function openStoryViewer(startStoryIndex) {
     function advance(step) {
         const stories = store.getState().stories;
         const current = stories[storyIdx];
-        if (!current) {
-            stopViewer();
-            return;
-        }
+        if (!current) { stopViewer(); return; }
         const nextSlide = slideIdx + step;
         if (nextSlide >= 0 && nextSlide < current.slides.length) {
             slideIdx = nextSlide;
@@ -85,12 +127,10 @@ export function openStoryViewer(startStoryIndex) {
         clear(root);
         const latest = store.getState();
         const story = latest.stories[storyIdx];
-        if (!story) {
-            stopViewer();
-            return;
-        }
+        if (!story) { stopViewer(); return; }
         store.markStoryViewed(story.id);
         const author = latest.users[story.authorId] || latest.users[latest.currentUserId];
+        const isOwn = story.authorId === latest.currentUserId;
         const slide = story.slides[slideIdx] || story.slides[0];
 
         const bars = story.slides.map((_, idx) => {
@@ -99,11 +139,7 @@ export function openStoryViewer(startStoryIndex) {
             return el('div', { className: 'story-progress-track' }, fill);
         });
 
-        const replyInput = el('input', {
-            type: 'text',
-            placeholder: `Reply to ${author.name}...`,
-            'aria-label': `Reply to ${author.name}'s story`,
-        });
+        const replyInput = el('input', { type: 'text', placeholder: `Reply to ${author.name}...`, 'aria-label': `Reply to ${author.name}'s story` });
 
         const stage = el('div', {
             className: 'story-viewer-stage',
@@ -111,7 +147,9 @@ export function openStoryViewer(startStoryIndex) {
             'aria-modal': 'true',
             'aria-label': `${author.name}'s story`,
         }, [
-            el('img', { src: slide.image, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' }),
+            slide.bgPreset
+                ? el('div', { className: `story-text-canvas ${slide.bgPreset}` }, slide.caption)
+                : el('img', { src: slide.image, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' }),
             el('div', { className: 'story-viewer-top' }, [
                 el('div', { className: 'story-progress-bars' }, bars),
                 el('div', { className: 'story-viewer-author' }, [
@@ -119,71 +157,55 @@ export function openStoryViewer(startStoryIndex) {
                         avatarEl(author, { size: 'sm' }),
                         el('div', {}, [
                             el('div', { style: 'font-weight:700;font-size:14px;' }, author.name),
-                            el('div', { style: 'font-size:12px;opacity:0.85;' }, formatRelativeTime(story.createdAt)),
+                            el('div', { style: 'font-size:12px;opacity:0.85;' }, `${formatRelativeTime(story.createdAt)}${isOwn ? ` · ${story.viewsCount || 1} views` : ''}`),
                         ]),
                     ]),
                     el('div', { style: 'display:flex;gap:6px;' }, [
+                        isOwn ? el('button', {
+                            type: 'button',
+                            className: 'icon-btn icon-btn-sm',
+                            'aria-label': 'Delete story',
+                            onClick: () => { store.deleteStory(story.id); showToast('Story deleted.'); stopViewer(); },
+                        }, iconSvg('trash', { size: 15 })) : null,
                         el('button', {
                             type: 'button',
                             className: 'icon-btn icon-btn-sm',
                             'aria-label': paused ? 'Resume story' : 'Pause story',
-                            onClick: () => {
-                                paused = !paused;
-                                renderSlide();
-                            },
+                            onClick: () => { paused = !paused; renderSlide(); },
                         }, iconSvg(paused ? 'play' : 'pause', { size: 16 })),
-                        el('button', {
-                            type: 'button',
-                            className: 'icon-btn icon-btn-sm',
-                            'aria-label': 'Close story viewer',
-                            onClick: stopViewer,
-                        }, iconSvg('close', { size: 16 })),
+                        el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': 'Close story viewer', onClick: stopViewer }, iconSvg('close', { size: 16 })),
                     ]),
                 ]),
             ]),
-            el('button', {
-                type: 'button',
-                className: 'story-nav-btn story-nav-prev',
-                'aria-label': 'Previous story',
-                onClick: () => advance(-1),
-            }, iconSvg('chevronLeft', { size: 22 })),
-            el('button', {
-                type: 'button',
-                className: 'story-nav-btn story-nav-next',
-                'aria-label': 'Next story',
-                onClick: () => advance(1),
-            }, iconSvg('chevronRight', { size: 22 })),
+            el('button', { type: 'button', className: 'story-nav-btn story-nav-prev', 'aria-label': 'Previous story', onClick: () => advance(-1) }, iconSvg('chevronLeft', { size: 22 })),
+            el('button', { type: 'button', className: 'story-nav-btn story-nav-next', 'aria-label': 'Next story', onClick: () => advance(1) }, iconSvg('chevronRight', { size: 22 })),
             el('div', { className: 'story-viewer-bottom' }, [
-                slide.caption ? el('p', { className: 'story-caption' }, slide.caption) : null,
+                !slide.bgPreset && slide.caption ? el('p', { className: 'story-caption' }, slide.caption) : null,
                 el('form', {
                     className: 'story-reply-row',
                     onSubmit: (event) => {
                         event.preventDefault();
                         if (!replyInput.value.trim()) return;
                         if (author.id !== latest.currentUserId) {
-                            store.sendMessage(author.id, `Replied to your story: ${replyInput.value.trim()}`);
+                            store.sendMessage(author.id, { text: `Replied to your story: ${replyInput.value.trim()}` });
                             store.openChat(author.id);
                         }
                         showToast(`Reply sent to ${author.name}.`);
                         stopViewer();
                     },
-                }, [
-                    replyInput,
-                    el('button', {
-                        type: 'button',
-                        className: 'icon-btn icon-btn-sm',
-                        'aria-label': 'Send heart reaction',
-                        onClick: () => showToast(`Sent ❤️ to ${author.name}'s story.`),
-                    }, '❤️'),
-                ]),
+                }, [replyInput]),
+                el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => el('button', {
+                    type: 'button',
+                    className: 'icon-btn icon-btn-sm',
+                    'aria-label': `React ${r.label} to story`,
+                    onClick: () => { store.reactToStory(story.id, r.emoji); showToast(`Sent ${r.emoji} to ${author.name}'s story.`); },
+                }, r.emoji))),
             ]),
         ]);
 
         const backdrop = el('div', {
             className: 'story-viewer-backdrop',
-            onClick: (event) => {
-                if (event.target === backdrop) stopViewer();
-            },
+            onClick: (event) => { if (event.target === backdrop) stopViewer(); },
         }, stage);
 
         root.appendChild(backdrop);
@@ -206,13 +228,8 @@ export function renderStoriesRail() {
     const me = state.users[state.currentUserId];
 
     const rail = el('div', { className: 'stories-rail', role: 'list', 'aria-label': 'Stories' }, [
-        el('button', {
-            type: 'button',
-            className: 'story-tile create-story-tile',
-            role: 'listitem',
-            onClick: openCreateStoryModal,
-        }, [
-            el('img', { src: me.avatar, alt: `${me.name}`, className: 'story-bg' }),
+        el('button', { type: 'button', className: 'story-tile create-story-tile', role: 'listitem', onClick: openCreateStoryModal }, [
+            el('img', { src: me.avatar, alt: me.name, className: 'story-bg' }),
             el('div', { className: 'create-story-bottom' }, [
                 el('span', { className: 'create-story-plus' }, iconSvg('plus', { size: 18, color: '#fff' })),
                 el('span', {}, 'Create story'),
@@ -220,7 +237,7 @@ export function renderStoriesRail() {
         ]),
         ...state.stories.map((story, idx) => {
             const author = state.users[story.authorId] || me;
-            const thumb = story.slides[0]?.image || author.avatar;
+            const slide0 = story.slides[0] || {};
             return el('button', {
                 type: 'button',
                 className: 'story-tile',
@@ -228,7 +245,9 @@ export function renderStoriesRail() {
                 'aria-label': `View ${author.name}'s story`,
                 onClick: () => openStoryViewer(idx),
             }, [
-                el('img', { src: thumb, alt: `${author.name}'s story`, className: 'story-bg', loading: 'lazy', decoding: 'async' }),
+                slide0.bgPreset
+                    ? el('div', { className: `story-bg ${slide0.bgPreset}`, style: 'display:flex;align-items:center;justify-content:center;padding:12px;color:#fff;font-size:12px;font-weight:700;text-align:center;' }, slide0.caption)
+                    : el('img', { src: slide0.image || author.avatar, alt: `${author.name}'s story`, className: 'story-bg', loading: 'lazy', decoding: 'async' }),
                 el('span', { className: 'story-scrim', 'aria-hidden': 'true' }),
                 el('span', { className: 'story-tile-avatar' }, avatarEl(author, { size: 'sm', ring: true, seen: story.viewed })),
                 el('span', { className: 'story-tile-name' }, author.name),

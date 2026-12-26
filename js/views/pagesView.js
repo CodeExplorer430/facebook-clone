@@ -1,0 +1,122 @@
+/**
+ * Facebook Pages View (#/pages): Discover, Following, Your Pages + Create a Page modal.
+ */
+
+import { store } from '../state/store.js';
+import { el } from '../utils/dom.js';
+import { iconSvg } from '../utils/icons.js';
+import { openModal, closeModal, showToast } from '../components/modals.js';
+import { createImageUploader } from '../components/imageUploader.js';
+
+let pagesTab = 'discover';
+
+export function openCreatePageModal() {
+    const nameInput = el('input', { type: 'text', className: 'field-input', placeholder: 'Page name (e.g., Studio Sol)', required: true, 'aria-label': 'Page name' });
+    const catSel = el('select', { className: 'field-select', 'aria-label': 'Page category' }, [
+        'Local Business',
+        'Brand & Product',
+        'Coffee Shop · Local Business',
+        'Digital Creator',
+        'Community Organization',
+    ].map((c) => el('option', { value: c }, c)));
+    const bioInput = el('textarea', { className: 'field-textarea', rows: '3', placeholder: 'Write a short bio for your Page...', 'aria-label': 'Page bio' });
+    const uploader = createImageUploader({ label: 'Upload Page Photo', subtitle: 'Optional avatar or logo', inputId: 'page-avatar-upload' });
+    const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
+
+    const form = el('form', {
+        className: 'login-form',
+        onSubmit: (event) => {
+            event.preventDefault();
+            const res = store.createPage({
+                name: nameInput.value,
+                category: catSel.value,
+                bio: bioInput.value,
+                avatar: uploader.getValue(),
+            });
+            if (!res.ok) {
+                errBox.textContent = res.error;
+                errBox.classList.remove('hidden');
+                return;
+            }
+            closeModal();
+            pagesTab = 'owned';
+            store.setTheme(store.getState().theme);
+            showToast(`Page "${nameInput.value.trim()}" created!`);
+        },
+    }, [
+        errBox,
+        uploader.node,
+        nameInput,
+        catSel,
+        bioInput,
+        el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Create Page'),
+    ]);
+
+    openModal({ title: 'Create a Page', body: form });
+}
+
+export function renderPagesView() {
+    const state = store.getState();
+    const pages = state.pages || [];
+
+    const filtered = pages.filter((p) => {
+        if (pagesTab === 'following') return p.following;
+        if (pagesTab === 'owned') return p.owned;
+        return true;
+    });
+
+    const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Pages navigation' }, [
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Pages'),
+        el('button', {
+            type: 'button',
+            className: 'btn btn-primary btn-block',
+            style: 'margin-bottom:12px;',
+            onClick: () => openCreatePageModal(),
+        }, '+ Create new Page'),
+        ...[
+            { id: 'discover', label: 'Discover Pages' },
+            { id: 'following', label: `Following (${pages.filter((p) => p.following).length})` },
+            { id: 'owned', label: `Your Pages (${pages.filter((p) => p.owned).length})` },
+        ].map((tab) => el('button', {
+            type: 'button',
+            className: `side-item${pagesTab === tab.id ? ' active' : ''}`,
+            onClick: () => {
+                pagesTab = tab.id;
+                store.setTheme(state.theme);
+            },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('flag', { size: 18 })),
+            el('span', {}, tab.label),
+        ])),
+    ]);
+
+    const main = el('section', { className: 'view-content', 'aria-label': 'Pages directory' }, [
+        el('h2', { className: 'section-heading' }, pagesTab === 'discover' ? 'Suggested Pages' : pagesTab === 'following' ? 'Pages You Follow' : 'Your Pages'),
+        filtered.length
+            ? el('div', { className: 'cards-grid' }, filtered.map((pg) => el('article', { className: 'card', style: 'padding:16px;display:flex;flex-direction:column;gap:10px;' }, [
+                el('div', { style: 'display:flex;gap:12px;align-items:center;' }, [
+                    el('img', { src: pg.avatar, alt: pg.name, style: 'width:60px;height:60px;border-radius:50%;object-fit:cover;', loading: 'lazy' }),
+                    el('div', { style: 'min-width:0;' }, [
+                        el('h3', { style: 'font-size:16px;' }, pg.name),
+                        el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, pg.category),
+                        el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, `${pg.followersCount.toLocaleString()} followers`),
+                    ]),
+                ]),
+                el('p', { style: 'font-size:13.5px;line-height:1.45;color:var(--text-secondary);flex:1;' }, pg.bio),
+                el('button', {
+                    type: 'button',
+                    className: `btn ${pg.following ? 'btn-secondary' : 'btn-primary'} btn-block`,
+                    onClick: () => {
+                        store.toggleFollowPage(pg.id);
+                        showToast(pg.following ? `Unfollowed ${pg.name}.` : `Following ${pg.name}!`);
+                    },
+                }, pg.following ? 'Following ✓' : 'Follow Page'),
+            ])))
+            : el('div', { className: 'card empty-state' }, [
+                el('h3', {}, 'No Pages here yet'),
+                el('p', {}, 'Create a Page for your brand, studio, or community.'),
+            ]),
+    ]);
+
+    return el('div', { className: 'two-col-layout' }, [sidebar, main]);
+}

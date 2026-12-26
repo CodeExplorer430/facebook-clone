@@ -5,6 +5,7 @@
 
 export const VALID_ROUTES = new Set([
     'feed',
+    'messages',
     'profile',
     'friends',
     'watch',
@@ -12,6 +13,11 @@ export const VALID_ROUTES = new Set([
     'groups',
     'gaming',
     'saved',
+    'events',
+    'memories',
+    'pages',
+    'search',
+    'settings',
 ]);
 
 export function parseHash(rawHash) {
@@ -24,7 +30,7 @@ export function parseHash(rawHash) {
     }
     return {
         name,
-        param: rest.length > 0 ? decodeURIComponent(rest[0]) : null,
+        param: rest.length > 0 ? decodeURIComponent(rest.join('/')) : null,
     };
 }
 

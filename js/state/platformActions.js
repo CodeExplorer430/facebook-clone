@@ -1,16 +1,10 @@
 /**
- * Platform domain actions: auth, theme, saved, groups, watch, marketplace, gaming, notifications, messenger.
+ * Core platform actions: auth, theme, saved items, groups join, watch like,
+ * marketplace listing creation, gaming stream follow/chat, profile bio, notifications.
  */
 
 import { isSafeImageUrl } from '../utils/dom.js';
 import { uid } from './socialActions.js';
-
-const AUTO_REPLIES = [
-    'Sounds great! Let me take a look right now.',
-    'Haha totally agree with you on that!',
-    'Nice! Are we still on for the weekend catch-up?',
-    'Thanks for the message — appreciate it!',
-];
 
 export function createPlatformActions(getState, commit) {
     return {
@@ -103,8 +97,9 @@ export function createPlatformActions(getState, commit) {
                     condition: String(condition || 'Used - Like New').slice(0, 30),
                     location: String(location || 'Makati, Metro Manila').trim().slice(0, 60),
                     sellerId: s.currentUserId,
-                    image: isSafeImageUrl(image) ? image.trim() : './images/sponsored/ad1.jpg',
+                    image: isSafeImageUrl(image) ? image.trim() : './images/marketplace/jacket.jpg',
                     description: String(description || 'Available for local pickup or meetup.').trim().slice(0, 300),
+                    sold: false,
                     createdAt: Date.now(),
                 });
             });
@@ -152,66 +147,6 @@ export function createPlatformActions(getState, commit) {
         markAllNotificationsRead() {
             commit((s) => {
                 for (const item of s.notifications) item.read = true;
-            });
-        },
-
-        openChat(userId) {
-            const current = getState();
-            if (!current.users[userId] || userId === current.currentUserId) return;
-            commit((s) => {
-                if (!s.threads[userId]) s.threads[userId] = { userId, unread: 0, messages: [] };
-                s.threads[userId].unread = 0;
-                s.minimizedChats = s.minimizedChats.filter((id) => id !== userId);
-                if (!s.openChats.includes(userId)) {
-                    s.openChats.push(userId);
-                    if (s.openChats.length > 3) s.openChats.shift();
-                }
-            });
-        },
-
-        closeChat(userId) {
-            commit((s) => {
-                s.openChats = s.openChats.filter((id) => id !== userId);
-                s.minimizedChats = s.minimizedChats.filter((id) => id !== userId);
-            });
-        },
-
-        minimizeChat(userId) {
-            commit((s) => {
-                s.openChats = s.openChats.filter((id) => id !== userId);
-                if (!s.minimizedChats.includes(userId)) s.minimizedChats.push(userId);
-            });
-        },
-
-        sendMessage(userId, text) {
-            const trimmed = String(text || '').trim();
-            if (!trimmed || !getState().users[userId]) return { ok: false };
-            commit((s) => {
-                if (!s.threads[userId]) s.threads[userId] = { userId, unread: 0, messages: [] };
-                s.threads[userId].messages.push({
-                    id: uid('msg'),
-                    from: s.currentUserId,
-                    text: trimmed.slice(0, 400),
-                    createdAt: Date.now(),
-                });
-            });
-            return { ok: true };
-        },
-
-        receiveSimulatedReply(userId) {
-            const current = getState();
-            if (!current.users[userId]) return;
-            const thread = current.threads[userId];
-            const index = (thread?.messages.length || 0) % AUTO_REPLIES.length;
-            commit((s) => {
-                if (!s.threads[userId]) s.threads[userId] = { userId, unread: 0, messages: [] };
-                s.threads[userId].messages.push({
-                    id: uid('msg'),
-                    from: userId,
-                    text: AUTO_REPLIES[index],
-                    createdAt: Date.now(),
-                });
-                if (!s.openChats.includes(userId)) s.threads[userId].unread += 1;
             });
         },
     };

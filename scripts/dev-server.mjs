@@ -27,6 +27,7 @@ const MIME_TYPES = {
 const CSP_HEADER = [
     "default-src 'self'",
     "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: data:",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self'",
     "font-src 'self'",

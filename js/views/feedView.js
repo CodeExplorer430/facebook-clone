@@ -1,5 +1,6 @@
 /**
- * Home News Feed View (#/feed): Left Nav, Stories + Composer + Posts, Sponsored + Birthdays + Contacts.
+ * Home News Feed View (#/feed): Left Nav, Stories + Composer + Posts + Undo Hide,
+ * Sponsored + Birthdays + Contacts + Group Conversations.
  */
 
 import { store } from '../state/store.js';
@@ -22,16 +23,19 @@ export function renderFeedView() {
 
     const primaryLinks = [
         { label: 'Friends', icon: 'friends', route: 'friends', badge: pendingRequests },
+        { label: 'Messenger', icon: 'messenger', route: 'messages' },
         { label: 'Groups', icon: 'groups', route: 'groups' },
         { label: 'Marketplace', icon: 'marketplace', route: 'marketplace' },
         { label: 'Watch', icon: 'watch', route: 'watch' },
         { label: 'Saved', icon: 'saved', route: 'saved' },
-        { label: 'Gaming', icon: 'gaming', route: 'gaming' },
+        { label: 'Memories', icon: 'clock', route: 'memories' },
     ];
 
     const extraLinks = [
-        { label: 'Memories', icon: 'clock', toast: 'No memories from this date in demo dataset.' },
-        { label: 'Events', icon: 'gift', toast: 'Check Birthdays in the right rail for today\'s events.' },
+        { label: 'Events', icon: 'calendar', route: 'events' },
+        { label: 'Pages', icon: 'flag', route: 'pages' },
+        { label: 'Gaming', icon: 'gaming', route: 'gaming' },
+        { label: 'Settings & Privacy', icon: 'settings', route: 'settings' },
     ];
 
     const leftSidebar = el('aside', { className: 'sidebar-sticky feed-sidebar-left', 'aria-label': 'Shortcuts and navigation' }, [
@@ -44,11 +48,7 @@ export function renderFeedView() {
             el('span', { style: 'flex:1;' }, item.label),
             item.badge ? el('span', { className: 'pill', style: 'padding:2px 8px;font-size:12px;' }, String(item.badge)) : null,
         ])),
-        ...(showMoreSidebar ? extraLinks.map((item) => el('button', {
-            type: 'button',
-            className: 'side-item',
-            onClick: () => showToast(item.toast),
-        }, [
+        ...(showMoreSidebar ? extraLinks.map((item) => el('a', { href: `#/${item.route}`, className: 'side-item' }, [
             el('span', { className: 'side-icon-circle' }, iconSvg(item.icon, { size: 18 })),
             el('span', {}, item.label),
         ])) : []),
@@ -66,7 +66,7 @@ export function renderFeedView() {
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Your shortcuts'),
         ...state.groups.filter((g) => g.joined).map((grp) => el('a', {
-            href: '#/groups',
+            href: `#/groups/${grp.id}`,
             className: 'side-item',
         }, [
             el('img', {
@@ -80,13 +80,16 @@ export function renderFeedView() {
         el('div', { className: 'sidebar-footer' }, 'Privacy · Terms · Advertising · Ad Choices · Cookies · Meta © 2026'),
     ]);
 
+    const snoozed = new Set(state.snoozedAuthorIds || []);
     const visiblePosts = state.posts.filter((p) => {
         if (state.hiddenPostIds.includes(p.id)) return false;
-        if (feedFilter === 'photos') return Boolean(p.image);
+        if (snoozed.has(p.authorId)) return false;
+        if (feedFilter === 'photos') return Boolean(p.image || p.images?.length);
         if (feedFilter === 'groups') return Boolean(p.groupId);
         return true;
     });
 
+    const lastHiddenId = state.hiddenPostIds[state.hiddenPostIds.length - 1];
     const centerFeed = el('section', { className: 'feed-column', 'aria-label': 'News Feed' }, [
         renderStoriesRail(),
         renderComposerTrigger(),
@@ -106,6 +109,17 @@ export function renderFeedView() {
                 },
             }, pill.label))),
         ]),
+        lastHiddenId ? el('div', { className: 'card hidden-post-undo' }, [
+            el('span', {}, `Post hidden (${state.hiddenPostIds.length} hidden in feed).`),
+            el('button', {
+                type: 'button',
+                className: 'btn btn-secondary',
+                onClick: () => {
+                    store.unhidePost(lastHiddenId);
+                    showToast('Post restored to your feed.');
+                },
+            }, 'Undo'),
+        ]) : null,
         visiblePosts.length
             ? el('div', { style: 'display:flex;flex-direction:column;gap:16px;' }, visiblePosts.map((post) => renderPostCard(post)))
             : el('div', { className: 'card empty-state' }, [
@@ -125,6 +139,8 @@ export function renderFeedView() {
     const contacts = Object.values(state.users)
         .filter((u) => u.id !== state.currentUserId)
         .filter((u) => u.name.toLowerCase().includes(contactSearch.trim().toLowerCase()));
+
+    const groupChats = Object.values(state.threads).filter((t) => t.isGroup && !t.archived);
 
     const contactSearchInput = el('input', {
         type: 'search',
@@ -181,9 +197,24 @@ export function renderFeedView() {
             className: 'side-item',
             onClick: () => store.openChat(contact.id),
         }, [
-            avatarEl(contact, { size: 'sm', showOnline: true }),
+            avatarEl(contact, { size: 'sm', showOnline: state.settings?.showActiveStatus !== false && contact.online }),
             el('span', {}, contact.name),
         ])),
+        groupChats.length ? el('div', {}, [
+            el('div', { className: 'divider' }),
+            el('div', { className: 'side-heading' }, 'Group conversations'),
+            ...groupChats.map((gc) => {
+                const firstOther = state.users[gc.participants.find((id) => id !== state.currentUserId)];
+                return el('button', {
+                    type: 'button',
+                    className: 'side-item',
+                    onClick: () => navigateTo('messages', gc.id),
+                }, [
+                    avatarEl(firstOther || me, { size: 'sm', showOnline: true }),
+                    el('span', {}, gc.name),
+                ]);
+            }),
+        ]) : null,
     ]);
 
     return el('div', { className: 'three-col-layout' }, [leftSidebar, centerFeed, rightSidebar]);

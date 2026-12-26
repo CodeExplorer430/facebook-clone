@@ -1,6 +1,6 @@
 /**
- * Create/Edit Post composer trigger card and accessible composer modal
- * with native file-upload dropzone.
+ * Create/Edit Post composer trigger card & modal with native photo upload,
+ * Tag Friends, Check-in Location, Privacy, Feelings, and Color Background presets.
  */
 
 import { store } from '../state/store.js';
@@ -24,16 +24,19 @@ const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'relaxed', 'b
 export function openPostComposerModal({ editPost = null, groupId = null, initialTab = '' } = {}) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
+    const friends = Object.values(state.users).filter((u) => state.friendships[u.id] === 'friends');
 
     let selectedBg = editPost?.bgPreset || '';
     let showUploader = initialTab === 'photo' || Boolean(editPost?.image);
+    let showExtras = false;
+    const taggedIds = new Set(editPost?.taggedUserIds || []);
 
     const privacySelect = el('select', { className: 'field-select', 'aria-label': 'Post audience', style: 'width:auto;padding:4px 8px;font-size:13px;' }, [
         el('option', { value: 'public' }, 'Public'),
         el('option', { value: 'friends' }, 'Friends'),
         el('option', { value: 'only_me' }, 'Only me'),
     ]);
-    privacySelect.value = editPost?.privacy || 'public';
+    privacySelect.value = editPost?.privacy || state.settings?.defaultPrivacy || 'public';
 
     const feelingSelect = el('select', { className: 'field-select', 'aria-label': 'Feeling or activity', style: 'width:auto;padding:4px 8px;font-size:13px;' }, FEELINGS.map((f) =>
         el('option', { value: f }, f ? `Feeling ${f}` : 'Add feeling')
@@ -49,6 +52,28 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         value: editPost?.text || '',
     });
 
+    const locationInput = el('input', {
+        type: 'text',
+        className: 'field-input',
+        placeholder: 'Check in location (e.g., Salcedo Park, Makati)',
+        value: editPost?.location || '',
+        'aria-label': 'Check in location',
+    });
+
+    const extrasPanel = el('div', { className: 'hidden', style: 'margin:8px 0;display:flex;flex-direction:column;gap:8px;' }, [
+        locationInput,
+        el('div', { className: 'field-label' }, 'Tag friends'),
+        el('div', { className: 'feed-filter-pills' }, friends.map((f) => el('button', {
+            type: 'button',
+            className: `pill${taggedIds.has(f.id) ? ' active' : ''}`,
+            onClick: (event) => {
+                if (taggedIds.has(f.id)) taggedIds.delete(f.id);
+                else taggedIds.add(f.id);
+                event.currentTarget.classList.toggle('active', taggedIds.has(f.id));
+            },
+        }, f.name.split(' ')[0]))),
+    ]);
+
     const charCount = el('div', { className: 'search-result-meta', style: 'text-align:right;margin-bottom:8px;' }, `${(editPost?.text || '').length}/500`);
     const errorMsg = el('div', { className: 'field-error hidden', role: 'alert' });
     const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, editPost ? 'Save Changes' : 'Post');
@@ -59,10 +84,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         subtitle: 'Click to upload from your device or drag and drop',
         inputId: 'post-photo-file-input',
         onChange: (val) => {
-            if (val) {
-                selectedBg = '';
-                updateSwatchUI();
-            }
+            if (val) { selectedBg = ''; updateSwatchUI(); }
             updateSubmitState();
         },
     });
@@ -104,16 +126,8 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             event.preventDefault();
             errorMsg.classList.add('hidden');
             if (editPost) {
-                const res = store.editPost(editPost.id, {
-                    text: textarea.value,
-                    privacy: privacySelect.value,
-                    feeling: feelingSelect.value,
-                });
-                if (!res.ok) {
-                    errorMsg.textContent = res.error || 'Unable to update post.';
-                    errorMsg.classList.remove('hidden');
-                    return;
-                }
+                const res = store.editPost(editPost.id, { text: textarea.value, privacy: privacySelect.value, feeling: feelingSelect.value });
+                if (!res.ok) { errorMsg.textContent = res.error || 'Unable to update post.'; errorMsg.classList.remove('hidden'); return; }
                 closeModal();
                 showToast('Post updated.');
             } else {
@@ -124,12 +138,10 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                     feeling: feelingSelect.value,
                     bgPreset: selectedBg,
                     groupId,
+                    location: locationInput.value,
+                    taggedUserIds: Array.from(taggedIds),
                 });
-                if (!res.ok) {
-                    errorMsg.textContent = res.error;
-                    errorMsg.classList.remove('hidden');
-                    return;
-                }
+                if (!res.ok) { errorMsg.textContent = res.error; errorMsg.classList.remove('hidden'); return; }
                 closeModal();
                 showToast('Post shared to your feed.');
             }
@@ -145,18 +157,15 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         textarea,
         charCount,
         !editPost ? swatchRow : null,
-        !editPost ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:10px;' }, [
+        !editPost ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:10px;flex-wrap:wrap;gap:6px;' }, [
             el('span', { style: 'font-weight:600;font-size:14px;' }, 'Add to your post'),
-            el('button', {
-                type: 'button',
-                className: 'btn btn-ghost',
-                onClick: () => {
-                    showUploader = !showUploader;
-                    uploaderWrap.classList.toggle('hidden', !showUploader);
-                },
-            }, [iconSvg('photo', { size: 18, color: '#45bd62' }), 'Photo']),
+            el('div', { style: 'display:flex;gap:4px;' }, [
+                el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => { showUploader = !showUploader; uploaderWrap.classList.toggle('hidden', !showUploader); } }, [iconSvg('photo', { size: 18, color: '#45bd62' }), 'Photo']),
+                el('button', { type: 'button', className: 'btn btn-ghost', onClick: () => { showExtras = !showExtras; extrasPanel.classList.toggle('hidden', !showExtras); } }, [iconSvg('tag', { size: 17, color: '#0866ff' }), 'Tag / Check-in']),
+            ]),
         ]) : null,
         !editPost ? uploaderWrap : null,
+        !editPost ? extrasPanel : null,
         errorMsg,
         submitBtn,
     ]);
@@ -172,28 +181,12 @@ export function renderComposerTrigger({ groupId = null } = {}) {
     return el('section', { className: 'card composer-card', 'aria-label': 'Create a post' }, [
         el('div', { className: 'composer-top' }, [
             el('a', { href: '#/profile', 'aria-label': 'Your profile' }, avatarEl(me, { size: 'md' })),
-            el('button', {
-                type: 'button',
-                className: 'composer-trigger',
-                onClick: () => openPostComposerModal({ groupId }),
-            }, `What's on your mind, ${firstName}?`),
+            el('button', { type: 'button', className: 'composer-trigger', onClick: () => openPostComposerModal({ groupId }) }, `What's on your mind, ${firstName}?`),
         ]),
         el('div', { className: 'composer-actions' }, [
-            el('button', {
-                type: 'button',
-                className: 'composer-action-btn',
-                onClick: () => showToast('Live streams are available in Watch and Gaming.'),
-            }, [iconSvg('video', { size: 20, color: '#f3425f' }), el('span', {}, 'Live video')]),
-            el('button', {
-                type: 'button',
-                className: 'composer-action-btn',
-                onClick: () => openPostComposerModal({ groupId, initialTab: 'photo' }),
-            }, [iconSvg('photo', { size: 20, color: '#45bd62' }), el('span', {}, 'Photo/video')]),
-            el('button', {
-                type: 'button',
-                className: 'composer-action-btn',
-                onClick: () => openPostComposerModal({ groupId }),
-            }, [iconSvg('smile', { size: 20, color: '#f7b928' }), el('span', {}, 'Feeling/activity')]),
+            el('button', { type: 'button', className: 'composer-action-btn', onClick: () => showToast('Live streams are available in Watch and Gaming.') }, [iconSvg('video', { size: 20, color: '#f3425f' }), el('span', {}, 'Live video')]),
+            el('button', { type: 'button', className: 'composer-action-btn', onClick: () => openPostComposerModal({ groupId, initialTab: 'photo' }) }, [iconSvg('photo', { size: 20, color: '#45bd62' }), el('span', {}, 'Photo/video')]),
+            el('button', { type: 'button', className: 'composer-action-btn', onClick: () => openPostComposerModal({ groupId }) }, [iconSvg('smile', { size: 20, color: '#f7b928' }), el('span', {}, 'Feeling/activity')]),
         ]),
     ]);
 }

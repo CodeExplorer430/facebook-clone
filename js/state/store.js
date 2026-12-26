@@ -6,6 +6,8 @@
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
+import { createMessengerActions } from './messengerActions.js';
+import { createCommunityActions } from './communityActions.js';
 
 export const STORAGE_KEY = 'fb_clone_state_v1';
 
@@ -77,6 +79,8 @@ export function createStore(storage = null) {
         },
         ...createSocialActions(getState, commit),
         ...createPlatformActions(getState, commit),
+        ...createMessengerActions(getState, commit),
+        ...createCommunityActions(getState, commit),
     };
 }
 
