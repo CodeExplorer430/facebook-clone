@@ -36,7 +36,7 @@ jobs:
         run: npm run test:unit
 
       - name: Install dev-only Playwright Core and Chromium
-        run: npm ci && npx playwright-core install chromium
+        run: npm ci && npx playwright-core install --with-deps chromium
 
       - name: E2E, subpath, responsive & accessibility tests
         run: npm run test:e2e
