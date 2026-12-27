@@ -97,17 +97,22 @@ try {
         if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
     });
 
-    // 1. Login Page
+    // 1. Demo Sandbox Entry Page (Anti-phishing guard: zero password inputs + visible disclosure)
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Login Desktop');
     await assertAccessibilityBasics(page, 'Login Desktop');
+    assert.equal(await page.locator('input[type="password"]').count(), 0, 'Demo entry page must not contain password inputs');
+    assert.equal(await page.locator('.demo-notice-bar').isVisible(), true, 'Educational sandbox disclosure must be visible above the fold');
     await capture(page, '01-login-desktop');
 
-    await page.click('.btn-login-submit');
-    assert.ok((await page.textContent('#login-error')).includes('cannot be empty'));
+    await page.click('#about-sandbox-btn');
+    await page.waitForSelector('[role="dialog"][aria-modal="true"]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[role="dialog"]').count(), 0);
 
     await page.click('#open-signup-btn');
     await page.waitForSelector('[role="dialog"][aria-modal="true"]');
+    assert.equal(await page.locator('.modal-dialog input[type="password"]').count(), 0, 'Create Demo Profile modal must not contain password inputs');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('[role="dialog"]').count(), 0);
 

@@ -1,4 +1,4 @@
-/* Login & Account Creation Page Styles */
+/* Demo Sandbox Entry Page Styles */
 .login-page {
     min-height: 100vh;
     display: flex;
@@ -6,12 +6,58 @@
     background: var(--bg-canvas);
 }
 
+/* Top Educational Sandbox Disclosure Bar */
+.demo-notice-bar {
+    width: 100%;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 16px;
+}
+
+.demo-notice-inner {
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.demo-notice-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--fb-blue-soft);
+    color: #0652cc;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.demo-notice-text {
+    flex: 1;
+    min-width: 240px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
+.demo-notice-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fb-blue);
+    white-space: nowrap;
+}
+
 .login-main {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 48px 20px 72px;
+    padding: 40px 20px 64px;
 }
 
 .login-wrapper {
@@ -28,21 +74,40 @@
     max-width: 500px;
 }
 
+.login-wordmark-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
 .login-wordmark {
-    width: 280px;
+    width: 260px;
     height: auto;
-    margin-bottom: 16px;
+}
+
+.demo-brand-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-secondary-btn);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
 }
 
 .login-tagline {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 400;
-    line-height: 1.22;
+    line-height: 1.26;
     color: var(--text-primary);
 }
 
 .login-panel {
-    width: 396px;
+    width: 404px;
     flex-shrink: 0;
 }
 
@@ -59,47 +124,55 @@
     gap: 12px;
 }
 
-.login-field {
-    position: relative;
+.demo-readonly-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-canvas);
 }
 
-.login-field input {
-    width: 100%;
-    height: 52px;
-    padding: 14px 16px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    font-size: 16px;
-    background: var(--bg-surface);
+.demo-readonly-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+.demo-readonly-value {
+    font-size: 14.5px;
+    font-weight: 500;
     color: var(--text-primary);
 }
 
-.login-field input:focus {
-    outline: none;
-    border-color: var(--fb-blue);
-    box-shadow: 0 0 0 2px var(--fb-blue-soft);
+.demo-persona-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
-.login-field input[aria-invalid="true"] {
-    border-color: var(--fb-red);
-}
-
-.password-toggle {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
+.demo-persona-heading {
+    font-size: 12.5px;
+    font-weight: 600;
     color: var(--text-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
 }
 
-.password-toggle:hover {
-    background: var(--bg-hover);
+.demo-persona-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.demo-persona-row .pill.active {
+    color: #0652cc;
+}
+
+:root[data-theme="dark"] .demo-notice-pill,
+:root[data-theme="dark"] .demo-persona-row .pill.active {
+    color: #6ab0ff;
 }
 
 .login-error-box {
@@ -114,13 +187,8 @@
 
 .btn-login-submit {
     height: 48px;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
-}
-
-.btn-demo-login {
-    height: 40px;
-    font-size: 14px;
 }
 
 .login-forgot {
@@ -153,7 +221,7 @@
     font-weight: 700;
 }
 
-/* Sign-up Modal Form */
+/* Create Demo Profile Modal Form */
 .signup-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -173,17 +241,6 @@
     font-weight: 600;
     color: var(--text-secondary);
     margin: 10px 0 4px;
-}
-
-.gender-option {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    font-size: 14px;
-    cursor: pointer;
 }
 
 /* Footer */
