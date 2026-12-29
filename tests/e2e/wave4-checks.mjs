@@ -69,7 +69,7 @@ export async function runWave4Checks(page, baseUrl) {
         mimeType: 'application/json',
         buffer: Buffer.from('{not-valid-json'),
     });
-    assert.ok((await page.locator('#app-main .login-error-box').textContent()).includes('Invalid JSON'));
+    await page.locator('#app-main .login-error-box', { hasText: 'Invalid JSON' }).waitFor({ state: 'visible' });
 
     // 7. Service Worker registration & low CLS verification
     const pwaMetrics = await page.evaluate(async () => {
