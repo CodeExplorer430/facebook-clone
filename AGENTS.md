@@ -17,13 +17,13 @@ This repository implements a strictly vanilla HTML5/CSS3/ES-Module JavaScript si
 
 ## Project Layout
 
-- `index.html`, `home.html`, `manifest.webmanifest` — Two-entry vanilla HTML shells (Login + persistent App Shell) and PWA manifest.
-- `css/` — Modular design tokens (`tokens.css`), base, login, shell, stories, feed, comments, views, gaming, messenger, community, overlays, polish, and responsive rules.
-- `js/utils/` — Safe DOM helpers (`dom.js`), focus-preserving view render bus (`renderBus.js`), and self-contained inline SVG icon registry (`icons.js`).
-- `js/data/` — Synthetic demo fixtures (`seed.js`, `seedUsers.js`, `seedSocial.js`, `seedMarketGaming.js`, `seedGroupsWatch.js`, `seedExtras.js`).
-- `js/state/` — Single-source-of-truth reactive store (`store.js`) with modular actions (`socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`), `localStorage` persistence, cross-tab sync, and reset.
+- `index.html`, `home.html`, `manifest.webmanifest`, `sw.js` — Two-entry vanilla HTML shells (Login + persistent App Shell), PWA manifest, and offline Service Worker.
+- `css/` — Modular design tokens (`tokens.css`), base, login, shell, stories, feed, comments, views, gaming, messenger, community, overlays, polish, wave4, and responsive rules.
+- `js/utils/` — Safe DOM helpers (`dom.js`), focus-preserving view render bus (`renderBus.js`), XSS-safe `#hashtag`/`@mention` tokenizer (`richText.js`), and self-contained inline SVG icon registry (`icons.js`).
+- `js/data/` — Synthetic demo fixtures (`seed.js`, `seedUsers.js`, `seedPosts.js`, `seedMarketGaming.js`, `seedGroupsWatch.js`, `seedMessenger.js`, `seedExtras.js`).
+- `js/state/` — Single-source-of-truth reactive store (`store.js`) with modular actions (`socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`), `localStorage` persistence, JSON export/import backup, cross-tab sync, and reset.
 - `js/router.js` — Hash router (`#/feed`, `#/post/:id`, `#/messages/:id`, `#/profile/:id`, `#/friends`, `#/watch/:id`, `#/marketplace/:id`, `#/groups/:id`, `#/gaming`, `#/saved`, `#/events/:id`, `#/memories`, `#/pages/:id`, `#/search/:query`, `#/settings`).
-- `js/components/` — Persistent chrome & overlays (`header`, `headerPopovers`, `headerSearch`, `postCard`, `postComments`, `postComposer`, `postModals`, `imageUploader`, `stories`, `chatDock`, `messengerComposer`, `messengerInfo`, `messengerMessages`, `callModal`, `profileEditModal`, `modals`).
+- `js/components/` — Persistent chrome & overlays (`header`, `headerPopovers`, `headerSearch`, `postCard`, `postPoll`, `postComments`, `postComposer`, `postModals`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `imageUploader`, `stories`, `chatDock`, `messengerComposer`, `messengerInfo`, `messengerMessages`, `callModal`, `profileEditModal`, `modals`).
 - `js/views/` — Page views (`feedView`, `postView`, `messagesView`, `profileView`, `friendsView`, `watchView`, `marketplaceView`, `groupsView`, `groupDetailView`, `gamingView`, `savedView`, `eventsView`, `memoriesView`, `pagesView`, `searchView`, `settingsView`).
 - `scripts/` — Zero-dependency dev server (`dev-server.mjs`) and deterministic verification gates (`verify.mjs`, `check-file-sizes.mjs`, `check-static.mjs`).
 - `tests/` — Node built-in unit tests (`tests/unit/`) and Playwright headless Chrome E2E/responsive/a11y tests (`tests/e2e/`).

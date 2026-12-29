@@ -8,6 +8,8 @@ import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { renderRichText } from '../utils/richText.js';
+import { attachMentionAutocomplete } from './mentionMenu.js';
 import { showToast } from './modals.js';
 
 const showAllCommentsPosts = new Set();
@@ -39,7 +41,7 @@ function buildCommentNode(post, comment, state) {
                 el('div', { className: 'comment-bubble-wrap' }, [
                     el('div', { className: 'comment-bubble' }, [
                         el('a', { href: `#/profile/${replyAuthor.id}`, className: 'comment-author' }, replyAuthor.name),
-                        el('span', { className: 'comment-text' }, reply.text),
+                        el('span', { className: 'comment-text' }, renderRichText(reply.text, state.users)),
                     ]),
                     el('div', { className: 'comment-meta' }, [
                         el('button', {
@@ -121,7 +123,7 @@ function buildCommentNode(post, comment, state) {
     } else {
         bubbleContent = el('div', { className: 'comment-bubble' }, [
             el('a', { href: `#/profile/${author.id}`, className: 'comment-author' }, author.name),
-            el('span', { className: 'comment-text' }, comment.text),
+            el('span', { className: 'comment-text' }, renderRichText(comment.text, state.users)),
             comment.edited ? el('span', { className: 'msg-edited-tag' }, '(edited)') : null,
         ]);
     }
@@ -170,6 +172,8 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
 
     const showingAll = expandAll || showAllCommentsPosts.has(post.id) || sortedComments.length <= 2;
     const visibleComments = showingAll ? sortedComments : sortedComments.slice(0, 2);
+
+    attachMentionAutocomplete(commentInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
 
     return el('div', { className: 'comments-section' }, [
         sortedComments.length > 1 ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [

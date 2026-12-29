@@ -1,0 +1,88 @@
+/**
+ * Wave 4 & Offline PWA E2E verification helpers:
+ * Interactive Feed Polls, #hashtags & @mention autocomplete, Ctrl+K Command Palette,
+ * ? Keyboard Shortcuts, j/k feed focus, JSON backup validation, Service Worker & CLS check.
+ */
+
+import assert from 'node:assert/strict';
+
+export async function runWave4Checks(page, baseUrl) {
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.poll-card');
+
+    // 1. Vote & switch vote on seeded Feed Poll
+    const pollCard = page.locator('.poll-card').first();
+    const firstOpt = pollCard.locator('.poll-option-btn').first();
+    await firstOpt.click();
+    assert.equal(await firstOpt.getAttribute('aria-pressed'), 'true', 'Poll vote must activate option');
+    const secondOpt = pollCard.locator('.poll-option-btn').nth(1);
+    await secondOpt.click();
+    assert.equal(await secondOpt.getAttribute('aria-pressed'), 'true', 'Switching poll vote must update active choice');
+
+    // 2. Composer @mention autocomplete + Poll creation
+    await page.click('#open-composer-trigger');
+    await page.waitForSelector('#composer-textarea');
+    await page.click('#composer-textarea');
+    await page.keyboard.type('Hey @Sar');
+    await page.waitForSelector('.mention-dropdown:not(.hidden)');
+    await page.keyboard.press('Enter');
+    const composerVal = await page.inputValue('#composer-textarea');
+    assert.ok(composerVal.includes('@Sarah '), `Expected @Sarah mention insertion, got: ${composerVal}`);
+
+    await page.click('#composer-poll-toggle');
+    await page.fill('#composer-poll-question', 'Best post-run drink?');
+    await page.fill('input[aria-label="Poll option 1"]', 'Iced Americano');
+    await page.fill('input[aria-label="Poll option 2"]', 'Fresh Coconut Water');
+    await page.click('.modal-dialog button[type="submit"]');
+    assert.ok((await page.locator('.poll-card').first().textContent()).includes('Best post-run drink?'));
+
+    // 3. Clickable #hashtag link routes to Search Results
+    await page.locator('.hashtag-link').first().click();
+    await page.waitForURL(/#\/search\//);
+    await page.waitForSelector('#app-main');
+
+    // 4. Ctrl+K Command Palette quick jump to Events
+    await page.keyboard.press('Control+k');
+    await page.waitForSelector('#command-palette-input');
+    await page.fill('#command-palette-input', 'Events');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/#\/events/);
+
+    // 5. Keyboard Shortcuts modal (?) + j/k Feed post focus
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.poll-card');
+    await page.keyboard.press('?');
+    await page.waitForSelector('.shortcuts-grid');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.shortcuts-grid').count(), 0);
+
+    await page.keyboard.press('j');
+    assert.equal(await page.locator('.post-card.post-card-focused').count(), 1, 'j key must focus a feed post');
+
+    // 6. Settings JSON Backup Export button & Invalid Import guard
+    await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
+    await page.click('.view-sidebar button:has-text("Display & Accessibility")');
+    await page.waitForSelector('#export-backup-btn');
+    await page.setInputFiles('#import-backup-input', {
+        name: 'corrupt.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{not-valid-json'),
+    });
+    assert.ok((await page.locator('#app-main .login-error-box').textContent()).includes('Invalid JSON'));
+
+    // 7. Service Worker registration & low CLS verification
+    const pwaMetrics = await page.evaluate(async () => {
+        let swScope = '';
+        if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            swScope = reg.scope || '';
+        }
+        const clsEntries = performance.getEntriesByType('layout-shift') || [];
+        const cls = clsEntries
+            .filter((e) => !e.hadRecentInput)
+            .reduce((sum, e) => sum + (e.value || 0), 0);
+        return { swScope, cls };
+    });
+    assert.ok(pwaMetrics.swScope.includes('/facebook-clone/'), `SW must register under /facebook-clone/, got: ${pwaMetrics.swScope}`);
+    assert.ok(pwaMetrics.cls <= 0.05, `CLS exceeded 0.05 budget: ${pwaMetrics.cls}`);
+}

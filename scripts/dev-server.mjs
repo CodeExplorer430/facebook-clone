@@ -32,6 +32,7 @@ const CSP_HEADER = [
     "media-src 'self' blob: data:",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self'",
+    "worker-src 'self'",
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

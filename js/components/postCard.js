@@ -7,10 +7,12 @@
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg, REACTIONS, REACTION_BY_KEY, reactionBadge } from '../utils/icons.js';
+import { renderRichText } from '../utils/richText.js';
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openReactionBreakdownModal, openSharePostModal } from './postModals.js';
 import { renderPostCommentsSection, expandCommentsForPost, totalCommentsCount } from './postComments.js';
+import { renderPostPoll } from './postPoll.js';
 
 let menuDismissBound = false;
 
@@ -48,7 +50,7 @@ function privacyIcon(privacy) {
     return iconSvg('globe', { size: 12 });
 }
 
-function renderMediaBlock(post, author) {
+function renderMediaBlock(post, author, eagerMedia = false) {
     const list = (post.images && post.images.length > 1)
         ? post.images.filter(isSafeImageUrl)
         : (post.image && isSafeImageUrl(post.image) ? [post.image] : []);
@@ -75,7 +77,14 @@ function renderMediaBlock(post, author) {
                     openLightbox(list, post.text.slice(0, 80), 0);
                 }, 220);
             },
-        }, el('img', { src: list[0], alt: `Shared by ${author.name}`, className: 'post-media-img', loading: 'lazy', decoding: 'async' }));
+        }, el('img', {
+            src: list[0],
+            alt: `Shared by ${author.name}`,
+            className: 'post-media-img',
+            loading: eagerMedia ? 'eager' : 'lazy',
+            fetchpriority: eagerMedia ? 'high' : null,
+            decoding: 'async',
+        }));
     }
 
     return el('div', { className: `post-media-grid count-${Math.min(4, list.length)}` }, list.slice(0, 4).map((src, i) =>
@@ -88,7 +97,7 @@ function renderMediaBlock(post, author) {
     ));
 }
 
-export function renderPostCard(post, { expandAllComments = false } = {}) {
+export function renderPostCard(post, { expandAllComments = false, eagerMedia = false } = {}) {
     ensureGlobalMenuDismiss();
     const state = store.getState();
     const author = state.users[post.authorId] || state.users[state.currentUserId];
@@ -307,8 +316,9 @@ export function renderPostCard(post, { expandAllComments = false } = {}) {
     return el('article', { className: 'card post-card', dataset: { postId: post.id } }, [
         post.pinned ? el('div', { className: 'pinned-banner' }, [iconSvg('pin', { size: 13 }), 'Pinned post']) : null,
         header,
-        post.text ? el('div', { className: post.bgPreset ? `post-body-colored ${post.bgPreset}` : 'post-body' }, post.text) : null,
-        renderMediaBlock(post, author),
+        post.text ? el('div', { className: post.bgPreset ? `post-body-colored ${post.bgPreset}` : 'post-body' }, renderRichText(post.text, state.users, { onColoredBg: Boolean(post.bgPreset) })) : null,
+        renderPostPoll(post),
+        renderMediaBlock(post, author, eagerMedia),
         sharedEmbed,
         stats,
         actions,

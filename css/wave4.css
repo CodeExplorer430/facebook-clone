@@ -1,0 +1,279 @@
+/* Wave 4 Styles: Interactive Feed Polls, #Hashtags & @Mentions, Command Palette, Shortcuts & Offline Banner */
+
+/* Feed Polls */
+.poll-card {
+    margin: 4px 16px 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.poll-question {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.poll-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.poll-option-btn {
+    position: relative;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    overflow: hidden;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.poll-option-btn:hover {
+    border-color: var(--fb-blue);
+}
+
+.poll-option-btn.voted {
+    border-color: var(--fb-blue);
+    font-weight: 700;
+}
+
+.poll-bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: var(--fb-blue-soft);
+    transition: width var(--dur-med) var(--ease-standard);
+    pointer-events: none;
+}
+
+.poll-option-btn.voted .poll-bar-fill {
+    background: rgba(8, 102, 255, 0.22);
+}
+
+.poll-option-label,
+.poll-option-pct {
+    position: relative;
+    z-index: 1;
+}
+
+.poll-option-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.poll-check {
+    color: var(--fb-blue);
+    font-weight: 700;
+}
+
+.poll-option-pct {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+}
+
+.poll-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.poll-builder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-canvas);
+}
+
+/* Rich Text #hashtags & @mentions */
+.hashtag-link,
+.mention-link {
+    color: var(--fb-blue);
+    font-weight: 600;
+}
+
+[data-theme="dark"] .hashtag-link,
+[data-theme="dark"] .mention-link {
+    color: #6ab0ff;
+}
+
+.hashtag-link:hover,
+.mention-link:hover {
+    text-decoration: underline;
+}
+
+.hashtag-on-color {
+    color: inherit !important;
+    text-decoration: underline;
+}
+
+.trending-tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 8px 6px;
+}
+
+/* @Mention Autocomplete Dropdown */
+.mention-dropdown {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 4px);
+    min-width: 210px;
+    max-width: 280px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
+    padding: 4px;
+    z-index: var(--z-popover);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mention-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    text-align: left;
+}
+
+.mention-item:hover,
+.mention-item.active {
+    background: var(--fb-blue-soft);
+}
+
+/* Command Palette & Keyboard Shortcuts */
+.cmd-palette-input {
+    font-size: 15px;
+    padding: 10px 14px;
+}
+
+.cmd-palette-list {
+    max-height: 340px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cmd-palette-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+}
+
+.cmd-palette-item:hover,
+.cmd-palette-item.active {
+    background: var(--fb-blue-soft);
+}
+
+.shortcuts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.shortcuts-section {
+    padding: 12px;
+    border-radius: var(--radius-md);
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
+}
+
+.shortcuts-heading {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 10px;
+}
+
+.shortcuts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13.5px;
+}
+
+.shortcut-keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.kbd-chip {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Keyboard-Focused Post Highlight */
+.post-card-focused {
+    outline: 2px solid var(--fb-blue);
+    outline-offset: 2px;
+}
+
+/* Offline Network Banner */
+.offline-banner {
+    position: fixed;
+    top: var(--header-height);
+    left: 0;
+    right: 0;
+    z-index: calc(var(--z-header) - 1);
+    padding: 6px 14px;
+    background: #9a6700;
+    color: #ffffff;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+}

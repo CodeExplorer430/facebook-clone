@@ -1,14 +1,19 @@
 /**
- * Main application bootstrap for home.html persistent Facebook shell.
+ * Main application bootstrap for home.html persistent Facebook shell:
+ * Routing, focus-preserving view updates, Service Worker PWA registration,
+ * live offline banner, Command Palette (Ctrl+K), and keyboard shortcuts.
  */
 
 import { store } from './state/store.js';
-import { startRouter } from './router.js';
-import { clear } from './utils/dom.js';
+import { startRouter, navigateTo } from './router.js';
+import { clear, el } from './utils/dom.js';
 import { captureFocusState, restoreFocusState, subscribeViewRender } from './utils/renderBus.js';
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
 import { renderChatDock } from './components/chatDock.js';
 import { closeModal, showToast } from './components/modals.js';
+import { openPostComposerModal } from './components/postComposer.js';
+import { openShortcutsModal } from './components/shortcutsModal.js';
+import { openCommandPalette } from './components/commandPalette.js';
 
 import { renderFeedView } from './views/feedView.js';
 import { renderPostView } from './views/postView.js';
@@ -44,8 +49,21 @@ const VIEW_MAP = {
     settings: renderSettingsView,
 };
 
+const CHORD_ROUTES = {
+    f: 'feed',
+    m: 'messages',
+    p: 'profile',
+    w: 'watch',
+    k: 'marketplace',
+    e: 'events',
+    s: 'settings',
+};
+
 let currentRoute = { name: 'feed', param: null };
 let activeViewCleanup = null;
+let focusedPostIdx = -1;
+let pendingGoChord = false;
+let chordTimer = null;
 
 function applyDisplayPreferences() {
     const state = store.getState();
@@ -87,9 +105,51 @@ function renderAll() {
     restoreFocusState(focusSnap);
 }
 
+function moveFocusedPost(delta) {
+    const cards = Array.from(document.querySelectorAll('#app-main .post-card'));
+    if (!cards.length) return;
+    cards.forEach((c) => c.classList.remove('post-card-focused'));
+    focusedPostIdx = focusedPostIdx < 0
+        ? (delta > 0 ? 0 : cards.length - 1)
+        : Math.max(0, Math.min(cards.length - 1, focusedPostIdx + delta));
+    const card = cards[focusedPostIdx];
+    card.classList.add('post-card-focused');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function getFocusedPostCard() {
+    return document.querySelector('#app-main .post-card.post-card-focused')
+        || document.querySelector('#app-main .post-card');
+}
+
+function bindOfflineBanner() {
+    let banner = document.getElementById('offline-banner');
+    if (!banner) {
+        banner = el('div', { id: 'offline-banner', className: 'offline-banner hidden', role: 'status' }, 'You are offline — browsing cached demo mode.');
+        document.body.appendChild(banner);
+    }
+    const sync = () => {
+        const offline = navigator.onLine === false;
+        banner.classList.toggle('hidden', !offline);
+    };
+    window.addEventListener('online', () => { sync(); showToast('Back online.'); });
+    window.addEventListener('offline', () => { sync(); showToast('Offline mode active.'); });
+    sync();
+}
+
+function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!['http:', 'https:'].includes(window.location.protocol)) return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+        // Ignore registration errors in restricted browser contexts.
+    });
+}
+
 function init() {
     applyDisplayPreferences();
     bindHeaderGlobalDismiss();
+    bindOfflineBanner();
+    registerServiceWorker();
 
     store.onQuotaError(() => {
         showToast('Browser storage quota reached — changes stay active in memory until you reset demo data.', 4500);
@@ -106,27 +166,77 @@ function init() {
     });
 
     document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            closePopovers();
+            openCommandPalette();
+            return;
+        }
         if (event.key === 'Escape') {
             closePopovers();
             closeModal();
+            return;
         }
         const active = document.activeElement;
         const isTyping = active && (
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) ||
-            active.isContentEditable
+            ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)
+            || active.isContentEditable
         );
         const modalOpen = Boolean(document.querySelector('#modal-root [aria-modal="true"]'));
-        if (event.key === '/' && !isTyping && !modalOpen) {
-            const search = document.getElementById('global-search-input');
-            if (search) {
+        if (isTyping || modalOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+
+        const key = event.key;
+        if (pendingGoChord) {
+            pendingGoChord = false;
+            clearTimeout(chordTimer);
+            const targetRoute = CHORD_ROUTES[key.toLowerCase()];
+            if (targetRoute) {
                 event.preventDefault();
-                search.focus();
+                navigateTo(targetRoute);
+                return;
             }
+        }
+
+        if (key === 'g') {
+            pendingGoChord = true;
+            clearTimeout(chordTimer);
+            chordTimer = setTimeout(() => { pendingGoChord = false; }, 800);
+        } else if (key === '/') {
+            const search = document.getElementById('global-search-input');
+            if (search) { event.preventDefault(); search.focus(); }
+        } else if (key === '?') {
+            event.preventDefault();
+            openShortcutsModal();
+        } else if (key === 'd') {
+            event.preventDefault();
+            const next = store.toggleTheme();
+            showToast(`Switched to ${next === 'dark' ? 'Dark' : 'Light'} Mode.`);
+        } else if (key === 'n') {
+            event.preventDefault();
+            openPostComposerModal();
+        } else if (key === 'j' && currentRoute.name === 'feed') {
+            event.preventDefault();
+            moveFocusedPost(1);
+        } else if (key === 'k' && currentRoute.name === 'feed') {
+            event.preventDefault();
+            moveFocusedPost(-1);
+        } else if (key === 'l' && currentRoute.name === 'feed') {
+            const card = getFocusedPostCard();
+            const postId = card?.dataset?.postId;
+            if (postId) {
+                event.preventDefault();
+                store.setReaction(postId, 'like');
+            }
+        } else if (key === 'c' && currentRoute.name === 'feed') {
+            const card = getFocusedPostCard();
+            const input = card?.querySelector('.comment-input-box input');
+            if (input) { event.preventDefault(); input.focus(); }
         }
     });
 
     startRouter((route) => {
         currentRoute = route;
+        focusedPostIdx = -1;
         if (route.name !== 'messages') {
             store.setActiveMessengerThread(null);
         }

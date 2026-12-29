@@ -160,6 +160,34 @@ export function renderSettingsView() {
             ),
         ]);
     } else if (settingsTab === 'display') {
+        const importError = el('div', { className: 'login-error-box hidden', role: 'alert' });
+        const importInput = el('input', {
+            id: 'import-backup-input',
+            type: 'file',
+            accept: 'application/json,.json',
+            className: 'sr-only',
+            'aria-label': 'Import JSON session backup',
+            onChange: async () => {
+                importError.classList.add('hidden');
+                const file = importInput.files?.[0];
+                importInput.value = '';
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const res = store.importState(text);
+                    if (!res.ok) {
+                        importError.textContent = res.error;
+                        importError.classList.remove('hidden');
+                        return;
+                    }
+                    showToast('Session backup restored!');
+                } catch {
+                    importError.textContent = 'Could not read backup file.';
+                    importError.classList.remove('hidden');
+                }
+            },
+        });
+
         panel = el('div', { className: 'card settings-card' }, [
             el('h2', { style: 'font-size:20px;' }, 'Display & Accessibility'),
             renderToggleRow(
@@ -190,7 +218,34 @@ export function renderSettingsView() {
                 }
             ),
             el('div', { className: 'divider' }),
-            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;' }, [
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;' }, [
+                el('div', {}, [
+                    el('div', { style: 'font-weight:600;' }, 'Backup & Restore Session (JSON)'),
+                    el('div', { style: 'font-size:13px;color:var(--text-secondary);' }, 'Download or restore your local posts, polls, messages, and settings.'),
+                ]),
+                el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
+                    el('button', {
+                        type: 'button',
+                        id: 'export-backup-btn',
+                        className: 'btn btn-secondary',
+                        onClick: () => {
+                            const blob = new Blob([store.exportState()], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = el('a', { href: url, download: `facebook-clone-backup-${new Date().toISOString().slice(0, 10)}.json` });
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            showToast('Downloaded JSON session backup.');
+                        },
+                    }, 'Export JSON'),
+                    el('label', { for: 'import-backup-input', className: 'btn btn-secondary', style: 'cursor:pointer;' }, 'Import JSON'),
+                    importInput,
+                ]),
+            ]),
+            importError,
+            el('div', { className: 'divider' }),
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;' }, [
                 el('div', {}, [
                     el('div', { style: 'font-weight:600;' }, 'Reset Local Demo Data'),
                     el('div', { style: 'font-size:13px;color:var(--text-secondary);' }, 'Restore the original synthetic posts, messages, and settings.'),

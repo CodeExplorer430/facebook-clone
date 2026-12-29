@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../../scripts/dev-server.mjs';
+import { runWave4Checks } from './wave4-checks.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -320,6 +321,9 @@ try {
         await assertAccessibilityBasics(page, `Route ${route}`);
         assert.ok((await page.locator('#app-main').textContent()).includes(heading));
     }
+
+    // 12b. Wave 4 features (Polls, #hashtags, @mentions, Ctrl+K, ?, JSON backup) + Service Worker + CLS
+    await runWave4Checks(page, baseUrl);
 
     // 13. Responsive Tablet & Mobile (360px & 390px, including Mobile Messenger)
     await page.setViewportSize({ width: 900, height: 900 });

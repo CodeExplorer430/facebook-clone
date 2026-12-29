@@ -5,6 +5,7 @@
  */
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
+import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
 import { createMessengerActions } from './messengerActions.js';
@@ -59,6 +60,26 @@ function normalizeState(candidate) {
         blockedUserIds: Array.isArray(candidate.blockedUserIds) ? candidate.blockedUserIds : [],
         activityLog: Array.isArray(candidate.activityLog) ? candidate.activityLog : defaults.activityLog,
     };
+}
+
+function sanitizeImportedUrls(data) {
+    for (const user of Object.values(data.users || {})) {
+        if (!user || typeof user !== 'object') continue;
+        if (user.avatar && !isSafeImageUrl(user.avatar)) user.avatar = './images/avatars/user1.jpg';
+        if (user.cover && !isSafeImageUrl(user.cover)) user.cover = './images/stories/story2.jpg';
+    }
+    for (const post of data.posts || []) {
+        if (!post || typeof post !== 'object') continue;
+        if (post.image && !isSafeImageUrl(post.image)) post.image = '';
+        if (Array.isArray(post.images)) post.images = post.images.filter(isSafeImageUrl).slice(0, 4);
+    }
+    for (const thread of Object.values(data.threads || {})) {
+        for (const msg of thread?.messages || []) {
+            if (msg?.image && !isSafeImageUrl(msg.image)) msg.image = '';
+            if (msg?.voice?.audioUrl && !isSafeAudioUrl(msg.voice.audioUrl)) delete msg.voice.audioUrl;
+        }
+    }
+    return data;
 }
 
 export function createStore(storage = null) {
@@ -151,6 +172,30 @@ export function createStore(storage = null) {
             state = createSeedState();
             persist();
             notify();
+        },
+        exportState() {
+            return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);
+        },
+        importState(rawJson) {
+            if (typeof rawJson !== 'string' || !rawJson.trim()) {
+                return { ok: false, error: 'Backup file is empty.' };
+            }
+            let parsed;
+            try {
+                parsed = JSON.parse(rawJson);
+            } catch {
+                return { ok: false, error: 'Invalid JSON file. Choose a valid backup exported from this app.' };
+            }
+            const normalized = normalizeState(parsed);
+            if (!normalized) {
+                return { ok: false, error: `Incompatible or corrupt backup (expected schema v${SCHEMA_VERSION}).` };
+            }
+            delete normalized.exportedAt;
+            resetGeneration += 1;
+            state = sanitizeImportedUrls(normalized);
+            persist();
+            notify();
+            return { ok: true };
         },
         ...createSocialActions(getState, commit),
         ...createPlatformActions(getState, commit),

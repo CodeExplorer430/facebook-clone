@@ -22,15 +22,33 @@ export function uid(prefix) {
 
 export function createSocialActions(getState, commit) {
     return {
-        createPost({ text = '', image = '', images = [], privacy = 'public', feeling = '', bgPreset = '', groupId = null, location = '', taggedUserIds = [] }) {
+        createPost({ text = '', image = '', images = [], privacy = 'public', feeling = '', bgPreset = '', groupId = null, location = '', taggedUserIds = [], poll = null }) {
             const state = getState();
             const trimmed = String(text).trim();
-            const safeList = (Array.isArray(images) ? images : [])
+            let normalizedPoll = null;
+            if (poll && typeof poll === 'object') {
+                const q = String(poll.question || '').trim().slice(0, 120);
+                const rawOpts = Array.isArray(poll.options) ? poll.options : [];
+                const cleanOpts = [];
+                const seen = new Set();
+                for (const raw of rawOpts) {
+                    const label = String(raw || '').trim().slice(0, 80);
+                    if (!label || seen.has(label.toLowerCase())) continue;
+                    seen.add(label.toLowerCase());
+                    cleanOpts.push({ id: uid('opt'), text: label, votes: 0 });
+                    if (cleanOpts.length >= 4) break;
+                }
+                if (cleanOpts.length < 2) {
+                    return { ok: false, error: 'A poll needs at least 2 distinct choices.' };
+                }
+                normalizedPoll = { question: q || 'Quick Poll', options: cleanOpts, userVoteId: null };
+            }
+            const safeList = normalizedPoll ? [] : (Array.isArray(images) ? images : [])
                 .filter((u) => isSafeImageUrl(u))
                 .map((u) => u.trim())
                 .slice(0, 4);
-            const safeImg = safeList[0] || (isSafeImageUrl(image) ? image.trim() : '');
-            if (!trimmed && !safeImg) return { ok: false, error: 'Write something or attach a photo first.' };
+            const safeImg = normalizedPoll ? '' : (safeList[0] || (isSafeImageUrl(image) ? image.trim() : ''));
+            if (!trimmed && !safeImg && !normalizedPoll) return { ok: false, error: 'Write something, attach a photo, or add a poll first.' };
             const validGroup = groupId && state.groups.some((g) => g.id === groupId) ? groupId : null;
             const validTags = (Array.isArray(taggedUserIds) ? taggedUserIds : [])
                 .filter((id) => Boolean(state.users[id]) && id !== state.currentUserId)
@@ -44,10 +62,11 @@ export function createSocialActions(getState, commit) {
                 feeling: String(feeling || '').trim().slice(0, 40),
                 location: String(location || '').trim().slice(0, 60),
                 taggedUserIds: validTags,
-                bgPreset: safeImg ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : ''),
+                bgPreset: (safeImg || normalizedPoll) ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : ''),
                 text: trimmed.slice(0, 500),
                 image: safeImg,
                 images: safeList.length > 1 ? safeList : [],
+                poll: normalizedPoll,
                 reactions: {},
                 userReaction: null,
                 shares: 0,
@@ -57,6 +76,27 @@ export function createSocialActions(getState, commit) {
                 s.posts.unshift(post);
             });
             return { ok: true, post: JSON.parse(JSON.stringify(post)) };
+        },
+
+        votePoll(postId, optionId) {
+            commit((s) => {
+                const post = s.posts.find((p) => p.id === postId);
+                const poll = post?.poll;
+                if (!poll || !Array.isArray(poll.options)) return;
+                const target = poll.options.find((o) => o.id === optionId);
+                if (!target) return;
+                const prevId = poll.userVoteId;
+                if (prevId) {
+                    const prevOpt = poll.options.find((o) => o.id === prevId);
+                    if (prevOpt) prevOpt.votes = Math.max(0, (prevOpt.votes || 0) - 1);
+                }
+                if (prevId === optionId) {
+                    poll.userVoteId = null;
+                } else {
+                    target.votes = (target.votes || 0) + 1;
+                    poll.userVoteId = optionId;
+                }
+            });
         },
 
         editPost(postId, { text, privacy, feeling, image, images, bgPreset, location, taggedUserIds }) {

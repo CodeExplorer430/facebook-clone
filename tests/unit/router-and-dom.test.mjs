@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHash } from '../../js/router.js';
 import { isSafeImageUrl, isSafeAudioUrl, formatRelativeTime, formatDuration } from '../../js/utils/dom.js';
+import { extractTrendingTags } from '../../js/utils/richText.js';
 
 test('parseHash resolves valid routes, params, query strings, malformed URI encoding, and falls back safely', () => {
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
@@ -53,4 +54,13 @@ test('formatRelativeTime and formatDuration format timestamps and seconds determ
     assert.equal(formatDuration(265), '4:25');
     assert.equal(formatDuration(0), '0:00');
     assert.equal(formatDuration(-5), '0:00');
+});
+
+test('extractTrendingTags counts hashtags per post without double-counting duplicates', () => {
+    const tags = extractTrendingTags([
+        { text: 'Morning brew #CoffeeWalk #coffeewalk #MetroManila' },
+        { text: 'Weekend meetup #CoffeeWalk #35mmFilm' },
+    ], 5);
+    assert.deepEqual(tags[0], { tag: 'CoffeeWalk', count: 2 });
+    assert.equal(tags.length, 3);
 });

@@ -8,6 +8,7 @@ import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { extractTrendingTags } from '../utils/richText.js';
 import { renderStoriesRail } from '../components/stories.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
 import { renderPostCard } from '../components/postCard.js';
@@ -142,7 +143,7 @@ export function renderFeedView() {
             }, 'Undo'),
         ]) : null,
         visiblePosts.length
-            ? el('div', { style: 'display:flex;flex-direction:column;gap:16px;' }, visiblePosts.map((post) => renderPostCard(post)))
+            ? el('div', { style: 'display:flex;flex-direction:column;gap:16px;' }, visiblePosts.map((post, idx) => renderPostCard(post, { eagerMedia: idx === 0 })))
             : el('div', { className: 'card empty-state' }, [
                 el('h3', {}, 'No matching posts'),
                 el('p', {}, 'Try switching your filter or share something new above.'),
@@ -179,8 +180,9 @@ export function renderFeedView() {
 
     const birthdayUser = state.users[state.birthdays[0]];
     const alreadyWished = birthdayUser && wishedBirthdayIds.has(birthdayUser.id);
+    const trendingTags = extractTrendingTags(visiblePosts, 6);
 
-    const rightSidebar = el('aside', { className: 'sidebar-sticky feed-sidebar-right', 'aria-label': 'Sponsored, Birthdays and Contacts' }, [
+    const rightSidebar = el('aside', { className: 'sidebar-sticky feed-sidebar-right', 'aria-label': 'Sponsored, Trending, Birthdays and Contacts' }, [
         el('div', { className: 'side-heading' }, 'Sponsored'),
         ...state.sponsored.map((ad) => el('a', {
             href: '#/pages',
@@ -196,6 +198,15 @@ export function renderFeedView() {
                 el('p', {}, ad.domain),
             ]),
         ])),
+        trendingTags.length ? el('div', {}, [
+            el('div', { className: 'divider' }),
+            el('div', { className: 'side-heading' }, 'Trending Topics'),
+            el('div', { className: 'trending-tags-list' }, trendingTags.map(({ tag, count }) => el('a', {
+                href: `#/search/${encodeURIComponent(tag)}`,
+                className: 'pill',
+                style: 'font-size:12.5px;padding:4px 10px;',
+            }, `#${tag} · ${count}`))),
+        ]) : null,
         el('div', { className: 'divider' }),
         birthdayUser ? el('div', {}, [
             el('div', { className: 'side-heading' }, 'Birthdays'),

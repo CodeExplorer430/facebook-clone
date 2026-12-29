@@ -17,15 +17,15 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 4 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 5 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 5);
-    assert.ok(s2.getState().posts.length >= 8);
+    assert.equal(s2.getState().schemaVersion, 6);
+    assert.ok(s2.getState().posts.length >= 9);
     assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
 
     // Partial storage with current schemaVersion backfills missing arrays/settings cleanly
     const partial = createMemoryStorage({
-        [STORAGE_KEY]: JSON.stringify({ schemaVersion: 5, currentUserId: 'user1', users: { user1: { id: 'user1', name: 'Test' } }, posts: [] }),
+        [STORAGE_KEY]: JSON.stringify({ schemaVersion: 6, currentUserId: 'user1', users: { user1: { id: 'user1', name: 'Test' } }, posts: [] }),
     });
     const s3 = createStore(partial);
     assert.ok(Array.isArray(s3.getState().blockedUserIds));
@@ -187,4 +187,42 @@ test('comments, nested replies, friendship state machine, messenger, and reset w
     s.resetDemoData();
     assert.equal(s.getState().theme, 'light');
     assert.equal(s.getState().friendships.user5, 'incoming');
+});
+
+test('feed polls validate options and vote/switch/undo accurately, and JSON backup import sanitizes & validates', () => {
+    const s = createStore(createMemoryStorage());
+
+    // Reject poll with < 2 unique choices
+    const badPoll = s.createPost({ text: 'Choose', poll: { question: 'Only one?', options: ['A', 'a'] } });
+    assert.equal(badPoll.ok, false);
+
+    // Create valid poll and vote -> switch -> undo
+    const goodPoll = s.createPost({ text: 'Lunch poll #MetroManila', poll: { question: 'Lunch spot?', options: ['Ramen', 'Tacos', 'Pho'] } });
+    assert.equal(goodPoll.ok, true);
+    const pollPostId = goodPoll.post.id;
+    const [optA, optB] = s.getState().posts[0].poll.options;
+
+    s.votePoll(pollPostId, optA.id);
+    assert.equal(s.getState().posts[0].poll.userVoteId, optA.id);
+    assert.equal(s.getState().posts[0].poll.options[0].votes, 1);
+
+    s.votePoll(pollPostId, optB.id);
+    assert.equal(s.getState().posts[0].poll.userVoteId, optB.id);
+    assert.equal(s.getState().posts[0].poll.options[0].votes, 0);
+    assert.equal(s.getState().posts[0].poll.options[1].votes, 1);
+
+    s.votePoll(pollPostId, optB.id);
+    assert.equal(s.getState().posts[0].poll.userVoteId, null);
+    assert.equal(s.getState().posts[0].poll.options[1].votes, 0);
+
+    // Export & Import JSON backup (valid round-trip + unsafe URL sanitization + rejection of corrupt payloads)
+    const exported = s.exportState();
+    const tampered = JSON.parse(exported);
+    tampered.posts[0].image = 'javascript:alert(1)';
+    s.resetDemoData();
+    assert.equal(s.importState('{bad-json').ok, false);
+    assert.equal(s.importState(JSON.stringify({ schemaVersion: 1 })).ok, false);
+    assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
+    assert.equal(s.getState().posts[0].id, pollPostId);
+    assert.equal(s.getState().posts[0].image, '');
 });

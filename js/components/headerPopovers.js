@@ -10,6 +10,8 @@ import { iconSvg } from '../utils/icons.js';
 import { confirmDialog, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openCreateStoryModal } from './stories.js';
+import { openShortcutsModal } from './shortcutsModal.js';
+import { openCommandPalette } from './commandPalette.js';
 import { openCreateGroupModal } from '../views/groupsView.js';
 import { openCreateEventModal } from '../views/eventsView.js';
 import { openCreatePageModal } from '../views/pagesView.js';
@@ -266,6 +268,28 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             el('div', { className: 'popover-item-body' }, [
                 el('div', { className: 'popover-item-title' }, isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
                 el('div', { className: 'popover-item-sub' }, 'Display & accessibility'),
+            ]),
+        ]));
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'popover-item',
+            onClick: () => { closePopovers(); openCommandPalette(); },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('search', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, 'Quick Jump (Ctrl+K)'),
+                el('div', { className: 'popover-item-sub' }, 'Jump to views, people & actions'),
+            ]),
+        ]));
+        panel.appendChild(el('button', {
+            type: 'button',
+            className: 'popover-item',
+            onClick: () => { closePopovers(); openShortcutsModal(); },
+        }, [
+            el('span', { className: 'side-icon-circle' }, iconSvg('info', { size: 19 })),
+            el('div', { className: 'popover-item-body' }, [
+                el('div', { className: 'popover-item-title' }, 'Keyboard Shortcuts (?)'),
+                el('div', { className: 'popover-item-sub' }, 'Feed & view navigation keys'),
             ]),
         ]));
         panel.appendChild(el('button', {

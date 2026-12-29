@@ -8,6 +8,7 @@ import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
+import { attachMentionAutocomplete } from './mentionMenu.js';
 
 const BG_PRESETS = [
     { key: '', label: 'Default' },
@@ -30,6 +31,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const existingImgs = editPost?.images?.length ? editPost.images : (editPost?.image ? [editPost.image] : []);
     let showUploader = initialTab === 'photo' || existingImgs.length > 0;
     let showExtras = Boolean(editPost?.location || editPost?.taggedUserIds?.length);
+    let showPoll = false;
     const taggedIds = new Set(editPost?.taggedUserIds || []);
 
     const privacySelect = el('select', { className: 'field-select', 'aria-label': 'Post audience', style: 'width:auto;padding:4px 8px;font-size:13px;' }, [
@@ -66,15 +68,69 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, editPost ? 'Save Changes' : 'Post');
     const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
 
+    const pollQuestionInput = el('input', {
+        id: 'composer-poll-question',
+        type: 'text',
+        className: 'field-input',
+        placeholder: 'Ask a poll question...',
+        'aria-label': 'Poll question',
+    });
+    const pollOptInputs = [
+        el('input', { type: 'text', className: 'field-input', placeholder: 'Option 1', 'aria-label': 'Poll option 1' }),
+        el('input', { type: 'text', className: 'field-input', placeholder: 'Option 2', 'aria-label': 'Poll option 2' }),
+    ];
+    const pollOptsWrap = el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, pollOptInputs);
+    const addPollOptBtn = el('button', {
+        type: 'button',
+        className: 'btn btn-ghost',
+        style: 'align-self:flex-start;min-height:28px;font-size:13px;',
+        onClick: () => {
+            if (pollOptInputs.length >= 4) return;
+            const next = el('input', {
+                type: 'text',
+                className: 'field-input',
+                placeholder: `Option ${pollOptInputs.length + 1}`,
+                'aria-label': `Poll option ${pollOptInputs.length + 1}`,
+                onInput: updateSubmitState,
+            });
+            pollOptInputs.push(next);
+            pollOptsWrap.appendChild(next);
+            if (pollOptInputs.length >= 4) addPollOptBtn.classList.add('hidden');
+            next.focus();
+        },
+    }, '+ Add choice');
+    const pollPanel = el('div', { className: 'poll-builder hidden' }, [
+        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
+            el('span', { className: 'field-label', style: 'margin:0;' }, 'Create a Poll'),
+            el('button', {
+                type: 'button',
+                className: 'btn btn-ghost',
+                style: 'min-height:26px;font-size:12.5px;',
+                onClick: () => { showPoll = false; pollPanel.classList.add('hidden'); updateSubmitState(); },
+            }, 'Remove'),
+        ]),
+        pollQuestionInput,
+        pollOptsWrap,
+        addPollOptBtn,
+    ]);
+    pollQuestionInput.addEventListener('input', updateSubmitState);
+    pollOptInputs.forEach((inp) => inp.addEventListener('input', updateSubmitState));
+
+    function hasValidPoll() {
+        if (!showPoll) return false;
+        const filled = pollOptInputs.map((i) => i.value.trim()).filter(Boolean);
+        return new Set(filled.map((s) => s.toLowerCase())).size >= 2;
+    }
+
     function applyBgPreview() {
         const hasPhotos = uploader.getValues().length > 0;
-        textarea.className = (!hasPhotos && selectedBg) ? `field-textarea composer-bg-preview ${selectedBg}` : 'field-textarea';
+        textarea.className = (!hasPhotos && !showPoll && selectedBg) ? `field-textarea composer-bg-preview ${selectedBg}` : 'field-textarea';
     }
 
     function updateSubmitState() {
         const hasText = Boolean(textarea.value.trim());
         const hasImg = uploader.getValues().length > 0;
-        submitBtn.disabled = !hasText && !hasImg;
+        submitBtn.disabled = !hasText && !hasImg && !hasValidPoll();
         charCount.textContent = `${textarea.value.length}/500`;
         applyBgPreview();
     }
@@ -156,14 +212,15 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             } else {
                 const res = store.createPost({
                     text: textarea.value,
-                    images: imgs,
-                    image: imgs[0] || '',
+                    images: showPoll ? [] : imgs,
+                    image: showPoll ? '' : (imgs[0] || ''),
                     privacy: privacySelect.value,
                     feeling: feelingSelect.value,
-                    bgPreset: selectedBg,
+                    bgPreset: showPoll ? '' : selectedBg,
                     groupId,
                     location: locationInput.value,
                     taggedUserIds: Array.from(taggedIds),
+                    poll: showPoll ? { question: pollQuestionInput.value, options: pollOptInputs.map((i) => i.value) } : null,
                 });
                 if (!res.ok) {
                     errBox.textContent = res.error || 'Write something or attach a photo.';
@@ -193,8 +250,31 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                     type: 'button',
                     className: 'btn btn-ghost',
                     style: 'min-height:32px;padding:0 8px;',
-                    onClick: () => { showUploader = !showUploader; uploaderWrap.classList.toggle('hidden', !showUploader); },
+                    onClick: () => {
+                        showUploader = !showUploader;
+                        if (showUploader && showPoll) { showPoll = false; pollPanel.classList.add('hidden'); }
+                        uploaderWrap.classList.toggle('hidden', !showUploader);
+                        updateSubmitState();
+                    },
                 }, [iconSvg('photo', { size: 17, color: '#45bd62' }), el('span', {}, 'Photos')]),
+                !editPost ? el('button', {
+                    type: 'button',
+                    id: 'composer-poll-toggle',
+                    className: 'btn btn-ghost',
+                    style: 'min-height:32px;padding:0 8px;',
+                    onClick: () => {
+                        showPoll = !showPoll;
+                        if (showPoll) {
+                            showUploader = false;
+                            uploaderWrap.classList.add('hidden');
+                            uploader.clear();
+                            selectedBg = '';
+                        }
+                        pollPanel.classList.toggle('hidden', !showPoll);
+                        updateSubmitState();
+                        if (showPoll) pollQuestionInput.focus();
+                    },
+                }, [iconSvg('poll', { size: 17, color: '#f7b928' }), el('span', {}, 'Poll')]) : null,
                 el('button', {
                     type: 'button',
                     className: 'btn btn-ghost',
@@ -203,11 +283,13 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                 }, [iconSvg('tag', { size: 17, color: '#0866ff' }), el('span', {}, 'Tag / Place')]),
             ]),
         ]),
+        pollPanel,
         uploaderWrap,
         extrasPanel,
         submitBtn,
     ]);
 
+    attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
     openModal({ title: editPost ? 'Edit Post' : 'Create Post', body: form });
     if (initialTab === 'feeling') feelingSelect.focus();
 }

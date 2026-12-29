@@ -2,12 +2,13 @@
 
 # Facebook Web UI Simulation
 
-**A responsive, interactive simulation of Meta's modern Facebook web platform built strictly on a 100% vanilla web stack** — HTML5, modular CSS3, and native ES Module JavaScript (zero frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs, zero backend).
+**A responsive, offline-capable, interactive simulation of Meta's modern Facebook web platform built strictly on a 100% vanilla web stack** — HTML5, modular CSS3, and native ES Module JavaScript (zero frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs, zero backend).
 
 [![CI Verification](https://github.com/CodeExplorer430/facebook-clone/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeExplorer430/facebook-clone/actions/workflows/ci.yml)
 [![Deploy GitHub Pages](https://github.com/CodeExplorer430/facebook-clone/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/CodeExplorer430/facebook-clone/actions/workflows/deploy-pages.yml)
 ![Vanilla Stack](https://img.shields.io/badge/Stack-HTML5%20%C2%B7%20CSS3%20%C2%B7%20ES%20Modules-0866ff)
 ![Runtime Dependencies](https://img.shields.io/badge/Runtime%20Deps-0-267d19)
+![Offline PWA](https://img.shields.io/badge/PWA-Offline%20Ready-6d28d9)
 
 ### [Launch Live Demo on GitHub Pages &rarr;](https://codeexplorer430.github.io/facebook-clone/)
 
@@ -19,11 +20,11 @@
 
 ## Interactive Demo
 
-End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Picker &rarr; Dark Mode &rarr; Full 3-Pane Messenger &rarr; Chat Themes &rarr; Video Call Modal &rarr; Marketplace &rarr; Events.
+End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &rarr; Interactive Feed Poll &rarr; `Ctrl+K` Quick-Jump Palette &rarr; 3-Pane Messenger (Light &amp; Dark + Berry Theme + Voice Note) &rarr; Video Call Modal &rarr; Marketplace &rarr; Events.
 
 <div align="center">
   <a href="https://codeexplorer430.github.io/facebook-clone/">
-    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation showing Login, Feed, 7-Reaction picker, Dark Mode, 3-Pane Messenger, Video Call modal, Marketplace, and Events" width="900">
+    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation v2.0.0 showing Login, Feed, Polls, Command Palette, Dark Mode, 3-Pane Messenger, Video Call modal, Marketplace, and Events" width="900">
   </a>
 </div>
 
@@ -31,7 +32,7 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
 
 ## Screenshots
 
-### Core Experience — Login & Home News Feed
+### Core Experience — Login, News Feed, Polls & Trending Topics
 
 <table>
   <tr>
@@ -40,8 +41,14 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
       <br><sub><b>Login &amp; Account Flows</b> — Classic layout with <code>autocomplete="off"</code>, one-click Demo Login, Sign Up modal &amp; inline demo note</sub>
     </td>
     <td align="center" width="50%">
-      <img src="./docs/media/feed-light.jpg" alt="Home News Feed in Light Mode with Stories, Composer, Posts, Sponsored, Birthdays, and Contacts">
-      <br><sub><b>Home News Feed (Light Mode)</b> — Stories, Composer, 7-Reaction dock, visible comments &amp; Contacts</sub>
+      <img src="./docs/media/feed-light.jpg" alt="Home News Feed in Light Mode with Stories, Composer, Trending Topics, Posts, Birthdays, and Contacts">
+      <br><sub><b>Home News Feed (Light Mode)</b> — Stories, Multi-Photo Composer, 7-Reaction dock, Trending <code>#hashtags</code> &amp; Contacts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="./docs/media/feed-poll.jpg" alt="Interactive Feed Poll card with live percentage bars and clickable #35mmFilm hashtag in comments" width="680">
+      <br><sub><b>Interactive Feed Polls &amp; Rich <code>#hashtags</code> / <code>@mentions</code></b> — Live vote percentages, switch/undo votes &amp; autocomplete mentions</sub>
     </td>
   </tr>
 </table>
@@ -51,12 +58,12 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="./docs/media/messenger-light.jpg" alt="Full 3-Pane Facebook Messenger in Light Mode">
-      <br><sub><b>3-Pane Messenger (Light)</b> — 1-on-1 &amp; Group Chats, inline photos, search &amp; Info Drawer</sub>
+      <img src="./docs/media/messenger-light.jpg" alt="Full 3-Pane Facebook Messenger in Light Mode with date dividers and message timestamps">
+      <br><sub><b>3-Pane Messenger (Light)</b> — 1-on-1 &amp; Group Chats, date dividers, timestamps, inline photos &amp; Info Drawer</sub>
     </td>
     <td align="center" width="50%">
       <img src="./docs/media/messenger-dark.jpg" alt="Full 3-Pane Facebook Messenger in Dark Mode with Berry Sunset theme and voice note">
-      <br><sub><b>3-Pane Messenger (Dark + Berry Theme)</b> — Voice notes, chat themes, nicknames &amp; shared media</sub>
+      <br><sub><b>3-Pane Messenger (Dark + Berry Theme)</b> — Persistent voice notes, 5 chat themes, nicknames, group rename/leave &amp; block controls</sub>
     </td>
   </tr>
   <tr>
@@ -72,8 +79,8 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="./docs/media/marketplace.jpg" alt="Facebook Marketplace Today's Picks with 5 categories and price filters">
-      <br><sub><b>Marketplace</b> — 5 categories, max-price &amp; sort filters, Selling tab, Make Offer &amp; native uploads</sub>
+      <img src="./docs/media/marketplace.jpg" alt="Facebook Marketplace Today's Picks with 5 categories, Min/Max price, Condition, and Sort filters">
+      <br><sub><b>Marketplace</b> — 5 categories, Min/Max price, Condition &amp; sort filters, Selling tab, Make Offer &amp; native uploads</sub>
     </td>
     <td align="center" width="50%">
       <img src="./docs/media/watch-feed.jpg" alt="Facebook Watch video feed with HTML5 Canvas players">
@@ -93,7 +100,7 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
   <tr>
     <td align="center" colspan="2">
       <img src="./docs/media/events.jpg" alt="Facebook Events view with Going and Interested RSVP buttons" width="680">
-      <br><sub><b>Events &amp; RSVPs</b> — Discover / Going / Interested / Hosting filters &amp; Create Event modal</sub>
+      <br><sub><b>Events &amp; RSVPs</b> — Discover / Going / Interested / Hosting filters, date-time picker &amp; accurate RSVP counts</sub>
     </td>
   </tr>
 </table>
@@ -104,11 +111,11 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
   <tr>
     <td align="center" width="50%">
       <img src="./docs/media/mobile-feed.jpg" alt="Mobile Home News Feed at 390px width with bottom navigation bar" width="290">
-      <br><sub><b>Mobile News Feed (Light)</b> — Bottom tab navigation &amp; zero horizontal overflow</sub>
+      <br><sub><b>Mobile News Feed (Light)</b> — Bottom tab navigation &amp; zero horizontal overflow down to 360px</sub>
     </td>
     <td align="center" width="50%">
       <img src="./docs/media/mobile-messenger.jpg" alt="Mobile Messenger chat view at 390px width in Dark Mode" width="290">
-      <br><sub><b>Mobile Messenger (Dark)</b> — Responsive thread switcher &amp; rich message bubbles</sub>
+      <br><sub><b>Mobile Messenger (Dark)</b> — Responsive stacked conversation + slide-over Info Drawer</sub>
     </td>
   </tr>
 </table>
@@ -117,16 +124,35 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
 
 ## Key Features
 
-- **Persistent Facebook App Shell (`home.html`):** Fixed 56px header, global live typeahead search with clearable Recent Searches and Enter-to-Search, 2-column 9-dot Menu (All views + one-click Create shortcuts), Messenger popover with search &amp; "See all in Messenger", Notifications popover (All/Unread, per-item read/delete, Mark All Read), and Account menu with **Settings &amp; Privacy**, **Light &amp; Dark Mode**, and **Reset Demo Data**.
-- **Full 3-Pane Messenger (`#/messages`, `#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats, photo/file/voice note attachments (real `MediaRecorder` + fallback), per-message reactions, Reply/Quote, Forward, Edit, Unsend, Seen receipts, Emoji Picker, 5 Chat Themes, nicknames, Mute/Archive/Delete, and Voice/Video Call modal (`getUserMedia` + fallback).
-- **14 Hash-Routed Views:**
-  - `Feed` (`#/feed`) · `Messenger` (`#/messages`) · `Profile` (`#/profile`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch`) · `Marketplace` (`#/marketplace`) · `Groups & Detail` (`#/groups`, `#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events`) · `Memories` (`#/memories`) · `Pages` (`#/pages`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
-- **Self-Hosted Free-Licensed Media:** 62 verified runtime assets (`1,309 KB` total) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
-- **Accessible & Tested:** Keyboard navigation (`Tab`, `Escape`, `/`), ARIA modals, strict CSP (`script-src 'self'`), XSS-safe DOM builders (zero `innerHTML`), and automated verification across Desktop (`1440px`), Tablet (`900px`), and Mobile (`390px`).
+- **Persistent Facebook App Shell (`home.html`):** Fixed 56px header, focus-preserving live search (`renderBus.js`) with Recent Searches, 2-column 9-dot Menu, Messenger &amp; Notifications popovers, and Account Menu with **Settings &amp; Privacy**, **Quick Jump (`Ctrl+K`)**, **Keyboard Shortcuts (`?`)**, **Light/Dark Mode**, **Compact Mode**, and **Reset Demo Data**.
+- **Power-User Productivity &amp; Rich Interactions:**
+  - **Interactive Feed Polls:** Create 2–4 choice polls right inside the composer and vote/switch/undo with live percentage bars.
+  - **Multi-Photo Composer &amp; Multi-Photo Lightbox:** Upload up to 4 photos per post (PNG/WebP alpha &amp; GIF preservation) and browse full-screen with `Prev`/`Next` &amp; arrow keys.
+  - **Rich `#hashtags` &amp; `@mentions`:** XSS-safe clickable `#hashtag` links, Trending Topics sidebar, and keyboard-navigable `@mention` autocomplete in composer &amp; comments.
+  - **`Ctrl+K` Quick-Jump Command Palette &amp; `?` Keyboard Shortcuts:** Instant navigation (`j`/`k`/`l`/`c`/`n`/`d`/`/`/`g f`/`g m`/`g p`/`g w`/`g k`/`g e`/`g s`).
+  - **JSON Session Export/Import &amp; Cross-Tab Sync:** Download/restore local sessions with strict schema &amp; URL validation, plus real-time `localStorage` sync across tabs.
+- **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, leave), photo/file/persistent base64 voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG-checked Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
+- **15 Hash-Routed Views &amp; Deep Links:**
+  - `Feed` (`#/feed`) · `Post Permalink` (`#/post/:id`) · `Messenger` (`#/messages/:id`) · `Profile` (`#/profile/:id`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch/:id`) · `Marketplace` (`#/marketplace/:id`) · `Groups & Detail` (`#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events/:id`) · `Memories` (`#/memories`) · `Pages` (`#/pages/:id`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
+- **Offline-Capable Vanilla PWA:** Subpath-safe `manifest.webmanifest` + zero-dependency `sw.js` Service Worker (network-first HTML, stale-while-revalidate assets) and live online/offline banner.
+- **Self-Hosted Free-Licensed Media:** 64 verified runtime assets (`1,272 KB` image footprint) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+K` / `Cmd+K` | Open Quick-Jump Command Palette |
+| `?` | Open Keyboard Shortcuts Cheat Sheet |
+| `/` | Focus Global Search |
+| `d` | Toggle Light / Dark Mode |
+| `n` | Open Create Post / Poll Composer |
+| `j` / `k` | Focus Next / Previous Post on Feed |
+| `l` / `c` | Like / Comment on Focused Post |
+| `g` then `f`/`m`/`p`/`w`/`k`/`e`/`s` | Jump to Feed, Messenger, Profile, Watch, Marketplace, Events, Settings |
 
 ## Quick Start
 
-Requires Node.js (v20+) only for the zero-dependency local HTTP dev server (browsers require HTTP for native ES modules).
+Requires Node.js (v20+) only for the zero-dependency local HTTP dev server (browsers require HTTP for native ES modules and Service Workers).
 
 ```bash
 npm run dev
@@ -136,7 +162,7 @@ Open [http://127.0.0.1:4173/index.html](http://127.0.0.1:4173/index.html) (or ju
 
 ## Verification
 
-Run the full local quality gate (file-size budget, static security/CSP/subpath checks, Node unit tests, and Playwright headless Chrome E2E/responsive/accessibility checks):
+Run the full local quality gate (file-size budget, static security/CSP/subpath checks, Node unit tests, and Playwright headless Chrome E2E, Wave 4, PWA Service Worker, CLS, responsive &amp; accessibility checks):
 
 ```bash
 npm run verify
@@ -144,12 +170,12 @@ npm run verify
 
 ## Architecture
 
-- `index.html`, `home.html` — Semantic two-entry HTML shells with strict CSP (`script-src 'self'`, strictly relative paths for GitHub Pages subpath parity).
-- `css/` — Modular design tokens (`tokens.css`), base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, and responsive stylesheets.
-- `js/utils/` — XSS-safe DOM helpers (`dom.js`) and inline SVG icon registry (`icons.js`).
-- `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) and synthetic fixtures (`seed*.js`).
-- `js/components/` &amp; `js/views/` — Reusable UI components and all 14 hash-routed views.
+- `index.html`, `home.html`, `manifest.webmanifest`, `sw.js` — Semantic two-entry HTML shells, PWA manifest, and subpath-safe offline Service Worker with strict CSP (`script-src 'self'`, `worker-src 'self'`, strictly relative paths).
+- `css/` — Modular design tokens (`tokens.css`), base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, polish, wave4, and responsive stylesheets.
+- `js/utils/` — XSS-safe DOM helpers (`dom.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), and inline SVG icon registry (`icons.js`).
+- `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) with JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
+- `js/components/` &amp; `js/views/` — Reusable UI components (`postCard`, `postPoll`, `postComments`, `postComposer`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `messengerMessages`, etc.) and all 15 hash-routed views.
 - `docs/media/` — README demo animation (`demo.gif`) and optimized showcase screenshots (excluded from runtime GitHub Pages `_site/` staging).
-- `scripts/` &amp; `tests/` — Zero-dependency dev server, deterministic verification gates, unit tests, and Playwright E2E suite.
+- `scripts/` &amp; `tests/` — Zero-dependency dev server, deterministic verification gates, Node unit tests, and Playwright E2E + Wave 4/PWA suite.
 - `.github/workflows/` — Automated GitHub Actions CI (`ci.yml`) and runtime-only GitHub Pages deployment (`deploy-pages.yml`).
-- `specs/001-facebook-ui-simulation/` — AI-Driven Software Engineering v4.0 specification, plan, tasks, and release handoff report.
+- `specs/001-facebook-ui-simulation/` &amp; `CHANGELOG.md` — AI-Driven Software Engineering v4.0 specification, plan, tasks, release handoff report, and version history.
