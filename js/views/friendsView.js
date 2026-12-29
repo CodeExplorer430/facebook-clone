@@ -1,15 +1,26 @@
 /**
- * Complete Friends Hub (#/friends): Requests, Suggestions with mutual friends mini-avatars,
- * All Friends with search, and Birthdays tab with inline wish input.
+ * Complete Friends Hub (#/friends): Requests, Suggestions with per-person mutual friends,
+ * All Friends with focus-preserving search, and Birthdays tab with inline wish input.
  */
 
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { confirmDialog, showToast } from '../components/modals.js';
 
 let friendsTab = 'home';
 let friendsSearch = '';
+
+function mutualFriendsFor(person, myFriends) {
+    const pool = myFriends.filter((f) => f.id !== person.id);
+    if (!pool.length) return [];
+    const hash = Array.from(person.id).reduce((s, ch) => s + ch.charCodeAt(0), 0);
+    const count = Math.min(pool.length, (hash % 3) + 1);
+    const start = hash % pool.length;
+    const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+    return rotated.slice(0, count);
+}
 
 function personCard(person, status, mutuals) {
     const actions = [];
@@ -41,7 +52,7 @@ function personCard(person, status, mutuals) {
             el('a', { href: `#/profile/${person.id}`, className: 'person-card-name' }, person.name),
             mutuals.length ? el('div', { className: 'mutual-row' }, [
                 el('span', { className: 'mutual-avatars' }, mutuals.slice(0, 2).map((m) => el('img', { src: m.avatar, alt: m.name }))),
-                el('span', {}, `${mutuals.length} mutual friends`),
+                el('span', {}, `${mutuals.length} mutual ${mutuals.length === 1 ? 'friend' : 'friends'}`),
             ]) : el('span', { className: 'person-card-sub' }, person.location || 'Suggested for you'),
             el('div', { className: 'person-card-actions' }, actions),
         ]),
@@ -50,36 +61,42 @@ function personCard(person, status, mutuals) {
 
 export function renderFriendsView() {
     const state = store.getState();
+    const showActive = state.settings?.showActiveStatus !== false;
+    const blocked = new Set(state.blockedUserIds || []);
     const q = friendsSearch.trim().toLowerCase();
-    const others = Object.values(state.users).filter((u) => u.id !== state.currentUserId);
+    const others = Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id));
     const filterBySearch = (list) => (q ? list.filter((u) => u.name.toLowerCase().includes(q)) : list);
 
-    const incoming = filterBySearch(others.filter((u) => state.friendships[u.id] === 'incoming'));
-    const friends = filterBySearch(others.filter((u) => state.friendships[u.id] === 'friends'));
-    const suggestions = filterBySearch(others.filter((u) => !state.friendships[u.id] || state.friendships[u.id] === 'none' || state.friendships[u.id] === 'pending_sent'));
-    const mutualSample = others.filter((u) => state.friendships[u.id] === 'friends').slice(0, 3);
+    const allIncoming = others.filter((u) => state.friendships[u.id] === 'incoming');
+    const allFriends = others.filter((u) => state.friendships[u.id] === 'friends');
+    const allSuggestions = others.filter((u) => !state.friendships[u.id] || state.friendships[u.id] === 'none' || state.friendships[u.id] === 'pending_sent');
+
+    const incoming = filterBySearch(allIncoming);
+    const friends = filterBySearch(allFriends);
+    const suggestions = filterBySearch(allSuggestions);
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Friends menu' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Friends'),
         el('input', {
             type: 'search',
             className: 'field-input',
+            dataset: { focusKey: 'friends-search' },
             style: 'margin-bottom:10px;border-radius:999px;padding:7px 12px;font-size:13.5px;',
             placeholder: 'Search Friends...',
             value: friendsSearch,
             'aria-label': 'Search friends',
-            onInput: (e) => { friendsSearch = e.target.value; store.setTheme(state.theme); },
+            onInput: (e) => { friendsSearch = e.target.value; requestViewRender(); },
         }),
         ...[
             { id: 'home', label: 'Home' },
-            { id: 'requests', label: `Friend Requests (${incoming.length})` },
-            { id: 'suggestions', label: `Suggestions (${suggestions.length})` },
-            { id: 'all', label: `All Friends (${friends.length})` },
+            { id: 'requests', label: `Friend Requests (${allIncoming.length})` },
+            { id: 'suggestions', label: `Suggestions (${allSuggestions.length})` },
+            { id: 'all', label: `All Friends (${allFriends.length})` },
             { id: 'birthdays', label: 'Birthdays' },
         ].map((item) => el('button', {
             type: 'button',
             className: `side-item${friendsTab === item.id ? ' active' : ''}`,
-            onClick: () => { friendsTab = item.id; store.setTheme(state.theme); },
+            onClick: () => { friendsTab = item.id; requestViewRender(); },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg(item.id === 'birthdays' ? 'gift' : 'friends', { size: 18 })),
             el('span', {}, item.label),
@@ -88,37 +105,39 @@ export function renderFriendsView() {
 
     const sections = [];
     if (friendsTab === 'birthdays') {
-        const bdayUser = state.users[state.birthdays[0]];
-        const wishInput = el('input', { type: 'text', className: 'field-input', placeholder: `Write a birthday wish to ${bdayUser?.name || 'your friend'}...`, 'aria-label': 'Write birthday wish' });
-        sections.push(el('section', { className: 'card', style: 'padding:20px;max-width:620px;margin:0 auto;' }, [
-            el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, 'Today\'s Birthdays'),
-            bdayUser ? el('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, [
-                el('div', { className: 'post-author-row' }, [
-                    avatarEl(bdayUser, { size: 'lg', showOnline: true }),
-                    el('div', {}, [
-                        el('a', { href: `#/profile/${bdayUser.id}`, className: 'post-author-name', style: 'font-size:16px;' }, bdayUser.name),
-                        el('div', { className: 'search-result-meta' }, 'Celebrating a birthday today 🎉'),
+        const bdayUsers = (state.birthdays || []).map((id) => state.users[id]).filter(Boolean);
+        sections.push(el('section', { className: 'card', style: 'padding:20px;max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:16px;' }, [
+            el('h2', { style: 'font-size:20px;' }, 'Today\'s Birthdays'),
+            bdayUsers.length ? bdayUsers.map((bdayUser) => {
+                const wishInput = el('input', { type: 'text', className: 'field-input', placeholder: `Write a birthday wish to ${bdayUser.name}...`, 'aria-label': `Write birthday wish to ${bdayUser.name}` });
+                return el('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, [
+                    el('div', { className: 'post-author-row' }, [
+                        avatarEl(bdayUser, { size: 'lg', showOnline: showActive && bdayUser.online }),
+                        el('div', {}, [
+                            el('a', { href: `#/profile/${bdayUser.id}`, className: 'post-author-name', style: 'font-size:16px;' }, bdayUser.name),
+                            el('div', { className: 'search-result-meta' }, 'Celebrating a birthday today 🎉'),
+                        ]),
                     ]),
-                ]),
-                el('form', {
-                    style: 'display:flex;gap:8px;',
-                    onSubmit: (e) => {
-                        e.preventDefault();
-                        if (!wishInput.value.trim()) return;
-                        store.sendMessage(bdayUser.id, { text: wishInput.value.trim() });
-                        store.openChat(bdayUser.id);
-                        wishInput.value = '';
-                        showToast(`Birthday wish sent to ${bdayUser.name}!`);
-                    },
-                }, [wishInput, el('button', { type: 'submit', className: 'btn btn-primary' }, 'Send')]),
-            ]) : el('p', {}, 'No birthdays today.'),
+                    el('form', {
+                        style: 'display:flex;gap:8px;',
+                        onSubmit: (e) => {
+                            e.preventDefault();
+                            if (!wishInput.value.trim()) return;
+                            store.sendMessage(bdayUser.id, { text: wishInput.value.trim() });
+                            store.openChat(bdayUser.id);
+                            wishInput.value = '';
+                            showToast(`Birthday wish sent to ${bdayUser.name}!`);
+                        },
+                    }, [wishInput, el('button', { type: 'submit', className: 'btn btn-primary' }, 'Send')]),
+                ]);
+            }) : el('p', {}, 'No birthdays today.'),
         ]));
     } else {
         if (friendsTab === 'home' || friendsTab === 'requests') {
             sections.push(el('section', { style: 'margin-bottom:28px;' }, [
                 el('h2', { style: 'font-size:20px;margin-bottom:12px;' }, `Friend Requests (${incoming.length})`),
                 incoming.length
-                    ? el('div', { className: 'cards-grid' }, incoming.map((p) => personCard(p, 'incoming', mutualSample)))
+                    ? el('div', { className: 'cards-grid' }, incoming.map((p) => personCard(p, 'incoming', mutualFriendsFor(p, allFriends))))
                     : el('div', { className: 'card empty-state' }, 'No pending friend requests right now.'),
             ]));
         }
@@ -126,7 +145,7 @@ export function renderFriendsView() {
             sections.push(el('section', { style: 'margin-bottom:28px;' }, [
                 el('h2', { style: 'font-size:20px;margin-bottom:12px;' }, 'People You May Know'),
                 suggestions.length
-                    ? el('div', { className: 'cards-grid' }, suggestions.map((p) => personCard(p, state.friendships[p.id] || 'none', mutualSample)))
+                    ? el('div', { className: 'cards-grid' }, suggestions.map((p) => personCard(p, state.friendships[p.id] || 'none', mutualFriendsFor(p, allFriends))))
                     : el('div', { className: 'card empty-state' }, 'No more suggestions available.'),
             ]));
         }

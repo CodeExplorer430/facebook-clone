@@ -1,11 +1,12 @@
 /**
  * Facebook Settings & Privacy View (#/settings):
- * General, Privacy, Display & Accessibility, and Activity Log.
+ * General, Privacy (with Blocked & Snoozed management), Display & Accessibility, and Activity Log.
  */
 
 import { store } from '../state/store.js';
-import { el, formatRelativeTime } from '../utils/dom.js';
+import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { confirmDialog, showToast } from '../components/modals.js';
 
 let settingsTab = 'general';
@@ -26,6 +27,22 @@ function renderToggleRow(label, sub, checked, onChange) {
     ]);
 }
 
+function renderManagedUsers(title, userIds, usersMap, emptyMsg, btnLabel, onAction) {
+    const valid = (userIds || []).map((id) => usersMap[id]).filter(Boolean);
+    return el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, [
+        el('div', { style: 'font-weight:700;font-size:15px;' }, title),
+        valid.length
+            ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, valid.map((u) => el('div', { className: 'setting-toggle-row' }, [
+                el('div', { style: 'display:flex;align-items:center;gap:10px;' }, [
+                    avatarEl(u, { size: 'sm' }),
+                    el('span', { style: 'font-weight:600;font-size:14px;' }, u.name),
+                ]),
+                el('button', { type: 'button', className: 'btn btn-secondary', style: 'padding:5px 12px;font-size:13px;', onClick: () => onAction(u) }, btnLabel),
+            ])))
+            : el('p', { style: 'font-size:13.5px;color:var(--text-secondary);' }, emptyMsg),
+    ]);
+}
+
 export function renderSettingsView() {
     const state = store.getState();
     const me = state.users[state.currentUserId];
@@ -43,7 +60,7 @@ export function renderSettingsView() {
             className: `side-item${settingsTab === tab.id ? ' active' : ''}`,
             onClick: () => {
                 settingsTab = tab.id;
-                store.setTheme(state.theme);
+                requestViewRender();
             },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg(tab.icon, { size: 18 })),
@@ -53,30 +70,40 @@ export function renderSettingsView() {
 
     let panel;
     if (settingsTab === 'general') {
-        const nameInput = el('input', { type: 'text', className: 'field-input', value: me.name, 'aria-label': 'Display name' });
-        const workInput = el('input', { type: 'text', className: 'field-input', value: me.work || '', 'aria-label': 'Work' });
-        const locInput = el('input', { type: 'text', className: 'field-input', value: me.location || '', 'aria-label': 'Location' });
+        const errorBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
+        const nameInput = el('input', { id: 'settings-name', type: 'text', className: 'field-input', value: me.name, required: true });
+        const workInput = el('input', { id: 'settings-work', type: 'text', className: 'field-input', value: me.work || '' });
+        const locInput = el('input', { id: 'settings-location', type: 'text', className: 'field-input', value: me.location || '' });
         panel = el('form', {
             className: 'card settings-card',
+            novalidate: true,
             onSubmit: (event) => {
                 event.preventDefault();
-                store.updateFullProfile({ name: nameInput.value, work: workInput.value, location: locInput.value });
+                errorBox.classList.add('hidden');
+                const res = store.updateFullProfile({ name: nameInput.value, work: workInput.value, location: locInput.value });
+                if (!res.ok) {
+                    errorBox.textContent = res.error;
+                    errorBox.classList.remove('hidden');
+                    nameInput.focus();
+                    return;
+                }
                 showToast('General account settings saved.');
             },
         }, [
             el('h2', { style: 'font-size:20px;' }, 'General Account Settings'),
-            el('label', { className: 'field-label' }, 'Name'),
+            errorBox,
+            el('label', { for: 'settings-name', className: 'field-label' }, 'Name'),
             nameInput,
-            el('label', { className: 'field-label' }, 'Work'),
+            el('label', { for: 'settings-work', className: 'field-label' }, 'Work'),
             workInput,
-            el('label', { className: 'field-label' }, 'Current City'),
+            el('label', { for: 'settings-location', className: 'field-label' }, 'Current City'),
             locInput,
             el('button', { type: 'submit', className: 'btn btn-primary', style: 'align-self:flex-start;' }, 'Save Changes'),
         ]);
     } else if (settingsTab === 'privacy') {
         const privSelect = el('select', {
+            id: 'settings-default-privacy',
             className: 'field-select',
-            'aria-label': 'Default audience for new posts',
             onChange: (event) => {
                 store.updateSettings({ defaultPrivacy: event.target.value });
                 showToast('Default post audience updated.');
@@ -90,7 +117,7 @@ export function renderSettingsView() {
 
         panel = el('div', { className: 'card settings-card' }, [
             el('h2', { style: 'font-size:20px;' }, 'Privacy Settings'),
-            el('label', { className: 'field-label' }, 'Default audience for future posts'),
+            el('label', { for: 'settings-default-privacy', className: 'field-label' }, 'Default audience for future posts'),
             privSelect,
             renderToggleRow(
                 'Active Status',
@@ -106,6 +133,30 @@ export function renderSettingsView() {
                 'Receive simulated digests for comments, tags, and event reminders.',
                 cfg.emailNotifications !== false,
                 (val) => store.updateSettings({ emailNotifications: val })
+            ),
+            el('div', { className: 'divider' }),
+            renderManagedUsers(
+                'Blocked Users',
+                state.blockedUserIds,
+                state.users,
+                'You have not blocked anyone.',
+                'Unblock',
+                (u) => {
+                    store.toggleBlockUser(u.id);
+                    showToast(`Unblocked ${u.name}.`);
+                }
+            ),
+            el('div', { className: 'divider' }),
+            renderManagedUsers(
+                'Snoozed Accounts',
+                state.snoozedAuthorIds,
+                state.users,
+                'No accounts are currently snoozed from your Feed.',
+                'Restore',
+                (u) => {
+                    store.unsnoozeAuthor(u.id);
+                    showToast(`Restored ${u.name} to your News Feed.`);
+                }
             ),
         ]);
     } else if (settingsTab === 'display') {

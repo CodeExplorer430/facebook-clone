@@ -339,6 +339,7 @@
     pointer-events: auto;
     background: #1c1e21;
     color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     padding: 10px 16px;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-popover);

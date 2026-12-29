@@ -1,11 +1,12 @@
 /**
- * Home News Feed View (#/feed): Left Nav, Stories + Composer + Posts + Undo Hide,
+ * Home News Feed View (#/feed): Left Nav, Stories + Composer + Posts (Top / Most Recent) + Undo Hide,
  * Sponsored + Birthdays + Contacts + Group Conversations.
  */
 
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderStoriesRail } from '../components/stories.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
@@ -13,12 +14,20 @@ import { renderPostCard } from '../components/postCard.js';
 import { showToast } from '../components/modals.js';
 
 let feedFilter = 'all';
+let feedSort = 'recent';
 let showMoreSidebar = false;
 let contactSearch = '';
+const wishedBirthdayIds = new Set();
+
+function reactionTotal(p) {
+    return Object.values(p.reactions || {}).reduce((s, n) => s + Number(n || 0), 0);
+}
 
 export function renderFeedView() {
     const state = store.getState();
     const me = state.users[state.currentUserId];
+    const showActive = state.settings?.showActiveStatus !== false;
+    const blocked = new Set(state.blockedUserIds || []);
     const pendingRequests = Object.values(state.friendships).filter((s) => s === 'incoming').length;
 
     const primaryLinks = [
@@ -57,10 +66,10 @@ export function renderFeedView() {
             className: 'side-item',
             onClick: () => {
                 showMoreSidebar = !showMoreSidebar;
-                store.setTheme(state.theme);
+                requestViewRender();
             },
         }, [
-            el('span', { className: 'side-icon-circle' }, iconSvg('caretDown', { size: 18 })),
+            el('span', { className: 'side-icon-circle', style: showMoreSidebar ? 'transform:rotate(180deg);' : '' }, iconSvg('caretDown', { size: 18 })),
             el('span', {}, showMoreSidebar ? 'See less' : 'See more'),
         ]),
         el('div', { className: 'divider' }),
@@ -83,11 +92,14 @@ export function renderFeedView() {
     const snoozed = new Set(state.snoozedAuthorIds || []);
     const visiblePosts = state.posts.filter((p) => {
         if (state.hiddenPostIds.includes(p.id)) return false;
-        if (snoozed.has(p.authorId)) return false;
+        if (snoozed.has(p.authorId) || blocked.has(p.authorId)) return false;
         if (feedFilter === 'photos') return Boolean(p.image || p.images?.length);
         if (feedFilter === 'groups') return Boolean(p.groupId);
         return true;
     });
+    if (feedSort === 'top') {
+        visiblePosts.sort((a, b) => (reactionTotal(b) + (b.comments?.length || 0) * 2) - (reactionTotal(a) + (a.comments?.length || 0) * 2));
+    }
 
     const lastHiddenId = state.hiddenPostIds[state.hiddenPostIds.length - 1];
     const centerFeed = el('section', { className: 'feed-column', 'aria-label': 'News Feed' }, [
@@ -105,9 +117,18 @@ export function renderFeedView() {
                 className: `pill${feedFilter === pill.id ? ' active' : ''}`,
                 onClick: () => {
                     feedFilter = pill.id;
-                    store.setTheme(state.theme);
+                    requestViewRender();
                 },
             }, pill.label))),
+            el('div', { className: 'feed-filter-pills', 'aria-label': 'Sort feed posts' }, [
+                { id: 'recent', label: 'Most Recent' },
+                { id: 'top', label: 'Top' },
+            ].map((opt) => el('button', {
+                type: 'button',
+                className: `pill${feedSort === opt.id ? ' active' : ''}`,
+                style: 'font-size:12.5px;padding:4px 10px;',
+                onClick: () => { feedSort = opt.id; requestViewRender(); },
+            }, opt.label))),
         ]),
         lastHiddenId ? el('div', { className: 'card hidden-post-undo' }, [
             el('span', {}, `Post hidden (${state.hiddenPostIds.length} hidden in feed).`),
@@ -130,14 +151,14 @@ export function renderFeedView() {
                     className: 'btn btn-primary',
                     onClick: () => {
                         feedFilter = 'all';
-                        store.setTheme(state.theme);
+                        requestViewRender();
                     },
                 }, 'Show all posts'),
             ]),
     ]);
 
     const contacts = Object.values(state.users)
-        .filter((u) => u.id !== state.currentUserId)
+        .filter((u) => u.id !== state.currentUserId && !blocked.has(u.id))
         .filter((u) => u.name.toLowerCase().includes(contactSearch.trim().toLowerCase()));
 
     const groupChats = Object.values(state.threads).filter((t) => t.isGroup && !t.archived);
@@ -145,26 +166,28 @@ export function renderFeedView() {
     const contactSearchInput = el('input', {
         type: 'search',
         className: 'field-input',
+        dataset: { focusKey: 'feed-contact-search' },
         style: 'padding:6px 10px;font-size:13px;margin:4px 8px 8px;width:calc(100% - 16px);border-radius:999px;',
         placeholder: 'Filter contacts...',
         value: contactSearch,
         'aria-label': 'Filter contacts',
         onInput: (event) => {
             contactSearch = event.target.value;
-            store.setTheme(state.theme);
+            requestViewRender();
         },
     });
 
     const birthdayUser = state.users[state.birthdays[0]];
+    const alreadyWished = birthdayUser && wishedBirthdayIds.has(birthdayUser.id);
 
     const rightSidebar = el('aside', { className: 'sidebar-sticky feed-sidebar-right', 'aria-label': 'Sponsored, Birthdays and Contacts' }, [
         el('div', { className: 'side-heading' }, 'Sponsored'),
         ...state.sponsored.map((ad) => el('a', {
-            href: '#/marketplace',
+            href: '#/pages',
             className: 'sponsored-card',
             onClick: (event) => {
                 event.preventDefault();
-                navigateTo('marketplace');
+                navigateTo('pages');
             },
         }, [
             el('img', { src: ad.image, alt: ad.title, loading: 'lazy', decoding: 'async' }),
@@ -180,13 +203,20 @@ export function renderFeedView() {
                 type: 'button',
                 className: 'side-item',
                 onClick: () => {
+                    if (alreadyWished) {
+                        store.openChat(birthdayUser.id);
+                        return;
+                    }
+                    wishedBirthdayIds.add(birthdayUser.id);
                     store.sendMessage(birthdayUser.id, `Happy Birthday, ${birthdayUser.name.split(' ')[0]}! 🎉`);
                     store.openChat(birthdayUser.id);
                     showToast(`Sent birthday wish to ${birthdayUser.name}!`);
                 },
             }, [
                 el('span', { className: 'side-icon-circle' }, iconSvg('gift', { size: 18, color: '#e41e3f' })),
-                el('span', { style: 'font-size:14px;' }, `${birthdayUser.name} has a birthday today. Click to send a wish!`),
+                el('span', { style: 'font-size:14px;' }, alreadyWished
+                    ? `You wished ${birthdayUser.name} a Happy Birthday! Open chat`
+                    : `${birthdayUser.name} has a birthday today. Click to send a wish!`),
             ]),
             el('div', { className: 'divider' }),
         ]) : null,
@@ -197,7 +227,7 @@ export function renderFeedView() {
             className: 'side-item',
             onClick: () => store.openChat(contact.id),
         }, [
-            avatarEl(contact, { size: 'sm', showOnline: state.settings?.showActiveStatus !== false && contact.online }),
+            avatarEl(contact, { size: 'sm', showOnline: showActive && contact.online }),
             el('span', {}, contact.name),
         ])),
         groupChats.length ? el('div', {}, [
@@ -210,7 +240,7 @@ export function renderFeedView() {
                     className: 'side-item',
                     onClick: () => navigateTo('messages', gc.id),
                 }, [
-                    avatarEl(firstOther || me, { size: 'sm', showOnline: true }),
+                    avatarEl(firstOther || me, { size: 'sm', showOnline: showActive }),
                     el('span', {}, gc.name),
                 ]);
             }),

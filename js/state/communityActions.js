@@ -8,6 +8,14 @@
 import { isSafeImageUrl } from '../utils/dom.js';
 import { uid } from './socialActions.js';
 
+const ALLOWED_SETTINGS_KEYS = new Set([
+    'defaultPrivacy',
+    'showActiveStatus',
+    'compactMode',
+    'reducedMotion',
+    'emailNotifications',
+]);
+
 function pushActivity(s, text) {
     if (!Array.isArray(s.activityLog)) s.activityLog = [];
     s.activityLog.unshift({ id: uid('act'), text, createdAt: Date.now() });
@@ -19,6 +27,7 @@ export function createCommunityActions(getState, commit) {
         sharePostToFeed(postId, caption = '', privacy = 'public') {
             const orig = getState().posts.find((p) => p.id === postId);
             if (!orig) return { ok: false };
+            const rootId = orig.sharedPostId || orig.id;
             const post = {
                 id: uid('post'),
                 authorId: getState().currentUserId,
@@ -26,18 +35,20 @@ export function createCommunityActions(getState, commit) {
                 createdAt: Date.now(),
                 privacy: ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public',
                 feeling: '',
+                location: '',
+                taggedUserIds: [],
                 bgPreset: '',
                 text: String(caption || '').trim().slice(0, 500),
                 image: '',
                 images: [],
-                sharedPostId: orig.sharedPostId || orig.id,
+                sharedPostId: rootId,
                 reactions: {},
                 userReaction: null,
                 shares: 0,
                 comments: [],
             };
             commit((s) => {
-                const target = s.posts.find((p) => p.id === postId);
+                const target = s.posts.find((p) => p.id === rootId) || s.posts.find((p) => p.id === postId);
                 if (target) target.shares += 1;
                 s.posts.unshift(post);
                 pushActivity(s, 'Shared a post to your timeline.');
@@ -65,6 +76,7 @@ export function createCommunityActions(getState, commit) {
         },
 
         snoozeAuthor(authorId) {
+            if (!getState().users[authorId] || authorId === getState().currentUserId) return;
             commit((s) => {
                 if (!Array.isArray(s.snoozedAuthorIds)) s.snoozedAuthorIds = [];
                 if (!s.snoozedAuthorIds.includes(authorId)) s.snoozedAuthorIds.push(authorId);
@@ -98,7 +110,13 @@ export function createCommunityActions(getState, commit) {
                 const story = s.stories.find((item) => item.id === storyId);
                 if (!story) return;
                 if (!Array.isArray(story.reactions)) story.reactions = [];
-                story.reactions.push({ userId: s.currentUserId, emoji, at: Date.now() });
+                const idx = story.reactions.findIndex((r) => r.userId === s.currentUserId);
+                if (idx >= 0) {
+                    story.reactions[idx] = { userId: s.currentUserId, emoji, at: Date.now() };
+                } else {
+                    story.reactions.push({ userId: s.currentUserId, emoji, at: Date.now() });
+                }
+                if (story.reactions.length > 30) story.reactions = story.reactions.slice(-30);
             });
         },
 
@@ -109,18 +127,25 @@ export function createCommunityActions(getState, commit) {
         },
 
         updateFullProfile({ name, bio, work, education, location, relationship, hobbies, avatar, cover }) {
+            if (name !== undefined && String(name).trim().length < 2) {
+                return { ok: false, error: 'Name must be at least 2 characters.' };
+            }
             commit((s) => {
                 const me = s.users[s.currentUserId];
                 if (!me) return;
-                if (name && String(name).trim().length >= 2) me.name = String(name).trim().slice(0, 60);
+                if (name !== undefined) me.name = String(name).trim().slice(0, 60);
                 if (bio !== undefined) me.bio = String(bio).trim().slice(0, 160);
                 if (work !== undefined) me.work = String(work).trim().slice(0, 80);
                 if (education !== undefined) me.education = String(education).trim().slice(0, 80);
                 if (location !== undefined) me.location = String(location).trim().slice(0, 80);
                 if (relationship !== undefined) me.relationship = String(relationship).trim().slice(0, 40);
                 if (Array.isArray(hobbies)) me.hobbies = hobbies.map((h) => String(h).trim()).filter(Boolean).slice(0, 8);
-                if (avatar && isSafeImageUrl(avatar)) me.avatar = avatar.trim();
-                if (cover && isSafeImageUrl(cover)) me.cover = cover.trim();
+                if (avatar !== undefined) {
+                    me.avatar = avatar && isSafeImageUrl(avatar) ? avatar.trim() : './images/avatars/user1.jpg';
+                }
+                if (cover !== undefined) {
+                    me.cover = cover && isSafeImageUrl(cover) ? cover.trim() : './images/stories/story2.jpg';
+                }
                 pushActivity(s, 'Updated profile details.');
             });
             return { ok: true };
@@ -179,11 +204,12 @@ export function createCommunityActions(getState, commit) {
                     id,
                     name: cleanName,
                     category: category || 'Community',
-                    privacy,
+                    privacy: privacy === 'Private' ? 'Private' : 'Public',
                     members: '1 member',
                     postsPerDay: 'New group',
-                    avatar: isSafeImageUrl(avatar) ? avatar : './images/posts/golden-wall.jpg',
+                    avatar: isSafeImageUrl(avatar) ? avatar.trim() : './images/posts/golden-wall.jpg',
                     joined: true,
+                    ownerId: s.currentUserId,
                     description: String(description || 'Welcome to our new Facebook group!').trim().slice(0, 260),
                 });
                 pushActivity(s, `Created group "${cleanName}".`);
@@ -197,7 +223,12 @@ export function createCommunityActions(getState, commit) {
                 const ev = (s.events || []).find((e) => e.id === eventId);
                 if (!ev) return;
                 const prev = ev.rsvp || 'none';
-                ev.rsvp = prev === status ? 'none' : status;
+                const next = prev === status ? 'none' : status;
+                if (prev === 'going') ev.goingCount = Math.max(0, (ev.goingCount || 0) - 1);
+                if (prev === 'interested') ev.interestedCount = Math.max(0, (ev.interestedCount || 0) - 1);
+                if (next === 'going') ev.goingCount = (ev.goingCount || 0) + 1;
+                if (next === 'interested') ev.interestedCount = (ev.interestedCount || 0) + 1;
+                ev.rsvp = next;
                 pushActivity(s, `Marked "${ev.title}" as ${ev.rsvp}.`);
             });
         },
@@ -213,7 +244,7 @@ export function createCommunityActions(getState, commit) {
                     dateLabel: String(dateLabel || 'Next Saturday · 9:00 AM').trim().slice(0, 50),
                     location: String(location || 'Makati, Metro Manila').trim().slice(0, 70),
                     hostId: s.currentUserId,
-                    cover: isSafeImageUrl(cover) ? cover : './images/stories/story1.jpg',
+                    cover: isSafeImageUrl(cover) ? cover.trim() : './images/stories/story1.jpg',
                     description: String(description || 'Community event hosted on Facebook.').trim().slice(0, 280),
                     goingCount: 1,
                     interestedCount: 0,
@@ -243,7 +274,7 @@ export function createCommunityActions(getState, commit) {
                     name: cleanName,
                     category: category || 'Brand & Business',
                     bio: String(bio || 'Official Facebook Page.').trim().slice(0, 200),
-                    avatar: isSafeImageUrl(avatar) ? avatar : './images/sponsored/coffee-beans.jpg',
+                    avatar: isSafeImageUrl(avatar) ? avatar.trim() : './images/sponsored/coffee-beans.jpg',
                     followersCount: 1,
                     following: true,
                     owned: true,
@@ -254,8 +285,19 @@ export function createCommunityActions(getState, commit) {
         },
 
         updateSettings(patch) {
+            if (!patch || typeof patch !== 'object') return;
+            const filtered = {};
+            for (const [k, v] of Object.entries(patch)) {
+                if (!ALLOWED_SETTINGS_KEYS.has(k)) continue;
+                if (k === 'defaultPrivacy') {
+                    if (['public', 'friends', 'only_me'].includes(v)) filtered[k] = v;
+                } else {
+                    filtered[k] = Boolean(v);
+                }
+            }
+            if (!Object.keys(filtered).length) return;
             commit((s) => {
-                s.settings = { ...(s.settings || {}), ...(patch || {}) };
+                s.settings = { ...(s.settings || {}), ...filtered };
             });
         },
 

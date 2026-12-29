@@ -3,24 +3,35 @@
  */
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
-const MAX_DATA_URL_LENGTH = 2_600_000;
+const SAFE_DATA_AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_DATA_URL_LENGTH = 750_000;
+const MAX_AUDIO_URL_LENGTH = 360_000;
+const UNSAFE_NAV_PROTO_RE = /^(?:javascript|vbscript|data):/i;
 
 export function isSafeImageUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return false;
     const url = rawUrl.trim();
     if (!url) return false;
     if (url.startsWith('./images/') || url.startsWith('images/')) {
-        return !url.includes('..');
+        return !url.includes('..') && !url.includes('\\') && !/%2e/i.test(url);
     }
     if (SAFE_DATA_IMAGE_RE.test(url)) {
         return url.length <= MAX_DATA_URL_LENGTH;
     }
     try {
         const parsed = new URL(url);
-        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        return parsed.protocol === 'https:';
     } catch {
         return false;
     }
+}
+
+export function isSafeAudioUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return false;
+    const url = rawUrl.trim();
+    if (!url) return false;
+    if (url.startsWith('blob:')) return url.length <= 256;
+    return SAFE_DATA_AUDIO_RE.test(url) && url.length <= MAX_AUDIO_URL_LENGTH;
 }
 
 export function clear(node) {
@@ -41,12 +52,20 @@ export function el(tag, attrs = {}, children = []) {
                     node.dataset[dKey] = String(dVal);
                 }
             }
-        } else if (key.startsWith('on') && typeof value === 'function') {
-            node.addEventListener(key.slice(2).toLowerCase(), value);
+        } else if (/^on[A-Z]/.test(key) || key.toLowerCase().startsWith('on')) {
+            if (typeof value === 'function') {
+                node.addEventListener(key.slice(2).toLowerCase(), value);
+            }
+            // Never set inline on* string attributes (strict CSP hygiene).
         } else if (key === 'value' && ('value' in node)) {
             node.value = String(value);
         } else if (key === 'checked' && ('checked' in node)) {
             node.checked = Boolean(value);
+        } else if (['href', 'action', 'formaction'].includes(key.toLowerCase())) {
+            const cleaned = String(value).trim();
+            if (!UNSAFE_NAV_PROTO_RE.test(cleaned)) {
+                node.setAttribute(key, cleaned);
+            }
         } else if (value === true) {
             node.setAttribute(key, '');
         } else {
@@ -94,7 +113,9 @@ export function avatarEl(user, { size = 'md', showOnline = false, ring = false, 
 }
 
 export function formatRelativeTime(timestampMs, nowMs = Date.now()) {
-    const diffSec = Math.max(0, Math.floor((nowMs - Number(timestampMs || nowMs)) / 1000));
+    const ts = Number(timestampMs);
+    if (!Number.isFinite(ts) || ts <= 0) return 'Just now';
+    const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
     if (diffSec < 60) return 'Just now';
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `${diffMin}m`;
@@ -102,7 +123,14 @@ export function formatRelativeTime(timestampMs, nowMs = Date.now()) {
     if (diffHr < 24) return `${diffHr}h`;
     const diffDay = Math.floor(diffHr / 24);
     if (diffDay < 7) return `${diffDay}d`;
-    return new Date(timestampMs).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export function formatDuration(seconds) {
+    const sec = Math.max(0, Math.floor(Number(seconds) || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function debounce(fn, waitMs = 150) {
@@ -116,22 +144,33 @@ export function debounce(fn, waitMs = 150) {
 const FOCUSABLE_SELECTOR = [
     'a[href]',
     'button:not([disabled])',
-    'input:not([disabled])',
+    'input:not([disabled]):not([type="hidden"])',
     'select:not([disabled])',
     'textarea:not([disabled])',
     '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+function isVisibleFocusable(node) {
+    if (!node || node.closest?.('.hidden') || node.classList?.contains('sr-only')) return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+}
+
 export function trapFocus(container, onEscape) {
     const previous = document.activeElement;
-    const focusables = () => Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR));
+    const focusables = () => Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isVisibleFocusable);
 
     const first = focusables()[0];
     if (first) first.focus();
 
     function onKeyDown(event) {
+        if (!document.contains(container)) return;
         if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             onEscape?.();
             return;
         }
@@ -140,6 +179,11 @@ export function trapFocus(container, onEscape) {
         if (items.length === 0) return;
         const firstItem = items[0];
         const lastItem = items[items.length - 1];
+        if (!container.contains(document.activeElement)) {
+            event.preventDefault();
+            firstItem.focus();
+            return;
+        }
         if (event.shiftKey && document.activeElement === firstItem) {
             event.preventDefault();
             lastItem.focus();
@@ -149,9 +193,9 @@ export function trapFocus(container, onEscape) {
         }
     }
 
-    container.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
-        container.removeEventListener('keydown', onKeyDown);
+        document.removeEventListener('keydown', onKeyDown, true);
         if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
             previous.focus();
         }

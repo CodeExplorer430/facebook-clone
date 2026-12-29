@@ -49,6 +49,11 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     assert.equal(fwd.ok, true);
     assert.ok(s.getState().threads.user3.messages.some((m) => m.text.includes('Meet at Salcedo Park?')));
 
+    // Forwarding a voice note preserves voice payload
+    const fwdVoice = s.forwardMessage(tId, voice.message.id, 'user3');
+    assert.equal(fwdVoice.ok, true);
+    assert.ok(s.getState().threads.user3.messages.some((m) => m.voice?.durationSec === 7));
+
     s.unsendMessage(tId, txt.message.id);
     msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
     assert.equal(msg.unsent, true);
@@ -66,13 +71,14 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     assert.equal(t.muted, true);
     assert.equal(t.archived, true);
 
-    // Group chat creation validation & success
+    // Group chat creation, rename & leave
     assert.equal(s.createGroupChat({ name: 'Solo', memberIds: ['user2'] }).ok, false);
     const gc = s.createGroupChat({ name: 'Baguio Roadtrip', memberIds: ['user2', 'user3'] });
     assert.equal(gc.ok, true);
     assert.equal(s.getState().threads[gc.threadId].isGroup, true);
-
-    s.deleteThread(gc.threadId);
+    assert.equal(s.renameGroupChat(gc.threadId, 'Sagada Roadtrip').ok, true);
+    assert.equal(s.getState().threads[gc.threadId].name, 'Sagada Roadtrip');
+    s.leaveGroupChat(gc.threadId);
     assert.equal(s.getState().threads[gc.threadId], undefined);
 });
 
@@ -115,9 +121,12 @@ test('community completeness: share post, pin, snooze/unhide, edit comment, stor
     assert.equal(s.getState().users.user1.location, 'Cebu');
     assert.equal(s.getState().users.user1.hobbies.length, 2);
 
-    // Watch comment & follow creator
+    // Watch comment preserves and increments commentsCount & follow creator
+    const prevCommentsCount = s.getState().videos.find((v) => v.id === 'vid-1').commentsCount;
     assert.equal(s.addVideoComment('vid-1', 'Awesome cinematography!').ok, true);
-    assert.ok(s.getState().videos.find((v) => v.id === 'vid-1').comments.some((vc) => vc.text === 'Awesome cinematography!'));
+    const updatedVid = s.getState().videos.find((v) => v.id === 'vid-1');
+    assert.equal(updatedVid.commentsCount, prevCommentsCount + 1);
+    assert.ok(updatedVid.comments.some((vc) => vc.text === 'Awesome cinematography!'));
     s.toggleFollowCreator('user3');
     assert.ok(s.getState().followedCreatorIds.includes('user3'));
 
@@ -135,8 +144,14 @@ test('community completeness: share post, pin, snooze/unhide, edit comment, stor
 
     assert.equal(s.createEvent({ title: 'Night Photo Walk', dateLabel: 'Fri 8PM', location: 'BGC' }).ok, true);
     const evId = s.getState().events[0].id;
+    assert.equal(s.getState().events[0].goingCount, 1);
     s.rsvpEvent(evId, 'interested');
     assert.equal(s.getState().events[0].rsvp, 'interested');
+    assert.equal(s.getState().events[0].goingCount, 0);
+    assert.equal(s.getState().events[0].interestedCount, 1);
+    s.rsvpEvent(evId, 'interested');
+    assert.equal(s.getState().events[0].rsvp, 'none');
+    assert.equal(s.getState().events[0].interestedCount, 0);
 
     assert.equal(s.createPage({ name: 'Studio Sol', category: 'Local Business' }).ok, true);
     const pgId = s.getState().pages[0].id;

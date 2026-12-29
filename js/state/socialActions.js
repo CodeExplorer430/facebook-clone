@@ -1,9 +1,20 @@
 /**
- * Social domain store actions: posts, reactions, comments, stories, and friendships.
+ * Social domain store actions: posts, reactions, comments, replies, stories, and friendships.
  */
 
 import { isSafeImageUrl } from '../utils/dom.js';
 import { REACTION_BY_KEY } from '../utils/icons.js';
+
+const VALID_PRIVACY = new Set(['public', 'friends', 'only_me']);
+const VALID_BG_PRESETS = new Set([
+    '',
+    'bg-preset-blue',
+    'bg-preset-sunset',
+    'bg-preset-violet',
+    'bg-preset-emerald',
+    'bg-preset-midnight',
+    'bg-preset-gold',
+]);
 
 export function uid(prefix) {
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -12,6 +23,7 @@ export function uid(prefix) {
 export function createSocialActions(getState, commit) {
     return {
         createPost({ text = '', image = '', images = [], privacy = 'public', feeling = '', bgPreset = '', groupId = null, location = '', taggedUserIds = [] }) {
+            const state = getState();
             const trimmed = String(text).trim();
             const safeList = (Array.isArray(images) ? images : [])
                 .filter((u) => isSafeImageUrl(u))
@@ -19,16 +31,20 @@ export function createSocialActions(getState, commit) {
                 .slice(0, 4);
             const safeImg = safeList[0] || (isSafeImageUrl(image) ? image.trim() : '');
             if (!trimmed && !safeImg) return { ok: false, error: 'Write something or attach a photo first.' };
+            const validGroup = groupId && state.groups.some((g) => g.id === groupId) ? groupId : null;
+            const validTags = (Array.isArray(taggedUserIds) ? taggedUserIds : [])
+                .filter((id) => Boolean(state.users[id]) && id !== state.currentUserId)
+                .slice(0, 6);
             const post = {
                 id: uid('post'),
-                authorId: getState().currentUserId,
-                groupId: groupId || null,
+                authorId: state.currentUserId,
+                groupId: validGroup,
                 createdAt: Date.now(),
-                privacy: ['public', 'friends', 'only_me'].includes(privacy) ? privacy : 'public',
+                privacy: VALID_PRIVACY.has(privacy) ? privacy : 'public',
                 feeling: String(feeling || '').trim().slice(0, 40),
                 location: String(location || '').trim().slice(0, 60),
-                taggedUserIds: Array.isArray(taggedUserIds) ? taggedUserIds.slice(0, 6) : [],
-                bgPreset: safeImg ? '' : String(bgPreset || ''),
+                taggedUserIds: validTags,
+                bgPreset: safeImg ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : ''),
                 text: trimmed.slice(0, 500),
                 image: safeImg,
                 images: safeList.length > 1 ? safeList : [],
@@ -43,25 +59,47 @@ export function createSocialActions(getState, commit) {
             return { ok: true, post: JSON.parse(JSON.stringify(post)) };
         },
 
-        editPost(postId, { text, privacy, feeling }) {
-            const trimmed = String(text || '').trim();
-            if (!trimmed) return { ok: false, error: 'Post text cannot be empty.' };
-            let updated = false;
+        editPost(postId, { text, privacy, feeling, image, images, bgPreset, location, taggedUserIds }) {
+            const existing = getState().posts.find((p) => p.id === postId && p.authorId === getState().currentUserId);
+            if (!existing) return { ok: false, error: 'Post not found.' };
+
+            const trimmed = text !== undefined ? String(text).trim() : existing.text;
+            let nextImages = existing.images || [];
+            let nextImage = existing.image || '';
+            if (Array.isArray(images)) {
+                const safeList = images.filter((u) => isSafeImageUrl(u)).map((u) => u.trim()).slice(0, 4);
+                nextImage = safeList[0] || '';
+                nextImages = safeList.length > 1 ? safeList : [];
+            } else if (image !== undefined) {
+                nextImage = isSafeImageUrl(image) ? image.trim() : '';
+                nextImages = [];
+            }
+            if (!trimmed && !nextImage) return { ok: false, error: 'Write something or attach a photo.' };
+
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId && p.authorId === s.currentUserId);
                 if (!post) return;
                 post.text = trimmed.slice(0, 500);
-                if (privacy) post.privacy = privacy;
+                post.image = nextImage;
+                post.images = nextImages;
+                if (privacy && VALID_PRIVACY.has(privacy)) post.privacy = privacy;
                 if (feeling !== undefined) post.feeling = String(feeling).trim().slice(0, 40);
-                updated = true;
+                if (location !== undefined) post.location = String(location).trim().slice(0, 60);
+                if (Array.isArray(taggedUserIds)) {
+                    post.taggedUserIds = taggedUserIds.filter((id) => Boolean(s.users[id]) && id !== s.currentUserId).slice(0, 6);
+                }
+                if (bgPreset !== undefined) {
+                    post.bgPreset = nextImage ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
+                }
             });
-            return { ok: updated };
+            return { ok: true };
         },
 
         deletePost(postId) {
             commit((s) => {
                 s.posts = s.posts.filter((p) => !(p.id === postId && p.authorId === s.currentUserId));
                 s.savedItems = s.savedItems.filter((item) => !(item.type === 'post' && item.refId === postId));
+                s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
             });
         },
 
@@ -87,13 +125,6 @@ export function createSocialActions(getState, commit) {
                     post.reactions[key] = (post.reactions[key] || 0) + 1;
                     post.userReaction = key;
                 }
-            });
-        },
-
-        sharePost(postId) {
-            commit((s) => {
-                const post = s.posts.find((p) => p.id === postId);
-                if (post) post.shares += 1;
             });
         },
 
@@ -128,6 +159,8 @@ export function createSocialActions(getState, commit) {
                     authorId: s.currentUserId,
                     createdAt: Date.now(),
                     text: trimmed.slice(0, 300),
+                    likes: 0,
+                    likedByMe: false,
                 });
             });
             return { ok: true };
@@ -143,11 +176,29 @@ export function createSocialActions(getState, commit) {
             });
         },
 
+        toggleReplyLike(postId, commentId, replyId) {
+            commit((s) => {
+                const comment = s.posts.find((p) => p.id === postId)?.comments.find((c) => c.id === commentId);
+                const reply = comment?.replies?.find((r) => r.id === replyId);
+                if (!reply) return;
+                reply.likedByMe = !reply.likedByMe;
+                reply.likes = Math.max(0, (reply.likes || 0) + (reply.likedByMe ? 1 : -1));
+            });
+        },
+
         deleteComment(postId, commentId) {
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId);
                 if (!post) return;
                 post.comments = post.comments.filter((c) => !(c.id === commentId && c.authorId === s.currentUserId));
+            });
+        },
+
+        deleteReply(postId, commentId, replyId) {
+            commit((s) => {
+                const comment = s.posts.find((p) => p.id === postId)?.comments.find((c) => c.id === commentId);
+                if (!comment) return;
+                comment.replies = (comment.replies || []).filter((r) => !(r.id === replyId && r.authorId === s.currentUserId));
             });
         },
 
@@ -165,7 +216,7 @@ export function createSocialActions(getState, commit) {
                     createdAt: Date.now(),
                     slides: [{
                         image: safeImg,
-                        bgPreset: isText ? bgPreset : '',
+                        bgPreset: isText && VALID_BG_PRESETS.has(bgPreset) ? bgPreset : (isText ? 'bg-preset-blue' : ''),
                         caption: text || 'Sharing a quick moment!',
                     }],
                 });
@@ -173,6 +224,8 @@ export function createSocialActions(getState, commit) {
         },
 
         markStoryViewed(storyId) {
+            const current = getState().stories.find((item) => item.id === storyId);
+            if (!current || current.viewed) return;
             commit((s) => {
                 const story = s.stories.find((item) => item.id === storyId);
                 if (story) story.viewed = true;
@@ -204,6 +257,8 @@ export function createSocialActions(getState, commit) {
         },
 
         sendFriendRequest(userId) {
+            const state = getState();
+            if (!state.users[userId] || userId === state.currentUserId) return;
             commit((s) => {
                 if (!s.friendships[userId] || s.friendships[userId] === 'none') {
                     s.friendships[userId] = 'pending_sent';

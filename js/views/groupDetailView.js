@@ -4,7 +4,8 @@
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl } from '../utils/dom.js';
+import { el } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
 import { renderPostCard } from '../components/postCard.js';
@@ -12,8 +13,15 @@ import { openLightbox, showToast } from '../components/modals.js';
 
 let detailTab = 'discussion';
 let groupQuery = '';
+let lastGroupId = null;
 
 export function renderGroupDetailView(groupId) {
+    if (groupId !== lastGroupId) {
+        lastGroupId = groupId;
+        detailTab = 'discussion';
+        groupQuery = '';
+    }
+
     const state = store.getState();
     const grp = state.groups.find((g) => g.id === groupId);
     if (!grp) {
@@ -23,12 +31,14 @@ export function renderGroupDetailView(groupId) {
         ]));
     }
 
+    const allGroupPosts = state.posts.filter((p) => p.groupId === grp.id && !state.hiddenPostIds.includes(p.id));
     const q = groupQuery.trim().toLowerCase();
-    const posts = state.posts
-        .filter((p) => p.groupId === grp.id && !state.hiddenPostIds.includes(p.id))
-        .filter((p) => !q || p.text.toLowerCase().includes(q));
-    const members = Object.values(state.users).slice(0, 7);
-    const media = [grp.avatar, ...posts.map((p) => p.image).filter(Boolean)];
+    const posts = allGroupPosts.filter((p) => !q || p.text.toLowerCase().includes(q));
+    const members = grp.ownerId === state.currentUserId && grp.members === '1 member'
+        ? [state.users[state.currentUserId]].filter(Boolean)
+        : Object.values(state.users).slice(0, 7);
+    const postImages = allGroupPosts.flatMap((p) => (p.images?.length ? p.images : (p.image ? [p.image] : [])));
+    const media = [grp.avatar, ...postImages].filter((src, idx, arr) => src && arr.indexOf(src) === idx);
 
     const headerBand = el('section', { className: 'profile-header-band' }, [
         el('div', { className: 'profile-header-inner' }, [
@@ -42,7 +52,11 @@ export function renderGroupDetailView(groupId) {
                     el('button', {
                         type: 'button',
                         className: `btn ${grp.joined ? 'btn-secondary' : 'btn-primary'}`,
-                        onClick: () => { store.toggleJoinGroup(grp.id); showToast(grp.joined ? `Left ${grp.name}.` : `Joined ${grp.name}!`); },
+                        onClick: () => {
+                            const wasJoined = Boolean(grp.joined);
+                            store.toggleJoinGroup(grp.id);
+                            showToast(wasJoined ? `Left ${grp.name}.` : `Joined ${grp.name}!`);
+                        },
                     }, grp.joined ? 'Joined' : 'Join Group'),
                     el('button', {
                         type: 'button',
@@ -62,7 +76,7 @@ export function renderGroupDetailView(groupId) {
                 role: 'tab',
                 'aria-selected': String(detailTab === tab.id),
                 className: `profile-tab-btn${detailTab === tab.id ? ' active' : ''}`,
-                onClick: () => { detailTab = tab.id; store.setTheme(state.theme); },
+                onClick: () => { detailTab = tab.id; requestViewRender(); },
             }, tab.label))),
         ]),
     ]);
@@ -76,15 +90,16 @@ export function renderGroupDetailView(groupId) {
                 el('input', {
                     type: 'search',
                     className: 'field-input',
+                    dataset: { focusKey: 'group-post-search' },
                     style: 'padding:7px 12px;border-radius:999px;font-size:13.5px;',
                     placeholder: 'Search group posts...',
                     value: groupQuery,
                     'aria-label': 'Search posts in this group',
-                    onInput: (e) => { groupQuery = e.target.value; store.setTheme(state.theme); },
+                    onInput: (e) => { groupQuery = e.target.value; requestViewRender(); },
                 }),
             ]),
             el('div', { style: 'display:flex;flex-direction:column;gap:16px;' }, [
-                grp.joined ? renderComposerTrigger({ groupId: grp.id }) : null,
+                grp.joined ? renderComposerTrigger(grp.id) : null,
                 posts.length ? posts.map((p) => renderPostCard(p)) : el('div', { className: 'card empty-state' }, 'No posts yet in this group — start the discussion!'),
             ]),
         ]);
@@ -97,7 +112,9 @@ export function renderGroupDetailView(groupId) {
                     el('div', { className: 'person-card-body' }, [
                         el('a', { href: `#/profile/${m.id}`, className: 'person-card-name' }, m.name),
                         el('span', { className: 'person-card-sub' }, m.location || 'Member'),
-                        el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(m.id) }, 'Message'),
+                        m.id !== state.currentUserId
+                            ? el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(m.id) }, 'Message')
+                            : el('a', { href: '#/profile', className: 'btn btn-secondary btn-block' }, 'Your Profile'),
                     ]),
                 ]))),
             ]),
@@ -110,7 +127,7 @@ export function renderGroupDetailView(groupId) {
                     type: 'button',
                     className: 'photo-tile',
                     'aria-label': `View group media ${i + 1}`,
-                    onClick: () => openLightbox(src, grp.name),
+                    onClick: () => openLightbox(media, grp.name, i),
                 }, el('img', { src, alt: `${grp.name} photo ${i + 1}`, loading: 'lazy' })))),
             ]),
         ]);

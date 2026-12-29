@@ -1,23 +1,18 @@
 /**
- * Watch / Video & Vertical Reels View (#/watch):
- * Photo-backed animated players, Playback Speed (1x/1.5x/2x), Follow Creator,
- * Real Video Comments persisted in store, and dedicated 9:16 Vertical Reels mode.
+ * Watch / Video & Vertical Reels View (#/watch and #/watch/:videoId):
+ * Photo-backed animated players (zero idle timers when paused), Playback Speed (1x/1.5x/2x),
+ * Follow Creator, Real Video Comments persisted in store, and 9:16 Vertical Reels with comments.
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
+import { el, avatarEl, formatRelativeTime, formatDuration } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { showToast } from '../components/modals.js';
 
 let activeCategory = 'All';
 let reelIndex = 0;
 const openCommentVideos = new Set();
-
-function formatSec(sec) {
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${String(s).padStart(2, '0')}`;
-}
 
 function drawFrame(canvas, video, tSec, playing, thumbImg) {
     const ctx = canvas.getContext('2d');
@@ -65,13 +60,14 @@ function renderReelsMode(state) {
     const author = state.users[current.authorId] || state.users[state.currentUserId];
     const isSaved = state.savedItems.some((i) => i.type === 'video' && i.refId === current.id);
     const commentInput = el('input', { type: 'text', placeholder: 'Add a Reel comment...', 'aria-label': 'Add a Reel comment' });
+    const comments = current.comments || [];
 
     return el('div', { className: 'reels-shell' }, [
         el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
             el('h2', { style: 'font-size:20px;' }, 'Reels'),
             el('div', { style: 'display:flex;gap:6px;' }, [
-                el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { reelIndex = (reelIndex - 1 + videos.length) % videos.length; store.setTheme(state.theme); } }, 'Prev'),
-                el('button', { type: 'button', className: 'btn btn-primary', onClick: () => { reelIndex = (reelIndex + 1) % videos.length; store.setTheme(state.theme); } }, 'Next Reel'),
+                el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { reelIndex = (reelIndex - 1 + videos.length) % videos.length; requestViewRender(); } }, 'Prev'),
+                el('button', { type: 'button', className: 'btn btn-primary', onClick: () => { reelIndex = (reelIndex + 1) % videos.length; requestViewRender(); } }, 'Next Reel'),
             ]),
         ]),
         el('article', { className: 'reel-card' }, [
@@ -83,45 +79,59 @@ function renderReelsMode(state) {
                         el('strong', {}, author.name),
                     ]),
                     el('p', { style: 'font-size:15px;font-weight:600;line-height:1.35;' }, current.title),
-                    el('span', { style: 'font-size:12px;opacity:0.85;' }, current.views),
+                    el('span', { style: 'font-size:12px;opacity:0.85;' }, `${current.views} · ${current.commentsCount || comments.length} comments`),
                 ]),
                 el('div', { className: 'reel-side-actions' }, [
-                    el('button', { type: 'button', className: `icon-btn${current.likedByMe ? ' active' : ''}`, 'aria-label': 'Like reel', onClick: () => store.toggleVideoLike(current.id) }, iconSvg('thumbsUp', { size: 19 })),
+                    el('button', { type: 'button', className: `icon-btn${current.likedByMe ? ' active' : ''}`, 'aria-label': 'Like reel', onClick: () => store.toggleWatchLike(current.id) }, iconSvg('thumbsUp', { size: 19 })),
                     el('span', { style: 'font-size:12px;font-weight:700;' }, String(current.likes)),
-                    el('button', { type: 'button', className: `icon-btn${isSaved ? ' active' : ''}`, 'aria-label': 'Save reel', onClick: () => { store.toggleSave('video', current.id); showToast(isSaved ? 'Removed from Saved.' : 'Reel saved!'); } }, iconSvg('saved', { size: 18, filled: isSaved })),
+                    el('button', { type: 'button', className: `icon-btn${isSaved ? ' active' : ''}`, 'aria-label': 'Save reel', onClick: () => { const nowSaved = store.toggleSave('video', current.id); showToast(nowSaved ? 'Reel saved!' : 'Removed from Saved.'); } }, iconSvg('saved', { size: 18, filled: isSaved })),
                 ]),
             ]),
         ]),
-        el('form', {
-            className: 'card',
-            style: 'padding:10px;',
-            onSubmit: (e) => {
-                e.preventDefault();
-                if (!commentInput.value.trim()) return;
-                store.addVideoComment(current.id, commentInput.value);
-                commentInput.value = '';
-                showToast('Reel comment posted!');
-            },
-        }, [
-            el('div', { className: 'comment-input-box' }, [
-                commentInput,
-                el('button', { type: 'submit', className: 'btn btn-ghost', 'aria-label': 'Submit reel comment' }, iconSvg('send', { size: 16 })),
+        el('div', { className: 'card', style: 'padding:12px;display:flex;flex-direction:column;gap:8px;' }, [
+            comments.length ? el('div', { style: 'display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;' }, comments.map((c) => {
+                const ca = state.users[c.authorId] || author;
+                return el('div', { className: 'comment-row' }, [
+                    avatarEl(ca, { size: 'xs' }),
+                    el('div', { className: 'comment-bubble' }, [
+                        el('span', { className: 'comment-author' }, ca.name),
+                        el('span', { className: 'comment-text' }, c.text),
+                    ]),
+                ]);
+            })) : null,
+            el('form', {
+                onSubmit: (e) => {
+                    e.preventDefault();
+                    if (!commentInput.value.trim()) return;
+                    store.addVideoComment(current.id, commentInput.value);
+                    commentInput.value = '';
+                    showToast('Reel comment posted!');
+                },
+            }, [
+                el('div', { className: 'comment-input-box' }, [
+                    commentInput,
+                    el('button', { type: 'submit', className: 'btn btn-ghost', 'aria-label': 'Submit reel comment' }, iconSvg('send', { size: 16 })),
+                ]),
             ]),
         ]),
     ]);
 }
 
-export function renderWatchView() {
+export function renderWatchView(targetVideoId = null) {
     const state = store.getState();
-    const timers = [];
+    const activeTimers = new Set();
     const categories = ['All', 'Live', 'Reels', 'Food', 'Travel', 'Tech'];
+
+    if (targetVideoId && activeCategory !== 'All') {
+        activeCategory = 'All';
+    }
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Watch categories' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Video'),
         ...categories.map((cat) => el('button', {
             type: 'button',
             className: `side-item${activeCategory === cat ? ' active' : ''}`,
-            onClick: () => { activeCategory = cat; store.setTheme(state.theme); },
+            onClick: () => { activeCategory = cat; requestViewRender(); },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('watch', { size: 18 })),
             el('span', {}, cat),
@@ -135,11 +145,14 @@ export function renderWatchView() {
         };
     }
 
-    const filtered = state.videos.filter((v) => {
+    let filtered = state.videos.filter((v) => {
         if (activeCategory === 'All') return true;
         if (activeCategory === 'Live') return v.isLive;
         return v.category === activeCategory;
     });
+    if (targetVideoId) {
+        filtered = [...filtered].sort((a, b) => (b.id === targetVideoId ? 1 : 0) - (a.id === targetVideoId ? 1 : 0));
+    }
 
     const cards = filtered.map((vid) => {
         const author = state.users[vid.authorId] || state.users[state.currentUserId];
@@ -149,23 +162,46 @@ export function renderWatchView() {
         let muted = false;
         let speed = 1;
         let currentSec = 0;
+        let vidTimer = null;
 
         const canvas = el('canvas', { className: 'video-canvas', width: '640', height: '360' });
         const thumbImg = new Image();
         thumbImg.onload = () => drawFrame(canvas, vid, currentSec, playing, thumbImg);
         if (vid.thumbnail) thumbImg.src = vid.thumbnail;
 
-        const timeLabel = el('span', { style: 'font-size:12px;min-width:74px;' }, `0:00 / ${formatSec(vid.durationSec)}`);
+        const timeLabel = el('span', { style: 'font-size:12px;min-width:74px;' }, `0:00 / ${formatDuration(vid.durationSec)}`);
         const scrubber = el('input', { type: 'range', min: '0', max: String(vid.durationSec), value: '0', className: 'video-scrubber', 'aria-label': `Seek ${vid.title}` });
-        const playBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': `Play ${vid.title}` }, iconSvg('play', { size: 15 }));
+        const playBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': `Play ${vid.title}`, 'aria-pressed': 'false' }, iconSvg('play', { size: 15 }));
         const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;' }, '1x');
-        const muteBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': 'Toggle mute' }, iconSvg('volumeOn', { size: 15 }));
+        const muteBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': 'Mute video', 'aria-pressed': 'false' }, iconSvg('volumeOn', { size: 15 }));
+
+        function stopVideoTimer() {
+            if (vidTimer) {
+                clearInterval(vidTimer);
+                activeTimers.delete(vidTimer);
+                vidTimer = null;
+            }
+        }
 
         playBtn.addEventListener('click', () => {
             playing = !playing;
             while (playBtn.firstChild) playBtn.removeChild(playBtn.firstChild);
             playBtn.appendChild(iconSvg(playing ? 'pause' : 'play', { size: 15 }));
+            playBtn.setAttribute('aria-label', playing ? `Pause ${vid.title}` : `Play ${vid.title}`);
+            playBtn.setAttribute('aria-pressed', String(playing));
             drawFrame(canvas, vid, currentSec, playing, thumbImg);
+            if (playing) {
+                stopVideoTimer();
+                vidTimer = setInterval(() => {
+                    currentSec = (currentSec + 0.25 * speed) % vid.durationSec;
+                    scrubber.value = String(Math.floor(currentSec));
+                    timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(vid.durationSec)}`;
+                    drawFrame(canvas, vid, currentSec, true, thumbImg);
+                }, 250);
+                activeTimers.add(vidTimer);
+            } else {
+                stopVideoTimer();
+            }
         });
         speedBtn.addEventListener('click', () => {
             speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
@@ -175,26 +211,22 @@ export function renderWatchView() {
             muted = !muted;
             while (muteBtn.firstChild) muteBtn.removeChild(muteBtn.firstChild);
             muteBtn.appendChild(iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 15 }));
+            muteBtn.setAttribute('aria-pressed', String(muted));
+            muteBtn.setAttribute('aria-label', muted ? 'Unmute video' : 'Mute video');
         });
         scrubber.addEventListener('input', () => {
             currentSec = Number(scrubber.value);
-            timeLabel.textContent = `${formatSec(currentSec)} / ${formatSec(vid.durationSec)}`;
+            timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(vid.durationSec)}`;
             drawFrame(canvas, vid, currentSec, playing, thumbImg);
         });
 
         drawFrame(canvas, vid, 0, false, thumbImg);
-        timers.push(setInterval(() => {
-            if (!playing) return;
-            currentSec = (currentSec + 0.25 * speed) % vid.durationSec;
-            scrubber.value = String(Math.floor(currentSec));
-            timeLabel.textContent = `${formatSec(currentSec)} / ${formatSec(vid.durationSec)}`;
-            drawFrame(canvas, vid, currentSec, true, thumbImg);
-        }, 250));
 
         const commentsOpen = openCommentVideos.has(vid.id) || (vid.comments && vid.comments.length > 0);
+        const totalComments = Math.max(Number(vid.commentsCount || 0), (vid.comments || []).length);
         const cInput = el('input', { type: 'text', placeholder: 'Write a comment on this video...', 'aria-label': `Comment on ${vid.title}` });
 
-        return el('article', { className: 'card post-card' }, [
+        return el('article', { className: `card post-card${targetVideoId === vid.id ? ' highlight-card' : ''}` }, [
             el('div', { className: 'post-header' }, [
                 el('div', { className: 'post-author-row' }, [
                     el('a', { href: `#/profile/${author.id}` }, avatarEl(author, { size: 'md' })),
@@ -224,9 +256,9 @@ export function renderWatchView() {
                 el('div', { className: 'video-controls' }, [playBtn, scrubber, timeLabel, speedBtn, muteBtn]),
             ]),
             el('div', { className: 'post-action-bar' }, [
-                el('button', { type: 'button', className: `post-action-btn${vid.likedByMe ? ' reacted-like' : ''}`, onClick: () => store.toggleVideoLike(vid.id) }, [iconSvg('thumbsUp', { size: 18 }), `Like (${vid.likes})`]),
-                el('button', { type: 'button', className: 'post-action-btn', onClick: () => { openCommentVideos.add(vid.id); store.setTheme(state.theme); } }, [iconSvg('comment', { size: 18 }), `Comments (${(vid.comments || []).length || vid.commentsCount})`]),
-                el('button', { type: 'button', className: 'post-action-btn', onClick: () => showToast('Video link copied!') }, [iconSvg('share', { size: 18 }), 'Share']),
+                el('button', { type: 'button', className: `post-action-btn${vid.likedByMe ? ' reacted-like' : ''}`, onClick: () => store.toggleWatchLike(vid.id) }, [iconSvg('thumbsUp', { size: 18 }), `Like (${vid.likes})`]),
+                el('button', { type: 'button', className: 'post-action-btn', onClick: () => { openCommentVideos.add(vid.id); requestViewRender(); } }, [iconSvg('comment', { size: 18 }), `Comments (${totalComments})`]),
+                el('button', { type: 'button', className: 'post-action-btn', onClick: () => showToast(`Link copied: #/watch/${vid.id}`) }, [iconSvg('share', { size: 18 }), 'Share']),
             ]),
             commentsOpen ? el('div', { className: 'comments-section' }, [
                 ...(vid.comments || []).map((c) => {
@@ -262,6 +294,6 @@ export function renderWatchView() {
             sidebar,
             el('div', { className: 'view-content' }, [el('div', { className: 'watch-feed' }, cards.length ? cards : el('div', { className: 'card empty-state' }, 'No videos in this category.'))]),
         ]),
-        cleanup: () => { for (const id of timers) clearInterval(id); },
+        cleanup: () => { for (const id of activeTimers) clearInterval(id); activeTimers.clear(); },
     };
 }

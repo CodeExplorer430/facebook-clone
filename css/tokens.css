@@ -55,8 +55,8 @@
     /* Z-Index Scale */
     --z-header: 100;
     --z-mobile-nav: 110;
-    --z-popover: 200;
-    --z-chat: 300;
+    --z-chat: 220;
+    --z-popover: 320;
     --z-modal: 400;
     --z-toast: 500;
 
@@ -67,9 +67,10 @@
 }
 
 [data-theme="dark"] {
-    --fb-blue: #2d88ff;
-    --fb-blue-hover: #4599ff;
+    --fb-blue: #1b74e4;
+    --fb-blue-hover: #1565c9;
     --fb-blue-soft: rgba(45, 136, 255, 0.18);
+    --fb-red: #ff6b81;
 
     --bg-canvas: #18191a;
     --bg-surface: #242526;

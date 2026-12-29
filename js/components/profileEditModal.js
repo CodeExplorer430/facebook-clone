@@ -1,6 +1,6 @@
 /**
  * Full Edit Profile Modal: native avatar & cover photo upload, bio, work, education,
- * location, relationship status, and hobbies.
+ * location, relationship status, and hobbies with explicit label-for associations and validation.
  */
 
 import { store } from '../state/store.js';
@@ -26,29 +26,32 @@ export function openEditProfileModal() {
         inputId: 'profile-cover-upload',
     });
 
-    const nameInput = el('input', { type: 'text', className: 'field-input', value: me.name || '', required: true, 'aria-label': 'Full name' });
-    const bioInput = el('textarea', { className: 'field-textarea', rows: '2', value: me.bio || '', 'aria-label': 'Bio' });
-    const workInput = el('input', { type: 'text', className: 'field-input', value: me.work || '', 'aria-label': 'Work' });
-    const eduInput = el('input', { type: 'text', className: 'field-input', value: me.education || '', 'aria-label': 'Education' });
-    const locInput = el('input', { type: 'text', className: 'field-input', value: me.location || '', 'aria-label': 'Location' });
-    const relSel = el('select', { className: 'field-select', 'aria-label': 'Relationship status' }, [
+    const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
+    const nameInput = el('input', { id: 'prof-edit-name', type: 'text', className: 'field-input', value: me.name || '', required: true });
+    const bioInput = el('textarea', { id: 'prof-edit-bio', className: 'field-textarea', rows: '2', value: me.bio || '' });
+    const workInput = el('input', { id: 'prof-edit-work', type: 'text', className: 'field-input', value: me.work || '' });
+    const eduInput = el('input', { id: 'prof-edit-edu', type: 'text', className: 'field-input', value: me.education || '' });
+    const locInput = el('input', { id: 'prof-edit-loc', type: 'text', className: 'field-input', value: me.location || '' });
+    const relSel = el('select', { id: 'prof-edit-rel', className: 'field-select' }, [
         '', 'Single', 'In a relationship', 'Engaged', 'Married', 'Prefer not to say',
     ].map((opt) => el('option', { value: opt }, opt || 'Select relationship status')));
     relSel.value = me.relationship || '';
 
     const hobbiesInput = el('input', {
+        id: 'prof-edit-hobbies',
         type: 'text',
         className: 'field-input',
         placeholder: 'Coffee, Photography, Running, Baking (comma separated)',
-        value: (me.hobbies || ['Photography', 'Espresso', 'Hiking']).join(', '),
-        'aria-label': 'Hobbies',
+        value: (me.hobbies || []).join(', '),
     });
 
     const form = el('form', {
         className: 'login-form',
+        novalidate: true,
         onSubmit: (event) => {
             event.preventDefault();
-            store.updateFullProfile({
+            errBox.classList.add('hidden');
+            const res = store.updateFullProfile({
                 name: nameInput.value,
                 bio: bioInput.value,
                 work: workInput.value,
@@ -59,25 +62,32 @@ export function openEditProfileModal() {
                 avatar: avatarUploader.getValue(),
                 cover: coverUploader.getValue(),
             });
+            if (!res.ok) {
+                errBox.textContent = res.error || 'Name must be at least 2 characters.';
+                errBox.classList.remove('hidden');
+                nameInput.focus();
+                return;
+            }
             closeModal();
             showToast('Profile updated!');
         },
     }, [
+        errBox,
         el('div', { className: 'field-label' }, 'Profile Picture'),
         avatarUploader.node,
         el('div', { className: 'field-label' }, 'Cover Photo'),
         coverUploader.node,
-        el('div', {}, [el('label', { className: 'field-label' }, 'Name'), nameInput]),
-        el('div', {}, [el('label', { className: 'field-label' }, 'Bio'), bioInput]),
+        el('div', {}, [el('label', { for: 'prof-edit-name', className: 'field-label' }, 'Name'), nameInput]),
+        el('div', {}, [el('label', { for: 'prof-edit-bio', className: 'field-label' }, 'Bio'), bioInput]),
         el('div', { className: 'signup-grid' }, [
-            el('div', {}, [el('label', { className: 'field-label' }, 'Work'), workInput]),
-            el('div', {}, [el('label', { className: 'field-label' }, 'Education'), eduInput]),
+            el('div', {}, [el('label', { for: 'prof-edit-work', className: 'field-label' }, 'Work'), workInput]),
+            el('div', {}, [el('label', { for: 'prof-edit-edu', className: 'field-label' }, 'Education'), eduInput]),
         ]),
         el('div', { className: 'signup-grid' }, [
-            el('div', {}, [el('label', { className: 'field-label' }, 'Location'), locInput]),
-            el('div', {}, [el('label', { className: 'field-label' }, 'Relationship'), relSel]),
+            el('div', {}, [el('label', { for: 'prof-edit-loc', className: 'field-label' }, 'Location'), locInput]),
+            el('div', {}, [el('label', { for: 'prof-edit-rel', className: 'field-label' }, 'Relationship'), relSel]),
         ]),
-        el('div', {}, [el('label', { className: 'field-label' }, 'Hobbies'), hobbiesInput]),
+        el('div', {}, [el('label', { for: 'prof-edit-hobbies', className: 'field-label' }, 'Hobbies'), hobbiesInput]),
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save Profile'),
     ]);
 

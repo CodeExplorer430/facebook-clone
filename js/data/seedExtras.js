@@ -3,6 +3,12 @@
  * Settings & Privacy defaults, Recent Searches, and Activity Log.
  */
 
+function formatUpcoming(nowMs, daysAhead, timeLabel) {
+    const d = new Date(nowMs + daysAhead * 86_400_000);
+    const label = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return `${label} · ${timeLabel}`;
+}
+
 export function createExtrasSeed(now) {
     const H = 3_600_000;
 
@@ -11,7 +17,7 @@ export function createExtrasSeed(now) {
             {
                 id: 'ev-1',
                 title: 'Salcedo Saturday Coffee & 35mm Photo Walk',
-                dateLabel: 'Sat, Jan 3 · 8:00 AM',
+                dateLabel: formatUpcoming(now, 3, '8:00 AM'),
                 location: 'Salcedo Village, Makati',
                 hostId: 'user2',
                 cover: './images/stories/story1.jpg',
@@ -23,7 +29,7 @@ export function createExtrasSeed(now) {
             {
                 id: 'ev-2',
                 title: 'Ayala Triangle Sunrise 10K Community Run',
-                dateLabel: 'Sun, Jan 4 · 5:30 AM',
+                dateLabel: formatUpcoming(now, 4, '5:30 AM'),
                 location: 'Ayala Triangle Gardens, Makati',
                 hostId: 'user3',
                 cover: './images/posts/running-10k.jpg',
@@ -35,7 +41,7 @@ export function createExtrasSeed(now) {
             {
                 id: 'ev-3',
                 title: 'SEA Masters Finals Viewing Party',
-                dateLabel: 'Fri, Jan 9 · 7:00 PM',
+                dateLabel: formatUpcoming(now, 9, '7:00 PM'),
                 location: 'BGC High Street Lounge, Taguig',
                 hostId: 'user9',
                 cover: './images/gaming/esports-arena.jpg',
@@ -47,7 +53,7 @@ export function createExtrasSeed(now) {
             {
                 id: 'ev-4',
                 title: 'Weekend Sourdough & Brown-Butter Cookie Workshop',
-                dateLabel: 'Sat, Jan 10 · 2:00 PM',
+                dateLabel: formatUpcoming(now, 10, '2:00 PM'),
                 location: 'Flour & Fig Bakehouse, Alabang',
                 hostId: 'user8',
                 cover: './images/posts/cookies.jpg',

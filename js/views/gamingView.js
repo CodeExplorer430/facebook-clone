@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { el, clear, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, showToast } from '../components/modals.js';
 
 let gamingTab = 'for_you';
@@ -167,8 +168,9 @@ export function renderGamingView() {
             style: 'margin-bottom:10px;border-radius:999px;padding:7px 12px;font-size:13.5px;',
             placeholder: 'Search games or streamers...',
             value: gamingSearch,
+            'data-focus-key': 'gaming-search',
             'aria-label': 'Search Gaming',
-            onInput: (e) => { gamingSearch = e.target.value; store.setTheme(state.theme); },
+            onInput: (e) => { gamingSearch = e.target.value; requestViewRender(); },
         }),
         ...[
             { id: 'for_you', label: 'For You' },
@@ -179,7 +181,7 @@ export function renderGamingView() {
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${gamingTab === tab.id ? ' active' : ''}`,
-            onClick: () => { gamingTab = tab.id; store.setTheme(state.theme); },
+            onClick: () => { gamingTab = tab.id; requestViewRender(); },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('gaming', { size: 18 })), el('span', {}, tab.label)])),
     ]);
 
@@ -203,7 +205,7 @@ export function renderGamingView() {
         el('div', { className: 'feed-filter-pills', style: 'margin-bottom:14px;' }, games.map((g) => el('button', {
             type: 'button',
             className: `pill${selectedGame === g ? ' active' : ''}`,
-            onClick: () => { selectedGame = g; store.setTheme(state.theme); },
+            onClick: () => { selectedGame = g; requestViewRender(); },
         }, g))),
         el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, selectedGame === 'All Games' ? 'Suggested Live Streams & Clips' : selectedGame),
         filtered.length

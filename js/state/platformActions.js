@@ -1,6 +1,6 @@
 /**
  * Core platform actions: auth, theme, saved items, groups join, watch like,
- * marketplace listing creation, gaming stream follow/chat, profile bio, notifications.
+ * marketplace listing creation, gaming stream follow/chat, notifications.
  */
 
 import { isSafeImageUrl } from '../utils/dom.js';
@@ -9,7 +9,7 @@ import { uid } from './socialActions.js';
 export function createPlatformActions(getState, commit) {
     return {
         login(identifier) {
-            const cleaned = String(identifier || '').trim();
+            const cleaned = String(identifier || '').trim().slice(0, 100);
             if (!cleaned) return { ok: false, error: 'Enter your email or phone number.' };
             commit((s) => {
                 s.authenticated = true;
@@ -21,13 +21,14 @@ export function createPlatformActions(getState, commit) {
         },
 
         signup({ firstName, lastName, contact }) {
-            const fullName = `${String(firstName || '').trim()} ${String(lastName || '').trim()}`.trim();
+            const fullName = `${String(firstName || '').trim()} ${String(lastName || '').trim()}`.trim().slice(0, 60);
             if (fullName.length < 2) return { ok: false, error: 'Please enter your first and last name.' };
             commit((s) => {
                 s.authenticated = true;
                 const me = s.users[s.currentUserId];
+                if (!me) return;
                 me.name = fullName;
-                me.email = String(contact || me.email).trim();
+                me.email = String(contact || me.email || '').trim().slice(0, 100);
                 me.bio = 'Just joined Facebook!';
             });
             return { ok: true };
@@ -48,6 +49,7 @@ export function createPlatformActions(getState, commit) {
 
         setTheme(theme) {
             const next = theme === 'dark' ? 'dark' : 'light';
+            if (getState().theme === next) return;
             commit((s) => {
                 s.theme = next;
             });
@@ -70,12 +72,12 @@ export function createPlatformActions(getState, commit) {
 
         toggleJoinGroup(groupId) {
             commit((s) => {
-                const group = s.groups.find((g) => g.id === groupId);
-                if (group) group.joined = !group.joined;
+                const grp = s.groups.find((g) => g.id === groupId);
+                if (grp) grp.joined = !grp.joined;
             });
         },
 
-        toggleVideoLike(videoId) {
+        toggleWatchLike(videoId) {
             commit((s) => {
                 const vid = s.videos.find((v) => v.id === videoId);
                 if (!vid) return;
@@ -84,22 +86,28 @@ export function createPlatformActions(getState, commit) {
             });
         },
 
-        createListing({ title, price, category, condition = 'Used - Like New', location, description, image }) {
+        createListing({ title, price, category, condition, location, description, image }) {
             const cleanTitle = String(title || '').trim();
-            const numPrice = Math.max(0, Number(price) || 0);
             if (!cleanTitle) return { ok: false, error: 'Listing title is required.' };
+            const parsedPrice = Number(price);
+            if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+                return { ok: false, error: 'Please enter a valid non-negative price.' };
+            }
+            const numericPrice = Math.round(parsedPrice);
+            const safeImg = isSafeImageUrl(image) ? image.trim() : './images/marketplace/jacket.jpg';
+            const cleanCondition = String(condition || 'Used - Good').trim().slice(0, 30);
             commit((s) => {
                 s.marketplace.unshift({
                     id: uid('mkt'),
                     title: cleanTitle.slice(0, 80),
-                    price: numPrice,
+                    price: numericPrice,
                     category: category || 'Electronics',
-                    condition: String(condition || 'Used - Like New').slice(0, 30),
+                    condition: cleanCondition,
                     location: String(location || 'Makati, Metro Manila').trim().slice(0, 60),
                     sellerId: s.currentUserId,
-                    image: isSafeImageUrl(image) ? image.trim() : './images/marketplace/jacket.jpg',
-                    description: String(description || 'Available for local pickup or meetup.').trim().slice(0, 300),
+                    image: safeImg,
                     sold: false,
+                    description: String(description || 'Available for local pickup or shipping.').trim().slice(0, 280),
                     createdAt: Date.now(),
                 });
             });
@@ -108,7 +116,7 @@ export function createPlatformActions(getState, commit) {
 
         toggleFollowStreamer(streamId) {
             commit((s) => {
-                const stream = (s.gamingStreams || []).find((g) => g.id === streamId);
+                const stream = s.gamingStreams.find((item) => item.id === streamId);
                 if (stream) stream.following = !stream.following;
             });
         },
@@ -117,24 +125,16 @@ export function createPlatformActions(getState, commit) {
             const trimmed = String(text || '').trim();
             if (!trimmed) return { ok: false };
             commit((s) => {
-                const stream = (s.gamingStreams || []).find((g) => g.id === streamId);
-                if (!stream) return;
-                if (!Array.isArray(stream.chat)) stream.chat = [];
+                const stream = s.gamingStreams.find((item) => item.id === streamId);
                 const me = s.users[s.currentUserId];
+                if (!stream || !me) return;
                 stream.chat.push({
                     id: uid('sc'),
-                    author: me?.name || 'John Doe',
-                    text: trimmed.slice(0, 180),
+                    author: me.name,
+                    text: trimmed.slice(0, 200),
                 });
             });
             return { ok: true };
-        },
-
-        updateProfileBio(bio) {
-            commit((s) => {
-                const me = s.users[s.currentUserId];
-                if (me) me.bio = String(bio || '').trim().slice(0, 160);
-            });
         },
 
         markNotificationRead(id) {

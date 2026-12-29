@@ -1,12 +1,13 @@
 /**
- * Complete Marketplace View (#/marketplace):
- * 5 Categories, Price Range + Condition + Sort filters, Buying (Saved) & Selling
- * (Mark Sold/Available, Delete), Make Offer into Messenger, and Create Listing with native photo upload.
+ * Complete Marketplace View (#/marketplace and #/marketplace/:listingId):
+ * Categories, Min/Max Price + Condition + Sort filters, Buying (Saved) & Selling
+ * (Mark Sold/Available, Delete), Make Offer into Messenger, and Create Listing.
  */
 
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, closeModal, confirmDialog, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
 
@@ -16,15 +17,25 @@ const ITEM_CONDITIONS = ['New', 'Used - Like New', 'Used - Good', 'Used - Fair']
 let marketTab = 'browse';
 let selectedCategory = 'All';
 let marketSearch = '';
+let minPriceFilter = '';
 let maxPriceFilter = '';
+let conditionFilter = 'All';
 let sortMode = 'newest';
+let lastOpenedListingId = null;
 
 function openListingDetailModal(item) {
     const state = store.getState();
+    const showActive = state.settings?.showActiveStatus !== false;
     const seller = state.users[item.sellerId] || state.users[state.currentUserId];
     const isOwn = item.sellerId === state.currentUserId;
     const isSaved = state.savedItems.some((i) => i.type === 'marketplace' && i.refId === item.id);
-    const offerInput = el('input', { type: 'number', min: '1', className: 'field-input', value: String(Math.max(1, Math.round(item.price * 0.9))), 'aria-label': 'Your offer amount in USD' });
+    const offerInput = el('input', {
+        type: 'number',
+        min: '1',
+        className: 'field-input',
+        value: String(Math.max(1, Math.round(item.price * 0.9))),
+        'aria-label': 'Your offer amount in USD',
+    });
 
     const body = el('div', { style: 'display:flex;flex-direction:column;gap:14px;' }, [
         el('img', { src: item.image, alt: item.title, style: 'width:100%;max-height:280px;object-fit:cover;border-radius:8px;' }),
@@ -39,7 +50,7 @@ function openListingDetailModal(item) {
         ]),
         el('p', { style: 'line-height:1.5;' }, item.description),
         el('div', { className: 'post-author-row' }, [
-            avatarEl(seller, { size: 'sm', showOnline: true }),
+            avatarEl(seller, { size: 'sm', showOnline: showActive }),
             el('div', {}, [
                 el('div', { style: 'font-weight:600;font-size:14px;' }, seller.name),
                 el('div', { className: 'search-result-meta' }, 'Seller'),
@@ -49,10 +60,17 @@ function openListingDetailModal(item) {
             style: 'display:flex;gap:8px;',
             onSubmit: (e) => {
                 e.preventDefault();
-                store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${offerInput.value} for "${item.title}"?` });
+                const offerAmt = Number(offerInput.value);
+                if (!Number.isFinite(offerAmt) || offerAmt <= 0) {
+                    showToast('Enter a valid offer amount greater than $0.');
+                    offerInput.focus();
+                    return;
+                }
+                const cleanAmt = Math.round(offerAmt);
+                store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?` });
                 store.openChat(seller.id);
                 closeModal();
-                showToast(`Sent $${offerInput.value} offer to ${seller.name}.`);
+                showToast(`Sent $${cleanAmt} offer to ${seller.name}.`);
             },
         }, [
             offerInput,
@@ -73,7 +91,12 @@ function openListingDetailModal(item) {
                 type: 'button',
                 className: 'btn btn-primary',
                 style: 'flex:1;',
-                onClick: () => { store.toggleListingSold(item.id); closeModal(); showToast(item.sold ? 'Marked as Available.' : 'Marked as Sold!'); },
+                onClick: () => {
+                    const wasSold = Boolean(item.sold);
+                    store.toggleListingSold(item.id);
+                    closeModal();
+                    showToast(wasSold ? 'Marked as Available.' : 'Marked as Sold!');
+                },
             }, item.sold ? 'Mark as Available' : 'Mark as Sold') : null,
             isOwn ? el('button', {
                 type: 'button',
@@ -89,7 +112,11 @@ function openListingDetailModal(item) {
             el('button', {
                 type: 'button',
                 className: 'btn btn-secondary',
-                onClick: () => { const saved = store.toggleSave('marketplace', item.id); showToast(saved ? 'Listing saved.' : 'Listing removed from Saved.'); closeModal(); },
+                onClick: () => {
+                    const saved = store.toggleSave('marketplace', item.id);
+                    showToast(saved ? 'Listing saved.' : 'Listing removed from Saved.');
+                    closeModal();
+                },
             }, [iconSvg('saved', { size: 16, filled: isSaved }), isSaved ? 'Saved' : 'Save']),
         ]),
     ]);
@@ -117,11 +144,17 @@ export function openCreateListingModal() {
             event.preventDefault();
             errorBox.classList.add('hidden');
             if (!titleInput.value.trim()) { errorBox.textContent = 'Please enter a title for your listing.'; errorBox.classList.remove('hidden'); titleInput.focus(); return; }
-            if (priceInput.value === '' || Number(priceInput.value) < 0) { errorBox.textContent = 'Please enter a valid non-negative price.'; errorBox.classList.remove('hidden'); priceInput.focus(); return; }
+            const priceVal = Number(priceInput.value);
+            if (priceInput.value === '' || !Number.isFinite(priceVal) || priceVal < 0) {
+                errorBox.textContent = 'Please enter a valid non-negative price.';
+                errorBox.classList.remove('hidden');
+                priceInput.focus();
+                return;
+            }
             const chosenCategory = categorySel.value;
             const res = store.createListing({
                 title: titleInput.value,
-                price: priceInput.value,
+                price: priceVal,
                 category: chosenCategory,
                 condition: conditionSel.value,
                 location: locationInput.value,
@@ -132,7 +165,7 @@ export function openCreateListingModal() {
             marketTab = 'browse';
             selectedCategory = chosenCategory;
             closeModal();
-            store.setTheme(store.getState().theme);
+            requestViewRender();
             showToast(`Published "${titleInput.value.trim()}" in ${chosenCategory}.`);
         },
     }, [
@@ -154,16 +187,31 @@ export function openCreateListingModal() {
     openModal({ title: 'Create New Listing', body: form });
 }
 
-export function renderMarketplaceView() {
+export function renderMarketplaceView(listingId = null) {
     const state = store.getState();
     const savedIds = new Set(state.savedItems.filter((i) => i.type === 'marketplace').map((i) => i.refId));
+
+    if (!listingId) {
+        lastOpenedListingId = null;
+    } else if (listingId !== lastOpenedListingId) {
+        const target = state.marketplace.find((item) => item.id === listingId);
+        if (target) {
+            lastOpenedListingId = listingId;
+            queueMicrotask(() => openListingDetailModal(target));
+        }
+    }
+
+    const minVal = minPriceFilter !== '' && Number.isFinite(Number(minPriceFilter)) ? Number(minPriceFilter) : null;
+    const maxVal = maxPriceFilter !== '' && Number.isFinite(Number(maxPriceFilter)) ? Number(maxPriceFilter) : null;
 
     let filtered = state.marketplace.filter((item) => {
         if (marketTab === 'buying') return savedIds.has(item.id);
         if (marketTab === 'selling') return item.sellerId === state.currentUserId;
         if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+        if (conditionFilter !== 'All' && item.condition !== conditionFilter) return false;
         if (marketSearch.trim() && !item.title.toLowerCase().includes(marketSearch.trim().toLowerCase())) return false;
-        if (maxPriceFilter !== '' && Number(maxPriceFilter) > 0 && item.price > Number(maxPriceFilter)) return false;
+        if (minVal !== null && minVal > 0 && item.price < minVal) return false;
+        if (maxVal !== null && maxVal > 0 && item.price > maxVal) return false;
         return true;
     });
 
@@ -176,7 +224,14 @@ export function renderMarketplaceView() {
         el('option', { value: 'price_desc' }, 'Price: High to Low'),
     ]);
     sortSel.value = sortMode;
-    sortSel.addEventListener('change', () => { sortMode = sortSel.value; store.setTheme(state.theme); });
+    sortSel.addEventListener('change', () => { sortMode = sortSel.value; requestViewRender(); });
+
+    const condSel = el('select', { className: 'field-select', style: 'margin-bottom:10px;padding:7px 10px;font-size:13.5px;', 'aria-label': 'Filter by condition' }, [
+        el('option', { value: 'All' }, 'Condition: All'),
+        ...ITEM_CONDITIONS.map((c) => el('option', { value: c }, c)),
+    ]);
+    condSel.value = conditionFilter;
+    condSel.addEventListener('change', () => { conditionFilter = condSel.value; requestViewRender(); });
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Marketplace filters' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Marketplace'),
@@ -185,20 +240,36 @@ export function renderMarketplaceView() {
             className: 'field-input',
             placeholder: 'Search Marketplace...',
             value: marketSearch,
+            'data-focus-key': 'mkt-search',
             'aria-label': 'Search Marketplace',
             style: 'margin-bottom:8px;border-radius:999px;padding:7px 12px;',
-            onInput: (e) => { marketSearch = e.target.value; store.setTheme(state.theme); },
+            onInput: (e) => { marketSearch = e.target.value; requestViewRender(); },
         }),
-        el('input', {
-            type: 'number',
-            min: '0',
-            className: 'field-input',
-            placeholder: 'Max price ($)',
-            value: maxPriceFilter,
-            'aria-label': 'Maximum price filter',
-            style: 'margin-bottom:10px;padding:7px 12px;font-size:13.5px;',
-            onInput: (e) => { maxPriceFilter = e.target.value; store.setTheme(state.theme); },
-        }),
+        el('div', { className: 'signup-grid', style: 'margin-bottom:8px;' }, [
+            el('input', {
+                type: 'number',
+                min: '0',
+                className: 'field-input',
+                placeholder: 'Min ($)',
+                value: minPriceFilter,
+                'data-focus-key': 'mkt-min-price',
+                'aria-label': 'Minimum price filter',
+                style: 'padding:7px 10px;font-size:13.5px;',
+                onInput: (e) => { minPriceFilter = e.target.value; requestViewRender(); },
+            }),
+            el('input', {
+                type: 'number',
+                min: '0',
+                className: 'field-input',
+                placeholder: 'Max ($)',
+                value: maxPriceFilter,
+                'data-focus-key': 'mkt-max-price',
+                'aria-label': 'Maximum price filter',
+                style: 'padding:7px 10px;font-size:13.5px;',
+                onInput: (e) => { maxPriceFilter = e.target.value; requestViewRender(); },
+            }),
+        ]),
+        condSel,
         el('button', { type: 'button', id: 'open-create-listing-btn', className: 'btn btn-primary btn-block', style: 'margin-bottom:12px;', onClick: openCreateListingModal }, [
             iconSvg('plus', { size: 17, color: '#fff' }), 'Create new listing',
         ]),
@@ -209,21 +280,21 @@ export function renderMarketplaceView() {
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${marketTab === tab.id ? ' active' : ''}`,
-            onClick: () => { marketTab = tab.id; store.setTheme(state.theme); },
+            onClick: () => { marketTab = tab.id; requestViewRender(); },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('marketplace', { size: 17 })), el('span', {}, tab.label)])),
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Categories'),
         ...MARKET_CATEGORIES.map((cat) => el('button', {
             type: 'button',
             className: `side-item${marketTab === 'browse' && selectedCategory === cat ? ' active' : ''}`,
-            onClick: () => { marketTab = 'browse'; selectedCategory = cat; store.setTheme(state.theme); },
+            onClick: () => { marketTab = 'browse'; selectedCategory = cat; requestViewRender(); },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('tag', { size: 16 })), el('span', {}, cat)])),
     ]);
 
     const grid = filtered.length
         ? el('div', { className: 'marketplace-grid' }, filtered.map((item) => el('button', {
             type: 'button',
-            className: 'card listing-card',
+            className: `card listing-card${listingId === item.id ? ' highlight-card' : ''}`,
             onClick: () => openListingDetailModal(item),
         }, [
             el('img', { src: item.image, alt: item.title, className: 'listing-card-img', loading: 'lazy' }),

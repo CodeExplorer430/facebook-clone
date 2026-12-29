@@ -1,0 +1,199 @@
+/**
+ * Messenger conversation message rows: date dividers, per-message timestamps,
+ * 6-emoji reaction picker, single-instance voice playback, accessible photo buttons,
+ * Forward / Edit / Unsend / Reply actions.
+ */
+
+import { store } from '../state/store.js';
+import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
+import { iconSvg } from '../utils/icons.js';
+import { openModal, closeModal, openLightbox, showToast } from './modals.js';
+
+const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '😠', '👍'];
+let activeAudio = null;
+let activeAudioMsgId = null;
+
+export function stopActiveVoicePlayback() {
+    if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+        activeAudioMsgId = null;
+    }
+}
+
+function formatDayLabel(ts) {
+    const d = new Date(ts || Date.now());
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    const yest = new Date(today.getTime() - 86_400_000);
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatClock(ts) {
+    return new Date(ts || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+function openForwardModal(fromThreadId, messageId, resolveThreadDisplay) {
+    const state = store.getState();
+    const threads = Object.values(state.threads).filter((t) => t.id !== fromThreadId && !t.archived);
+    const body = threads.length
+        ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, threads.map((t) => {
+            const peer = resolveThreadDisplay(t, state);
+            return el('button', {
+                type: 'button',
+                className: 'popover-item',
+                onClick: () => {
+                    const res = store.forwardMessage(fromThreadId, messageId, t.id);
+                    closeModal();
+                    showToast(res.ok ? `Forwarded to ${peer.name}.` : 'Could not forward this message.');
+                },
+            }, [
+                avatarEl(peer, { size: 'sm' }),
+                el('span', { className: 'popover-item-title' }, peer.name),
+            ]);
+        }))
+        : el('p', { className: 'empty-state', style: 'padding:16px;' }, 'No other conversations available to forward to.');
+    openModal({ title: 'Forward Message', body });
+}
+
+function openEditMsgModal(threadId, msg) {
+    const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
+    const input = el('input', { type: 'text', className: 'field-input', value: msg.text, 'aria-label': 'Edit message text' });
+    const form = el('form', {
+        className: 'login-form',
+        onSubmit: (e) => {
+            e.preventDefault();
+            const res = store.editMessage(threadId, msg.id, input.value);
+            if (!res.ok) {
+                errBox.textContent = res.error || 'Message text cannot be empty.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            closeModal();
+            showToast('Message edited.');
+        },
+    }, [errBox, input, el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save Edit')]);
+    openModal({ title: 'Edit Message', body: form });
+}
+
+export function renderMessageList({ thread, peer, state, searchQ, onReply, resolveThreadDisplay }) {
+    const nodes = [];
+    let lastDay = '';
+
+    for (const msg of thread.messages) {
+        const day = formatDayLabel(msg.createdAt);
+        if (day !== lastDay) {
+            lastDay = day;
+            nodes.push(el('div', { className: 'msg-day-divider' }, day));
+        }
+
+        const isOut = msg.from === state.currentUserId;
+        const sender = state.users[msg.from] || peer;
+        const quoted = msg.replyToId ? thread.messages.find((m) => m.id === msg.replyToId) : null;
+        const matchesSearch = Boolean(searchQ && msg.text && msg.text.toLowerCase().includes(searchQ));
+        const reactList = Object.values(msg.reactions || {});
+
+        const contentNodes = [];
+        if (quoted && !msg.unsent) {
+            contentNodes.push(el('div', { className: 'msg-quote-ref' }, `↩ ${quoted.text || 'Attachment'}`));
+        }
+        if (msg.unsent) {
+            contentNodes.push(el('div', { className: 'msg-bubble unsent' }, isOut ? 'You unsent a message' : `${sender.name.split(' ')[0]} unsent a message`));
+        } else {
+            if (msg.image) {
+                contentNodes.push(el('button', {
+                    type: 'button',
+                    className: 'media-thumb-btn',
+                    'aria-label': 'View chat photo full screen',
+                    onClick: () => openLightbox(msg.image, msg.text || 'Chat photo'),
+                }, el('img', { src: msg.image, alt: 'Chat attachment', className: 'msg-photo-img' })));
+            }
+            if (msg.file) {
+                contentNodes.push(el('div', { className: 'msg-file-card' }, [
+                    iconSvg('paperclip', { size: 15 }),
+                    el('span', {}, `${msg.file.name} (${msg.file.size})`),
+                ]));
+            }
+            if (msg.voice) {
+                contentNodes.push(el('button', {
+                    type: 'button',
+                    className: 'msg-voice-pill',
+                    onClick: () => {
+                        if (activeAudio && activeAudioMsgId === msg.id) {
+                            stopActiveVoicePlayback();
+                            showToast('Voice note paused.');
+                            return;
+                        }
+                        stopActiveVoicePlayback();
+                        if (msg.voice.audioUrl) {
+                            activeAudio = new Audio(msg.voice.audioUrl);
+                            activeAudioMsgId = msg.id;
+                            activeAudio.onended = () => { activeAudio = null; activeAudioMsgId = null; };
+                            activeAudio.play().catch(() => showToast('Playing voice note...'));
+                        } else {
+                            showToast(`Playing voice note (0:${String(msg.voice.durationSec).padStart(2, '0')}).`);
+                        }
+                    },
+                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · 0:${String(msg.voice.durationSec).padStart(2, '0')}`]));
+            }
+            if (msg.text) {
+                contentNodes.push(el('div', { className: `msg-bubble${matchesSearch ? ' highlight-match' : ''}`, title: formatRelativeTime(msg.createdAt) }, [
+                    msg.text,
+                    msg.edited ? el('span', { className: 'msg-edited-tag' }, '(edited)') : null,
+                ]));
+            }
+        }
+        if (reactList.length && !msg.unsent) {
+            contentNodes.push(el('span', { className: 'msg-reactions-strip' }, reactList.join(' ')));
+        }
+        contentNodes.push(el('span', { className: 'msg-time-caption' }, formatClock(msg.createdAt)));
+
+        const hoverActions = !msg.unsent ? el('div', { className: 'msg-hover-actions' }, [
+            el('div', { className: 'msg-react-mini', role: 'group', 'aria-label': 'React to message' }, MSG_REACTIONS.slice(0, 4).map((em) =>
+                el('button', {
+                    type: 'button',
+                    className: 'icon-btn icon-btn-sm btn-ghost',
+                    style: 'width:26px;height:26px;font-size:13px;',
+                    'aria-label': `React ${em} to message`,
+                    onClick: () => store.reactToMessage(thread.id, msg.id, em),
+                }, em)
+            )),
+            el('button', {
+                type: 'button',
+                className: 'icon-btn icon-btn-sm btn-ghost',
+                'aria-label': 'Reply to message',
+                onClick: () => onReply(msg),
+            }, iconSvg('reply', { size: 14 })),
+            el('button', {
+                type: 'button',
+                className: 'icon-btn icon-btn-sm btn-ghost',
+                'aria-label': 'Forward message',
+                onClick: () => openForwardModal(thread.id, msg.id, resolveThreadDisplay),
+            }, iconSvg('forward', { size: 14 })),
+            isOut && msg.text ? el('button', {
+                type: 'button',
+                className: 'icon-btn icon-btn-sm btn-ghost',
+                'aria-label': 'Edit message',
+                onClick: () => openEditMsgModal(thread.id, msg),
+            }, iconSvg('edit', { size: 14 })) : null,
+            isOut ? el('button', {
+                type: 'button',
+                className: 'icon-btn icon-btn-sm btn-ghost',
+                'aria-label': 'Unsend message',
+                onClick: () => { store.unsendMessage(thread.id, msg.id); showToast('Message unsent.'); },
+            }, iconSvg('trash', { size: 14 })) : null,
+        ]) : null;
+
+        nodes.push(el('div', { className: `msg-row${isOut ? ' outgoing' : ''}`, dataset: { msgId: msg.id } }, [
+            !isOut ? avatarEl(sender, { size: 'xs' }) : null,
+            el('div', { className: 'msg-col' }, [
+                thread.isGroup && !isOut ? el('span', { className: 'msg-sender-label' }, sender.name) : null,
+                ...contentNodes,
+            ]),
+            hoverActions,
+        ]));
+    }
+
+    return nodes;
+}

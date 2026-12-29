@@ -1,11 +1,12 @@
 /**
  * Complete Facebook Profile View (#/profile and #/profile/:userId):
- * Edit Profile modal, 3x3 Intro Photos & Friends preview grids, Pinned posts,
- * structured About sections, Friends, Photos lightbox, and Videos tab.
+ * Accurate per-user friends circle, Edit Profile modal, 3x3 Intro Photos & Friends grids,
+ * Pinned posts, About sections, full multi-photo gallery, and Videos tab.
  */
 
 import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
 import { renderPostCard } from '../components/postCard.js';
@@ -13,31 +14,47 @@ import { confirmDialog, openLightbox, showToast } from '../components/modals.js'
 import { openEditProfileModal } from '../components/profileEditModal.js';
 
 let activeTab = 'posts';
+let lastProfileId = null;
+
+function resolveFriendsForUser(userId, state) {
+    if (userId === state.currentUserId) {
+        return Object.entries(state.friendships)
+            .filter(([, status]) => status === 'friends')
+            .map(([id]) => state.users[id])
+            .filter(Boolean);
+    }
+    const others = Object.values(state.users).filter((u) => u.id !== userId);
+    const seedOffset = Array.from(userId).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % others.length;
+    const rotated = [...others.slice(seedOffset), ...others.slice(0, seedOffset)];
+    const list = rotated.filter((u) => u.id !== state.currentUserId).slice(0, 5);
+    if (state.friendships[userId] === 'friends' && state.users[state.currentUserId]) {
+        list.unshift(state.users[state.currentUserId]);
+    }
+    return list;
+}
 
 export function renderProfileView(targetUserId = null) {
     const state = store.getState();
     const userId = targetUserId && state.users[targetUserId] ? targetUserId : state.currentUserId;
+    if (userId !== lastProfileId) {
+        lastProfileId = userId;
+        activeTab = 'posts';
+    }
     const user = state.users[userId];
     const isSelf = userId === state.currentUserId;
     const relation = state.friendships[userId] || 'none';
-
-    const friendsList = Object.entries(state.friendships)
-        .filter(([, status]) => status === 'friends')
-        .map(([id]) => state.users[id])
-        .filter(Boolean);
+    const friendsList = resolveFriendsForUser(userId, state);
 
     const userPosts = state.posts
         .filter((p) => p.authorId === userId && !state.hiddenPostIds.includes(p.id))
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
-    const userPhotos = [
-        user.avatar,
-        user.cover,
-        ...userPosts.map((p) => p.image).filter(Boolean),
-    ].filter((src, idx, arr) => src && arr.indexOf(src) === idx);
+    const postImages = userPosts.flatMap((p) => (p.images?.length ? p.images : (p.image ? [p.image] : [])));
+    const userPhotos = [user.avatar, user.cover, ...postImages]
+        .filter((src, idx, arr) => src && arr.indexOf(src) === idx);
 
     const userVideos = (state.videos || []).filter((v) => v.authorId === userId);
-    const hobbies = user.hobbies || ['Photography', 'Espresso', 'Hiking'];
+    const hobbies = user.hobbies && user.hobbies.length ? user.hobbies : ['Community', 'Travel'];
 
     const actionButtons = [];
     if (isSelf) {
@@ -96,7 +113,7 @@ export function renderProfileView(targetUserId = null) {
                 role: 'tab',
                 'aria-selected': String(activeTab === tab.id),
                 className: `profile-tab-btn${activeTab === tab.id ? ' active' : ''}`,
-                onClick: () => { activeTab = tab.id; store.setTheme(state.theme); },
+                onClick: () => { activeTab = tab.id; requestViewRender(); },
             }, tab.label))),
         ]),
     ]);
@@ -115,16 +132,21 @@ export function renderProfileView(targetUserId = null) {
         el('section', { className: 'card intro-card' }, [
             el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
                 el('h2', { style: 'font-size:18px;' }, 'Photos'),
-                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'photos'; store.setTheme(state.theme); } }, 'See all'),
+                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'photos'; requestViewRender(); } }, 'See all'),
             ]),
             el('div', { className: 'mini-grid-3' }, userPhotos.slice(0, 6).map((src, i) =>
-                el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy', style: 'cursor:pointer;', onClick: () => openLightbox(src, `${user.name}'s photo`) })
+                el('button', {
+                    type: 'button',
+                    className: 'media-thumb-btn',
+                    'aria-label': `View ${user.name} photo ${i + 1}`,
+                    onClick: () => openLightbox(userPhotos, `${user.name}'s photos`, i),
+                }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy' }))
             )),
         ]),
         el('section', { className: 'card intro-card' }, [
             el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
                 el('h2', { style: 'font-size:18px;' }, `Friends (${friendsList.length})`),
-                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'friends'; store.setTheme(state.theme); } }, 'See all'),
+                el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'friends'; requestViewRender(); } }, 'See all'),
             ]),
             el('div', { className: 'mini-grid-3' }, friendsList.slice(0, 6).map((f) =>
                 el('a', { href: `#/profile/${f.id}`, style: 'text-align:center;color:var(--text-primary);font-size:12px;font-weight:600;' }, [
@@ -167,7 +189,9 @@ export function renderProfileView(targetUserId = null) {
                     el('div', { className: 'person-card-body' }, [
                         el('a', { href: `#/profile/${f.id}`, className: 'person-card-name' }, f.name),
                         el('span', { className: 'person-card-sub' }, f.location || 'Facebook friend'),
-                        el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(f.id) }, 'Message'),
+                        f.id !== state.currentUserId
+                            ? el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(f.id) }, 'Message')
+                            : el('a', { href: '#/profile', className: 'btn btn-secondary btn-block' }, 'Your Profile'),
                     ]),
                 ]))),
             ]),
@@ -180,7 +204,7 @@ export function renderProfileView(targetUserId = null) {
                     type: 'button',
                     className: 'photo-tile',
                     'aria-label': `Open photo ${i + 1}`,
-                    onClick: () => openLightbox(src, `${user.name}'s photo`),
+                    onClick: () => openLightbox(userPhotos, `${user.name}'s photo`, i),
                 }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy' })))),
             ]),
         ]);
@@ -189,7 +213,7 @@ export function renderProfileView(targetUserId = null) {
             el('section', { className: 'card', style: 'padding:18px;' }, [
                 el('h2', { style: 'margin-bottom:14px;' }, `Videos (${userVideos.length})`),
                 userVideos.length
-                    ? el('div', { className: 'marketplace-grid' }, userVideos.map((v) => el('a', { href: '#/watch', className: 'card listing-card' }, [
+                    ? el('div', { className: 'marketplace-grid' }, userVideos.map((v) => el('a', { href: `#/watch/${v.id}`, className: 'card listing-card' }, [
                         el('img', { src: v.thumbnail, alt: v.title, className: 'listing-card-img', loading: 'lazy' }),
                         el('div', { className: 'listing-card-body' }, [
                             el('div', { className: 'listing-title', style: 'font-weight:600;' }, v.title),

@@ -1,26 +1,32 @@
 /**
  * Full-Page 3-Pane Facebook Messenger (#/messages and #/messages/:threadId).
+ * Returns { node, cleanup } to tear down MediaRecorder, audio playback, and typing timers cleanly.
  */
 
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
-import { openModal, closeModal, openLightbox, showToast } from '../components/modals.js';
+import { openModal, closeModal, showToast } from '../components/modals.js';
 import { openCallModal } from '../components/callModal.js';
 import { createMessengerComposer } from '../components/messengerComposer.js';
 import { renderMessengerInfoDrawer } from '../components/messengerInfo.js';
+import { renderMessageList, stopActiveVoicePlayback } from '../components/messengerMessages.js';
 
 let listFilter = 'inbox';
 let listSearch = '';
 let inChatSearch = '';
-let showInfoDrawer = true;
+let showInfoDrawer = null;
+let lastViewportCompact = null;
 let activeReplyMsg = null;
+let lastThreadId = null;
+const typingMessengerThreads = new Set();
 
 function resolveThreadDisplay(thread, state) {
     if (thread.isGroup) {
         const firstOther = thread.participants.find((id) => id !== state.currentUserId);
-        const avatar = state.users[firstOther]?.avatar || './images/avatars/group1.jpg';
+        const avatar = state.users[firstOther]?.avatar || './images/avatars/user2.jpg';
         return { id: thread.id, name: thread.name || 'Group Chat', avatar, online: true };
     }
     const u = state.users[thread.userId] || state.users[state.currentUserId];
@@ -72,34 +78,14 @@ function openCreateGroupChatModal() {
     openModal({ title: 'New Group Chat', body: form });
 }
 
-function openForwardModal(fromThreadId, messageId) {
+export function renderMessagesView(threadParam = null) {
     const state = store.getState();
-    const threads = Object.values(state.threads).filter((t) => t.id !== fromThreadId);
-    const body = el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, threads.map((t) => {
-        const peer = resolveThreadDisplay(t, state);
-        return el('button', {
-            type: 'button',
-            className: 'popover-item',
-            onClick: () => {
-                store.forwardMessage(fromThreadId, messageId, t.id);
-                closeModal();
-                showToast(`Forwarded to ${peer.name}.`);
-            },
-        }, [avatarEl(peer, { size: 'sm' }), el('span', { style: 'font-weight:600;' }, peer.name)]);
-    }));
-    openModal({ title: 'Forward Message', body });
-}
-
-export function renderMessagesView(paramThreadId = null) {
-    const state = store.getState();
-    const allThreads = Object.values(state.threads);
-    const activeId = (paramThreadId && state.threads[paramThreadId])
-        ? paramThreadId
-        : (allThreads.find((t) => !t.archived)?.id || allThreads[0]?.id);
-    const activeThread = activeId ? state.threads[activeId] : null;
-    if (activeThread && activeThread.unread > 0) {
-        setTimeout(() => store.markThreadRead(activeThread.id), 0);
-    }
+    const showActive = state.settings?.showActiveStatus !== false;
+    const allThreads = Object.values(state.threads).sort((a, b) => {
+        const aTs = a.messages[a.messages.length - 1]?.createdAt || 0;
+        const bTs = b.messages[b.messages.length - 1]?.createdAt || 0;
+        return bTs - aTs;
+    });
 
     const filteredThreads = allThreads.filter((t) => {
         if (listFilter === 'archived') return Boolean(t.archived);
@@ -108,11 +94,26 @@ export function renderMessagesView(paramThreadId = null) {
         if (listFilter === 'groups') return Boolean(t.isGroup);
         return true;
     }).filter((t) => {
-        if (!listSearch.trim()) return true;
-        return resolveThreadDisplay(t, state).name.toLowerCase().includes(listSearch.trim().toLowerCase());
+        const q = listSearch.trim().toLowerCase();
+        if (!q) return true;
+        const peer = resolveThreadDisplay(t, state);
+        return peer.name.toLowerCase().includes(q) || t.messages.some((m) => (m.text || '').toLowerCase().includes(q));
     });
 
-    const leftPane = el('aside', { className: 'messenger-pane-left', 'aria-label': 'Conversations' }, [
+    const activeThread = (threadParam && state.threads[threadParam]) || filteredThreads[0] || allThreads[0] || null;
+    const activeId = activeThread?.id || null;
+    if (activeId !== lastThreadId) {
+        lastThreadId = activeId;
+        activeReplyMsg = null;
+        inChatSearch = '';
+    }
+    store.setActiveMessengerThread(activeId);
+
+    if (activeThread && activeThread.unread > 0) {
+        setTimeout(() => store.markThreadRead(activeThread.id), 0);
+    }
+
+    const leftPane = el('aside', { className: 'messenger-pane-left', 'aria-label': 'Conversations list' }, [
         el('div', { className: 'messenger-left-top' }, [
             el('div', { style: 'display:flex;align-items:center;justify-content:space-between;' }, [
                 el('h1', { style: 'font-size:22px;' }, 'Chats'),
@@ -120,19 +121,20 @@ export function renderMessagesView(paramThreadId = null) {
                     type: 'button',
                     id: 'new-group-chat-btn',
                     className: 'icon-btn icon-btn-sm',
-                    title: 'New group chat',
                     'aria-label': 'Create new group chat',
+                    title: 'New Group Chat',
                     onClick: openCreateGroupChatModal,
                 }, iconSvg('plus', { size: 17 })),
             ]),
             el('input', {
                 type: 'search',
                 className: 'field-input',
-                style: 'padding:7px 12px;font-size:13.5px;border-radius:999px;',
+                dataset: { focusKey: 'msg-list-search' },
+                style: 'border-radius:999px;padding:8px 12px;font-size:13.5px;',
                 placeholder: 'Search Messenger',
                 value: listSearch,
                 'aria-label': 'Search Messenger conversations',
-                onInput: (e) => { listSearch = e.target.value; store.setTheme(state.theme); },
+                onInput: (e) => { listSearch = e.target.value; requestViewRender(); },
             }),
             el('div', { className: 'feed-filter-pills' }, [
                 { id: 'inbox', label: 'Inbox' },
@@ -143,158 +145,99 @@ export function renderMessagesView(paramThreadId = null) {
                 type: 'button',
                 className: `pill${listFilter === tab.id ? ' active' : ''}`,
                 style: 'padding:4px 10px;font-size:12.5px;',
-                onClick: () => { listFilter = tab.id; store.setTheme(state.theme); },
+                onClick: () => { listFilter = tab.id; requestViewRender(); },
             }, tab.label))),
         ]),
         el('div', { className: 'messenger-thread-list' }, filteredThreads.length
             ? filteredThreads.map((t) => {
                 const peer = resolveThreadDisplay(t, state);
                 const last = t.messages[t.messages.length - 1];
-                const preview = last
-                    ? (last.unsent ? 'Message unsent' : (last.text || (last.image ? 'Sent a photo' : last.voice ? 'Sent a voice note' : 'Sent a file')))
-                    : 'Start chatting';
+                const preview = !last ? 'No messages yet'
+                    : last.unsent ? 'Message unsent'
+                        : last.image ? 'Sent a photo'
+                            : last.voice ? 'Sent a voice note'
+                                : last.file ? `Sent ${last.file.name}` : last.text;
                 return el('button', {
                     type: 'button',
-                    className: `thread-row${t.id === activeId ? ' active' : ''}${t.unread ? ' unread' : ''}`,
-                    onClick: () => { activeReplyMsg = null; navigateTo('messages', t.id); },
+                    className: `thread-row${activeThread?.id === t.id ? ' active' : ''}${t.unread ? ' unread' : ''}`,
+                    onClick: () => {
+                        activeReplyMsg = null;
+                        navigateTo('messages', t.id);
+                    },
                 }, [
-                    avatarEl(peer, { size: 'md', showOnline: !t.isGroup && peer.online }),
+                    avatarEl(peer, { size: 'md', showOnline: showActive && !t.isGroup && peer.online }),
                     el('div', { className: 'thread-row-body' }, [
                         el('div', { className: 'thread-row-title' }, [
-                            el('span', {}, peer.name),
-                            last ? el('span', { className: 'search-result-meta' }, formatRelativeTime(last.createdAt)) : null,
+                            el('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, peer.name),
+                            last ? el('span', { style: 'font-size:11.5px;color:var(--text-secondary);font-weight:400;' }, formatRelativeTime(last.createdAt)) : null,
                         ]),
                         el('div', { className: 'thread-row-preview' }, preview),
                     ]),
-                    t.unread > 0 ? el('span', { className: 'unread-dot' }) : null,
+                    t.unread ? el('span', { className: 'unread-dot', 'aria-label': 'Unread' }) : null,
                 ]);
             })
-            : el('div', { className: 'empty-state', style: 'padding:24px;' }, 'No conversations here.')),
+            : el('p', { className: 'empty-state', style: 'padding:20px;' }, 'No conversations match this filter.')
+        ),
     ]);
 
     if (!activeThread) {
-        return el('div', { className: 'messenger-layout info-closed' }, [
-            leftPane,
-            el('section', { className: 'messenger-pane-center empty-state' }, 'Select a conversation or create a group chat.'),
-        ]);
+        return {
+            node: el('div', { className: 'messenger-layout info-closed' }, [
+                leftPane,
+                el('section', { className: 'messenger-pane-center empty-state' }, 'Select a conversation or create a group chat.'),
+            ]),
+            cleanup: () => { store.setActiveMessengerThread(null); stopActiveVoicePlayback(); },
+        };
     }
 
     const peer = resolveThreadDisplay(activeThread, state);
     const searchQ = inChatSearch.trim().toLowerCase();
-
-    const msgNodes = activeThread.messages.map((msg) => {
-        const isOut = msg.from === state.currentUserId;
-        const sender = state.users[msg.from] || peer;
-        const quoted = msg.replyToId ? activeThread.messages.find((m) => m.id === msg.replyToId) : null;
-        const matchesSearch = Boolean(searchQ && msg.text && msg.text.toLowerCase().includes(searchQ));
-        const reactList = Object.values(msg.reactions || {});
-
-        const contentNodes = [];
-        if (quoted && !msg.unsent) {
-            contentNodes.push(el('div', { className: 'msg-quote-ref' }, `↩ ${quoted.text || 'Attachment'}`));
-        }
-        if (msg.unsent) {
-            contentNodes.push(el('div', { className: 'msg-bubble unsent' }, 'You unsent a message'));
-        } else {
-            if (msg.image) {
-                contentNodes.push(el('img', {
-                    src: msg.image,
-                    alt: 'Chat attachment',
-                    className: 'msg-photo-img',
-                    onClick: () => openLightbox(msg.image, msg.text || 'Chat photo'),
-                }));
-            }
-            if (msg.file) {
-                contentNodes.push(el('div', { className: 'msg-file-card' }, [
-                    iconSvg('paperclip', { size: 15 }),
-                    el('span', {}, `${msg.file.name} (${msg.file.size})`),
-                ]));
-            }
-            if (msg.voice) {
-                contentNodes.push(el('button', {
-                    type: 'button',
-                    className: 'msg-voice-pill',
-                    onClick: () => {
-                        if (msg.voice.audioUrl) {
-                            const audio = new Audio(msg.voice.audioUrl);
-                            audio.play().catch(() => showToast('Playing voice note...'));
-                        } else {
-                            showToast(`Playing voice note (0:${String(msg.voice.durationSec).padStart(2, '0')}).`);
-                        }
-                    },
-                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · 0:${String(msg.voice.durationSec).padStart(2, '0')}`]));
-            }
-            if (msg.text) {
-                contentNodes.push(el('div', { className: `msg-bubble${matchesSearch ? ' highlight-match' : ''}` }, [
-                    msg.text,
-                    msg.edited ? el('span', { className: 'msg-edited-tag' }, '(edited)') : null,
-                ]));
-            }
-        }
-        if (reactList.length && !msg.unsent) {
-            contentNodes.push(el('span', { className: 'msg-reactions-strip' }, reactList.join(' ')));
-        }
-
-        const hoverActions = !msg.unsent ? el('div', { className: 'msg-hover-actions' }, [
-            el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'React heart to message',
-                onClick: () => store.reactToMessage(activeThread.id, msg.id, '❤️'),
-            }, '❤️'),
-            el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'Reply to message',
-                onClick: () => { activeReplyMsg = msg; store.setTheme(state.theme); },
-            }, iconSvg('reply', { size: 14 })),
-            el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'Forward message',
-                onClick: () => openForwardModal(activeThread.id, msg.id),
-            }, iconSvg('forward', { size: 14 })),
-            isOut && msg.text ? el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'Edit message',
-                onClick: () => {
-                    const editInput = el('input', { type: 'text', className: 'field-input', value: msg.text, 'aria-label': 'Edit message text' });
-                    openModal({
-                        title: 'Edit Message',
-                        body: el('form', {
-                            className: 'login-form',
-                            onSubmit: (e) => {
-                                e.preventDefault();
-                                store.editMessage(activeThread.id, msg.id, editInput.value);
-                                closeModal();
-                            },
-                        }, [editInput, el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save')]),
-                    });
-                },
-            }, iconSvg('edit', { size: 14 })) : null,
-            isOut ? el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'Unsend message',
-                onClick: () => store.unsendMessage(activeThread.id, msg.id),
-            }, iconSvg('trash', { size: 14 })) : null,
-        ]) : null;
-
-        return el('div', { className: `msg-row${isOut ? ' outgoing' : ''}`, dataset: { msgId: msg.id } }, [
-            !isOut ? avatarEl(sender, { size: 'xs' }) : null,
-            el('div', { className: 'msg-col' }, [
-                activeThread.isGroup && !isOut ? el('span', { className: 'msg-sender-label' }, sender.name) : null,
-                ...contentNodes,
-            ]),
-            hoverActions,
-        ]);
+    const isBlocked = !activeThread.isGroup && (state.blockedUserIds || []).includes(activeThread.userId);
+    const msgNodes = renderMessageList({
+        thread: activeThread,
+        peer,
+        state,
+        searchQ,
+        onReply: (msg) => { activeReplyMsg = msg; requestViewRender(); },
+        resolveThreadDisplay,
     });
 
     const msgScroll = el('div', { className: 'messenger-messages-scroll' }, [
         ...msgNodes,
+        typingMessengerThreads.has(activeThread.id) ? el('div', { className: 'chat-typing' }, `${peer.name.split(' ')[0]} is typing...`) : null,
         activeThread.seenBy?.length ? el('div', { className: 'msg-seen-row' }, `Seen by ${activeThread.seenBy.map((id) => state.users[id]?.name?.split(' ')[0]).filter(Boolean).join(', ')}`) : null,
     ]);
+
+    const replyTimers = [];
+    const composer = isBlocked
+        ? {
+            node: el('div', { className: 'messenger-reply-banner', style: 'justify-content:center;padding:12px;' }, `You blocked ${peer.name}. Unblock in Chat Info to message again.`),
+            cleanup: () => {},
+        }
+        : createMessengerComposer({
+            thread: activeThread,
+            replyTarget: activeReplyMsg,
+            onClearReply: () => { activeReplyMsg = null; requestViewRender(); },
+            onSend: (payload) => {
+                const gen = store.getResetGeneration();
+                const res = store.sendMessage(activeThread.id, payload);
+                if (!res.ok) { if (res.error) showToast(res.error); return; }
+                activeReplyMsg = null;
+                typingMessengerThreads.add(activeThread.id);
+                requestViewRender();
+                const t = setTimeout(() => {
+                    typingMessengerThreads.delete(activeThread.id);
+                    store.receiveSimulatedReply(activeThread.id, gen);
+                }, 700);
+                replyTimers.push(t);
+            },
+        });
+
+    const isCompactViewport = typeof window !== 'undefined' && window.innerWidth <= 1040;
+    if (showInfoDrawer === null || lastViewportCompact !== isCompactViewport) {
+        showInfoDrawer = !isCompactViewport;
+        lastViewportCompact = isCompactViewport;
+    }
 
     const centerPane = el('section', {
         className: `messenger-pane-center chat-theme-${activeThread.theme || 'classic'}`,
@@ -302,7 +245,7 @@ export function renderMessagesView(paramThreadId = null) {
     }, [
         el('div', { className: 'messenger-conv-header' }, [
             el('div', { className: 'post-author-row' }, [
-                avatarEl(peer, { size: 'md', showOnline: !activeThread.isGroup && peer.online }),
+                avatarEl(peer, { size: 'md', showOnline: showActive && !activeThread.isGroup && peer.online }),
                 el('div', {}, [
                     el('div', { style: 'font-weight:700;font-size:15px;' }, peer.name),
                     el('div', { className: 'search-result-meta' }, activeThread.isGroup
@@ -329,33 +272,34 @@ export function renderMessagesView(paramThreadId = null) {
                     type: 'button',
                     className: `icon-btn icon-btn-sm btn-ghost${showInfoDrawer ? ' active' : ''}`,
                     'aria-label': 'Toggle conversation info',
-                    onClick: () => { showInfoDrawer = !showInfoDrawer; store.setTheme(state.theme); },
+                    'aria-pressed': String(showInfoDrawer),
+                    onClick: () => { showInfoDrawer = !showInfoDrawer; requestViewRender(); },
                 }, iconSvg('info', { size: 18, color: 'var(--chat-accent)' })),
             ]),
         ]),
         msgScroll,
-        createMessengerComposer({
-            thread: activeThread,
-            replyTarget: activeReplyMsg,
-            onClearReply: () => { activeReplyMsg = null; store.setTheme(state.theme); },
-            onSend: (payload) => {
-                store.sendMessage(activeThread.id, payload);
-                activeReplyMsg = null;
-                setTimeout(() => store.receiveSimulatedReply(activeThread.id), 700);
-            },
-        }),
+        composer.node,
     ]);
 
     setTimeout(() => { msgScroll.scrollTop = msgScroll.scrollHeight; }, 0);
 
-    return el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}` }, [
-        leftPane,
-        centerPane,
-        showInfoDrawer ? renderMessengerInfoDrawer({
-            thread: activeThread,
-            peer,
-            searchTerm: inChatSearch,
-            onSearchChange: (val) => { inChatSearch = val; store.setTheme(state.theme); },
-        }) : null,
-    ]);
+    return {
+        node: el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}` }, [
+            leftPane,
+            centerPane,
+            showInfoDrawer ? renderMessengerInfoDrawer({
+                thread: activeThread,
+                peer,
+                searchTerm: inChatSearch,
+                isOpenMobile: showInfoDrawer,
+                onCloseDrawer: () => { showInfoDrawer = false; requestViewRender(); },
+                onSearchChange: (val) => { inChatSearch = val; requestViewRender(); },
+            }) : null,
+        ]),
+        cleanup: () => {
+            composer.cleanup();
+            stopActiveVoicePlayback();
+            for (const t of replyTimers) clearTimeout(t);
+        },
+    };
 }

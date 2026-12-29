@@ -1,32 +1,22 @@
 /**
- * Rich Messenger Composer: photo attach, file attach, Emoji picker, Voice Note recorder
- * (real MediaRecorder with graceful simulated fallback), reply quote banner, and custom quick emoji.
+ * Rich Messenger Composer: photo attach, file attach, Emoji picker (with outside-click/Escape),
+ * Voice Note recorder (real MediaRecorder persisted as base64 data:audio or simulated fallback),
+ * reply quote banner, custom quick emoji, and leak-proof cleanup hook.
  */
 
 import { el } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
+import { compressImageFile } from './imageUploader.js';
 import { showToast } from './modals.js';
 
-function compressFileToDataUrl(file) {
-    return new Promise((resolve, reject) => {
-        if (!file?.type?.startsWith('image/')) return reject(new Error('Invalid image'));
+function blobToDataUrl(blob) {
+    return new Promise((resolve) => {
+        if (!blob || blob.size > 240_000) { resolve(''); return; }
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Read failed'));
-        reader.onload = () => {
-            const img = new Image();
-            img.onerror = () => resolve(String(reader.result || ''));
-            img.onload = () => {
-                const scale = Math.min(1, 900 / Math.max(img.width || 1, img.height || 1));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, Math.round(img.width * scale));
-                canvas.height = Math.max(1, Math.round(img.height * scale));
-                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL('image/jpeg', 0.78));
-            };
-            img.src = String(reader.result || '');
-        };
-        reader.readAsDataURL(file);
+        reader.onerror = () => resolve('');
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(blob);
     });
 }
 
@@ -37,14 +27,35 @@ export function createMessengerComposer({
     onSend,
 }) {
     const wrap = el('div');
+    let disposed = false;
     let recording = false;
     let recSeconds = 0;
     let recTimer = null;
     let mediaRecorder = null;
     let recStream = null;
     let recChunks = [];
-    let emojiOpen = false;
     let emojiNode = null;
+
+    function closeEmoji() {
+        if (emojiNode) {
+            emojiNode.remove();
+            emojiNode = null;
+        }
+    }
+
+    function onDocClick(event) {
+        if (emojiNode && !emojiNode.contains(event.target)) closeEmoji();
+    }
+
+    function onDocKey(event) {
+        if (event.key === 'Escape' && emojiNode) {
+            event.stopPropagation();
+            closeEmoji();
+        }
+    }
+
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onDocKey);
 
     if (replyTarget) {
         wrap.appendChild(el('div', { className: 'messenger-reply-banner' }, [
@@ -68,10 +79,10 @@ export function createMessengerComposer({
             event.target.value = '';
             if (!file) return;
             try {
-                const dataUrl = await compressFileToDataUrl(file);
+                const dataUrl = await compressImageFile(file);
                 onSend({ image: dataUrl, replyToId: replyTarget?.id || null });
-            } catch {
-                showToast('Could not attach image file.');
+            } catch (err) {
+                showToast(err.message || 'Could not attach image file.');
             }
         },
     });
@@ -91,6 +102,7 @@ export function createMessengerComposer({
 
     const textInput = el('input', {
         type: 'text',
+        dataset: { focusKey: `msg-composer-${thread.id}` },
         placeholder: 'Aa',
         'aria-label': 'Type a message',
     });
@@ -102,8 +114,16 @@ export function createMessengerComposer({
         title: 'Voice note',
     }, iconSvg('mic', { size: 17 }));
 
+    function releaseStream() {
+        if (recStream) {
+            for (const t of recStream.getTracks()) t.stop();
+            recStream = null;
+        }
+    }
+
     function stopRecording(sendIt) {
         clearInterval(recTimer);
+        recTimer = null;
         const duration = Math.max(1, recSeconds);
         recording = false;
         voiceBtn.classList.remove('active');
@@ -111,26 +131,26 @@ export function createMessengerComposer({
         textInput.placeholder = 'Aa';
 
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-            mediaRecorder.onstop = () => {
-                let audioUrl = '';
-                if (sendIt && recChunks.length) {
-                    const blob = new Blob(recChunks, { type: 'audio/webm' });
-                    audioUrl = URL.createObjectURL(blob);
-                }
-                if (recStream) {
-                    for (const t of recStream.getTracks()) t.stop();
-                    recStream = null;
-                }
-                if (sendIt) onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null });
-            };
-            mediaRecorder.stop();
+            const rec = mediaRecorder;
             mediaRecorder = null;
+            rec.onstop = async () => {
+                let audioUrl = '';
+                if (sendIt && !disposed && recChunks.length) {
+                    const blob = new Blob(recChunks, { type: 'audio/webm' });
+                    audioUrl = await blobToDataUrl(blob);
+                }
+                releaseStream();
+                if (sendIt && !disposed) {
+                    onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null });
+                }
+            };
+            rec.stop();
         } else {
-            if (recStream) {
-                for (const t of recStream.getTracks()) t.stop();
-                recStream = null;
+            mediaRecorder = null;
+            releaseStream();
+            if (sendIt && !disposed) {
+                onSend({ voice: { durationSec: duration, audioUrl: '' }, replyToId: replyTarget?.id || null });
             }
-            if (sendIt) onSend({ voice: { durationSec: duration, audioUrl: '' }, replyToId: replyTarget?.id || null });
         }
     }
 
@@ -146,9 +166,19 @@ export function createMessengerComposer({
         voiceBtn.setAttribute('aria-label', 'Stop and send voice note');
         textInput.placeholder = 'Recording voice note (0:00) — click mic to send...';
 
+        recTimer = setInterval(() => {
+            recSeconds += 1;
+            textInput.placeholder = `Recording voice note (0:${String(recSeconds).padStart(2, '0')}) — click mic to send...`;
+        }, 1000);
+
         try {
             if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
-                recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (disposed || !recording) {
+                    for (const t of acquired.getTracks()) t.stop();
+                    return;
+                }
+                recStream = acquired;
                 mediaRecorder = new MediaRecorder(recStream);
                 mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
                 mediaRecorder.start();
@@ -156,11 +186,6 @@ export function createMessengerComposer({
         } catch {
             // Automatic fallback to simulated voice note recording
         }
-
-        recTimer = setInterval(() => {
-            recSeconds += 1;
-            textInput.placeholder = `Recording voice note (0:${String(recSeconds).padStart(2, '0')}) — click mic to send...`;
-        }, 1000);
     });
 
     const bar = el('form', {
@@ -195,17 +220,13 @@ export function createMessengerComposer({
             'aria-label': 'Insert emoji',
             onClick: (event) => {
                 event.stopPropagation();
-                if (emojiOpen && emojiNode) {
-                    emojiNode.remove();
-                    emojiNode = null;
-                    emojiOpen = false;
-                } else {
+                if (emojiNode) closeEmoji();
+                else {
                     emojiNode = createEmojiPopover((em) => {
                         textInput.value += em;
                         textInput.focus();
                     });
                     bar.appendChild(emojiNode);
-                    emojiOpen = true;
                 }
             },
         }, iconSvg('smile', { size: 17, color: 'var(--chat-accent)' })),
@@ -223,5 +244,19 @@ export function createMessengerComposer({
     ]);
 
     wrap.appendChild(bar);
-    return wrap;
+
+    return {
+        node: wrap,
+        cleanup: () => {
+            disposed = true;
+            closeEmoji();
+            document.removeEventListener('click', onDocClick);
+            document.removeEventListener('keydown', onDocKey);
+            if (recording) stopRecording(false);
+            else {
+                clearInterval(recTimer);
+                releaseStream();
+            }
+        },
+    };
 }

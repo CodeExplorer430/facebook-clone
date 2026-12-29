@@ -120,11 +120,11 @@
     }
 
     .search-shell {
-        width: 148px;
+        width: min(140px, calc(100vw - 230px));
     }
 
     .search-shell.expanded {
-        width: 190px;
+        width: min(172px, calc(100vw - 210px));
     }
 
     .search-dropdown {

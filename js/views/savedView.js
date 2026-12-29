@@ -6,6 +6,7 @@ import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { showToast } from '../components/modals.js';
 
 let savedFilter = 'all';
@@ -18,8 +19,9 @@ function resolveSaved(item, state) {
         return {
             title: post.text.slice(0, 90) || 'Saved Post',
             sub: `Post by ${author?.name || 'Facebook User'} · Saved ${formatRelativeTime(item.savedAt)}`,
-            image: post.image || author?.avatar || './images/avatars/user1.jpg',
-            route: 'feed',
+            image: post.image || post.images?.[0] || author?.avatar || './images/avatars/user1.jpg',
+            route: 'post',
+            param: post.id,
         };
     }
     if (item.type === 'video') {
@@ -30,6 +32,7 @@ function resolveSaved(item, state) {
             sub: `Video · ${vid.views} · Saved ${formatRelativeTime(item.savedAt)}`,
             image: vid.thumbnail || './images/watch/ramen.jpg',
             route: 'watch',
+            param: vid.id,
         };
     }
     if (item.type === 'marketplace') {
@@ -40,6 +43,7 @@ function resolveSaved(item, state) {
             sub: `Marketplace · ${mkt.location}`,
             image: mkt.image,
             route: 'marketplace',
+            param: mkt.id,
         };
     }
     return null;
@@ -64,7 +68,7 @@ export function renderSavedView() {
             className: `side-item${savedFilter === tab.id ? ' active' : ''}`,
             onClick: () => {
                 savedFilter = tab.id;
-                store.setTheme(state.theme);
+                requestViewRender();
             },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('saved', { size: 18 })),
@@ -82,7 +86,7 @@ export function renderSavedView() {
                     el('button', {
                         type: 'button',
                         className: 'btn btn-primary',
-                        onClick: () => navigateTo(data.route),
+                        onClick: () => navigateTo(data.route, data.param),
                     }, 'Open'),
                     el('button', {
                         type: 'button',

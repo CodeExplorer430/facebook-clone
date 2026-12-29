@@ -1,18 +1,18 @@
 /**
  * Complete Messenger domain actions: 1-on-1 & Group Chats, message reactions,
  * reply/quote, forward, edit, unsend, photo/file/voice attachments, themes,
- * nicknames, mute, archive, read/unread, delete, block, and simulated replies.
+ * nicknames, rename/leave group, mute, archive, read/unread, delete, block, and simulated replies.
  */
 
-import { isSafeImageUrl } from '../utils/dom.js';
+import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { uid } from './socialActions.js';
 
 export const CHAT_THEMES = [
     { key: 'classic', label: 'Classic Blue', accent: '#0866ff' },
     { key: 'berry', label: 'Berry Sunset', accent: '#d62976' },
-    { key: 'emerald', label: 'Emerald Mint', accent: '#0d9488' },
+    { key: 'emerald', label: 'Emerald Mint', accent: '#0f766e' },
     { key: 'violet', label: 'Midnight Violet', accent: '#7c3aed' },
-    { key: 'amber', label: 'Warm Amber', accent: '#d97706' },
+    { key: 'amber', label: 'Warm Amber', accent: '#b45309' },
 ];
 
 const AUTO_REPLIES = [
@@ -24,7 +24,7 @@ const AUTO_REPLIES = [
 
 function ensureThread(s, threadId) {
     if (s.threads[threadId]) return s.threads[threadId];
-    if (!s.users[threadId]) return null;
+    if (!s.users[threadId] || threadId === s.currentUserId) return null;
     s.threads[threadId] = {
         id: threadId,
         userId: threadId,
@@ -43,7 +43,54 @@ function ensureThread(s, threadId) {
     return s.threads[threadId];
 }
 
-export function createMessengerActions(getState, commit) {
+export function createMessengerActions(getState, commit, meta = {}) {
+    function sendMessageInternal(threadId, payload) {
+        const current = getState();
+        if (threadId === current.currentUserId) return { ok: false };
+        if (!current.threads[threadId] && !current.users[threadId]) return { ok: false };
+        const existingThread = current.threads[threadId];
+        if (existingThread && !existingThread.isGroup && (current.blockedUserIds || []).includes(existingThread.userId)) {
+            return { ok: false, error: 'Unblock this person to send messages.' };
+        }
+        const normalized = typeof payload === 'string' ? { text: payload } : (payload || {});
+        const text = String(normalized.text || '').trim().slice(0, 600);
+        const image = isSafeImageUrl(normalized.image) ? normalized.image.trim() : '';
+        const file = normalized.file && normalized.file.name
+            ? { name: String(normalized.file.name).slice(0, 80), size: String(normalized.file.size || '12 KB') }
+            : null;
+        const rawAudio = normalized.voice?.audioUrl || '';
+        const voice = normalized.voice && normalized.voice.durationSec
+            ? {
+                durationSec: Math.max(1, Math.min(600, Number(normalized.voice.durationSec))),
+                audioUrl: isSafeAudioUrl(rawAudio) ? rawAudio.trim() : '',
+            }
+            : null;
+        if (!text && !image && !file && !voice) return { ok: false };
+
+        const msg = {
+            id: uid('msg'),
+            from: current.currentUserId,
+            text,
+            image,
+            file,
+            voice,
+            replyToId: normalized.replyToId || null,
+            reactions: {},
+            edited: false,
+            unsent: false,
+            createdAt: Date.now(),
+        };
+
+        commit((s) => {
+            const thread = ensureThread(s, threadId);
+            if (!thread) return;
+            thread.archived = false;
+            thread.messages.push(msg);
+            thread.seenBy = thread.participants.filter((id) => id !== s.currentUserId);
+        });
+        return { ok: true, message: msg };
+    }
+
     return {
         openChat(threadId) {
             const current = getState();
@@ -77,6 +124,8 @@ export function createMessengerActions(getState, commit) {
         },
 
         markThreadRead(threadId) {
+            const current = getState().threads[threadId];
+            if (current && current.unread === 0) return;
             commit((s) => {
                 const thread = ensureThread(s, threadId);
                 if (thread) thread.unread = 0;
@@ -90,43 +139,7 @@ export function createMessengerActions(getState, commit) {
             });
         },
 
-        sendMessage(threadId, payload) {
-            const current = getState();
-            if (!current.threads[threadId] && !current.users[threadId]) return { ok: false };
-            const normalized = typeof payload === 'string' ? { text: payload } : (payload || {});
-            const text = String(normalized.text || '').trim().slice(0, 600);
-            const image = isSafeImageUrl(normalized.image) ? normalized.image.trim() : '';
-            const file = normalized.file && normalized.file.name
-                ? { name: String(normalized.file.name).slice(0, 80), size: String(normalized.file.size || '12 KB') }
-                : null;
-            const voice = normalized.voice && normalized.voice.durationSec
-                ? { durationSec: Math.max(1, Number(normalized.voice.durationSec)), audioUrl: normalized.voice.audioUrl || '' }
-                : null;
-            if (!text && !image && !file && !voice) return { ok: false };
-
-            const msg = {
-                id: uid('msg'),
-                from: current.currentUserId,
-                text,
-                image,
-                file,
-                voice,
-                replyToId: normalized.replyToId || null,
-                reactions: {},
-                edited: false,
-                unsent: false,
-                createdAt: Date.now(),
-            };
-
-            commit((s) => {
-                const thread = ensureThread(s, threadId);
-                if (!thread) return;
-                thread.archived = false;
-                thread.messages.push(msg);
-                thread.seenBy = thread.participants.filter((id) => id !== s.currentUserId);
-            });
-            return { ok: true, message: msg };
-        },
+        sendMessage: sendMessageInternal,
 
         reactToMessage(threadId, messageId, emoji) {
             commit((s) => {
@@ -143,7 +156,7 @@ export function createMessengerActions(getState, commit) {
 
         editMessage(threadId, messageId, nextText) {
             const trimmed = String(nextText || '').trim().slice(0, 600);
-            if (!trimmed) return { ok: false };
+            if (!trimmed) return { ok: false, error: 'Message text cannot be empty.' };
             let updated = false;
             commit((s) => {
                 const msg = s.threads[threadId]?.messages.find(
@@ -175,10 +188,11 @@ export function createMessengerActions(getState, commit) {
         forwardMessage(fromThreadId, messageId, targetThreadId) {
             const src = getState().threads[fromThreadId]?.messages.find((m) => m.id === messageId);
             if (!src || src.unsent) return { ok: false };
-            return this.sendMessage(targetThreadId, {
+            return sendMessageInternal(targetThreadId, {
                 text: src.text ? `Forwarded: ${src.text}` : '',
                 image: src.image || '',
                 file: src.file || null,
+                voice: src.voice ? { ...src.voice } : null,
             });
         },
 
@@ -219,6 +233,26 @@ export function createMessengerActions(getState, commit) {
                 };
             });
             return { ok: true, threadId: id };
+        },
+
+        renameGroupChat(threadId, nextName) {
+            const clean = String(nextName || '').trim().slice(0, 60);
+            if (!clean) return { ok: false };
+            commit((s) => {
+                const thread = s.threads[threadId];
+                if (thread && thread.isGroup) thread.name = clean;
+            });
+            return { ok: true };
+        },
+
+        leaveGroupChat(threadId) {
+            commit((s) => {
+                const thread = s.threads[threadId];
+                if (!thread || !thread.isGroup) return;
+                delete s.threads[threadId];
+                s.openChats = s.openChats.filter((id) => id !== threadId);
+                s.minimizedChats = s.minimizedChats.filter((id) => id !== threadId);
+            });
         },
 
         setChatTheme(threadId, themeKey) {
@@ -262,6 +296,7 @@ export function createMessengerActions(getState, commit) {
                 thread.archived = !thread.archived;
                 if (thread.archived) {
                     s.openChats = s.openChats.filter((id) => id !== threadId);
+                    s.minimizedChats = s.minimizedChats.filter((id) => id !== threadId);
                 }
             });
         },
@@ -275,17 +310,23 @@ export function createMessengerActions(getState, commit) {
         },
 
         toggleBlockUser(userId) {
+            if (!getState().users[userId] || userId === getState().currentUserId) return;
             commit((s) => {
                 if (!Array.isArray(s.blockedUserIds)) s.blockedUserIds = [];
                 if (s.blockedUserIds.includes(userId)) {
                     s.blockedUserIds = s.blockedUserIds.filter((id) => id !== userId);
                 } else {
                     s.blockedUserIds.push(userId);
+                    s.openChats = s.openChats.filter((id) => id !== userId);
+                    s.minimizedChats = s.minimizedChats.filter((id) => id !== userId);
                 }
             });
         },
 
-        receiveSimulatedReply(threadId) {
+        receiveSimulatedReply(threadId, expectedGeneration = null) {
+            if (expectedGeneration !== null && meta.getResetGeneration && expectedGeneration !== meta.getResetGeneration()) {
+                return;
+            }
             const current = getState();
             const thread = current.threads[threadId];
             if (!thread) return;
@@ -296,6 +337,7 @@ export function createMessengerActions(getState, commit) {
             if ((current.blockedUserIds || []).includes(responderId)) return;
 
             const index = thread.messages.length % AUTO_REPLIES.length;
+            const isViewingNow = current.openChats.includes(threadId) || meta.getActiveMessengerThreadId?.() === threadId;
             commit((s) => {
                 const t = s.threads[threadId];
                 if (!t) return;
@@ -306,7 +348,7 @@ export function createMessengerActions(getState, commit) {
                     reactions: {},
                     createdAt: Date.now(),
                 });
-                if (!s.openChats.includes(threadId)) t.unread += 1;
+                if (!isViewingNow) t.unread += 1;
             });
         },
     };

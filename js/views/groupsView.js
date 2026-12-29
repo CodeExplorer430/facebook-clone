@@ -5,6 +5,7 @@
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el } from '../utils/dom.js';
+import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderPostCard } from '../components/postCard.js';
 import { openPostComposerModal } from '../components/postComposer.js';
@@ -58,9 +59,13 @@ export function renderGroupsView(groupId = null) {
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Groups navigation' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Groups'),
-        el('button', { type: 'button', id: 'create-group-btn', className: 'btn btn-primary btn-block', style: 'margin-bottom:12px;', onClick: openCreateGroupModal }, [
-            iconSvg('plus', { size: 17, color: '#fff' }), 'Create new group',
-        ]),
+        el('button', {
+            type: 'button',
+            id: 'open-create-group-btn',
+            className: 'btn btn-primary btn-block',
+            style: 'margin-bottom:12px;',
+            onClick: openCreateGroupModal,
+        }, '+ Create new group'),
         ...[
             { id: 'feed', label: 'Your feed' },
             { id: 'discover', label: 'Discover' },
@@ -68,14 +73,14 @@ export function renderGroupsView(groupId = null) {
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${groupsTab === tab.id ? ' active' : ''}`,
-            onClick: () => { groupsTab = tab.id; store.setTheme(state.theme); },
+            onClick: () => { groupsTab = tab.id; requestViewRender(); },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('groups', { size: 18 })), el('span', {}, tab.label)])),
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Groups you\'ve joined'),
         ...joinedGroups.map((grp) => el('a', { href: `#/groups/${grp.id}`, className: 'side-item' }, [
             el('img', { src: grp.avatar, alt: grp.name, style: 'width:36px;height:36px;border-radius:8px;object-fit:cover;' }),
             el('div', { style: 'min-width:0;' }, [
-                el('div', { style: 'font-size:14px;font-weight:600;' }, grp.name),
+                el('div', { style: 'font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, grp.name),
                 el('div', { className: 'search-result-meta' }, grp.members),
             ]),
         ])),
@@ -83,10 +88,10 @@ export function renderGroupsView(groupId = null) {
 
     let content;
     if (groupsTab === 'feed') {
-        content = el('div', { className: 'feed-column' }, [
-            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;' }, [
-                el('h2', { style: 'font-size:20px;' }, 'Recent Activity in Your Groups'),
-                joinedGroups[0] ? el('button', { type: 'button', className: 'btn btn-primary', onClick: () => openPostComposerModal({ groupId: joinedGroups[0].id }) }, [iconSvg('plus', { size: 16, color: '#fff' }), 'Post in Group']) : null,
+        content = el('div', { style: 'max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:16px;' }, [
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
+                el('h2', { style: 'font-size:20px;' }, 'Recent Activity from Your Groups'),
+                joinedGroups[0] ? el('button', { type: 'button', className: 'btn btn-primary', onClick: () => openPostComposerModal({ groupId: joinedGroups[0].id }) }, 'Create Group Post') : null,
             ]),
             groupPosts.length ? groupPosts.map((p) => renderPostCard(p)) : el('div', { className: 'card empty-state' }, 'Join a group or publish a post to see group activity.'),
         ]);
@@ -106,7 +111,11 @@ export function renderGroupsView(groupId = null) {
                     el('button', {
                         type: 'button',
                         className: `btn ${grp.joined ? 'btn-secondary' : 'btn-primary'}`,
-                        onClick: () => { store.toggleJoinGroup(grp.id); showToast(grp.joined ? `Left ${grp.name}.` : `Joined ${grp.name}!`); },
+                        onClick: () => {
+                            const wasJoined = Boolean(grp.joined);
+                            store.toggleJoinGroup(grp.id);
+                            showToast(wasJoined ? `Left ${grp.name}.` : `Joined ${grp.name}!`);
+                        },
                     }, grp.joined ? 'Joined' : 'Join group'),
                 ]),
             ])),

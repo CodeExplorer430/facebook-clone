@@ -17,11 +17,20 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 3 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 4 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 4);
+    assert.equal(s2.getState().schemaVersion, 5);
     assert.ok(s2.getState().posts.length >= 8);
     assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
+
+    // Partial storage with current schemaVersion backfills missing arrays/settings cleanly
+    const partial = createMemoryStorage({
+        [STORAGE_KEY]: JSON.stringify({ schemaVersion: 5, currentUserId: 'user1', users: { user1: { id: 'user1', name: 'Test' } }, posts: [] }),
+    });
+    const s3 = createStore(partial);
+    assert.ok(Array.isArray(s3.getState().blockedUserIds));
+    assert.ok(Array.isArray(s3.getState().events));
+    assert.equal(s3.getState().settings.defaultPrivacy, 'public');
 });
 
 test('seed media assets are unique and context-matched with zero duplicates per section', () => {
@@ -85,9 +94,11 @@ test('post CRUD enforces non-empty content, ownership, XSS preservation as plain
     s.deletePost('post-1');
     assert.equal(s.getState().posts.length, countBefore);
 
-    // Own post can be edited and deleted
+    // Own post can be edited (including photo-only edit) and deleted
     assert.equal(s.editPost(created.post.id, { text: 'Updated text' }).ok, true);
     assert.equal(s.getState().posts[0].text, 'Updated text');
+    assert.equal(s.editPost(created.post.id, { text: '', image: './images/stories/story1.jpg' }).ok, true);
+    assert.equal(s.getState().posts[0].image, './images/stories/story1.jpg');
     s.deletePost(created.post.id);
     assert.equal(s.getState().posts.length, countBefore - 1);
 });
@@ -121,6 +132,11 @@ test('comments, nested replies, friendship state machine, messenger, and reset w
     const newComment = post.comments[post.comments.length - 1];
     s.addReply('post-1', newComment.id, 'Nested reply works');
     assert.equal(newComment.replies.length, 1);
+    const replyId = newComment.replies[0].id;
+    s.toggleReplyLike('post-1', newComment.id, replyId);
+    assert.equal(newComment.replies[0].likes, 1);
+    s.deleteReply('post-1', newComment.id, replyId);
+    assert.equal(newComment.replies.length, 0);
 
     // Friendship transitions
     assert.equal(s.getState().friendships.user5, 'incoming');
@@ -139,6 +155,10 @@ test('comments, nested replies, friendship state machine, messenger, and reset w
     s.sendMessage('user2', 'Hello Sarah!');
     s.receiveSimulatedReply('user2');
     assert.ok(s.getState().threads.user2.messages.length >= 3);
+
+    // Reject invalid prices
+    assert.equal(s.createListing({ title: 'Bad Price', price: Infinity, category: 'Home', location: 'Makati' }).ok, false);
+    assert.equal(s.createListing({ title: 'Neg Price', price: -10, category: 'Home', location: 'Makati' }).ok, false);
 
     // Marketplace listing with condition & data:image upload + Gaming stream follow/chat
     const listingRes = s.createListing({

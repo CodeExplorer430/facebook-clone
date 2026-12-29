@@ -128,7 +128,7 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-popover);
     padding: 6px;
-    z-index: var(--z-popover);
+    z-index: 40;
 }
 
 .post-body {
@@ -253,12 +253,20 @@
 }
 
 .post-action-btn.reacted-like { color: #0866ff; }
-.post-action-btn.reacted-love { color: #f33e58; }
+.post-action-btn.reacted-love { color: #c41838; }
 .post-action-btn.reacted-care,
 .post-action-btn.reacted-haha,
 .post-action-btn.reacted-wow,
-.post-action-btn.reacted-sad { color: #f7b125; }
-.post-action-btn.reacted-angry { color: #e9710f; }
+.post-action-btn.reacted-sad { color: #9a6700; }
+.post-action-btn.reacted-angry { color: #b84a00; }
+
+[data-theme="dark"] .post-action-btn.reacted-like { color: #6ab0ff; }
+[data-theme="dark"] .post-action-btn.reacted-love { color: #ff6b81; }
+[data-theme="dark"] .post-action-btn.reacted-care,
+[data-theme="dark"] .post-action-btn.reacted-haha,
+[data-theme="dark"] .post-action-btn.reacted-wow,
+[data-theme="dark"] .post-action-btn.reacted-sad { color: #ffd166; }
+[data-theme="dark"] .post-action-btn.reacted-angry { color: #ff9f43; }
 
 /* 7-Reaction Floating Dock with Zero-Gap Hover Bridge */
 .reaction-dock {
@@ -266,6 +274,7 @@
     left: 0;
     bottom: 100%;
     margin-bottom: 4px;
+    max-width: calc(100vw - 24px);
     display: flex;
     align-items: center;
     gap: 4px;
@@ -274,7 +283,7 @@
     background: var(--bg-surface);
     box-shadow: var(--shadow-popover);
     border: 1px solid var(--border-subtle);
-    z-index: var(--z-popover);
+    z-index: 40;
     opacity: 0;
     pointer-events: none;
     transform: translateY(6px) scale(0.95);
@@ -323,6 +332,7 @@
     padding: 2px 7px;
     border-radius: var(--radius-pill);
     background: #1c1e21;
+    border: 1px solid rgba(255, 255, 255, 0.16);
     color: #fff;
     font-size: 11px;
     font-weight: 600;

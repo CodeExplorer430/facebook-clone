@@ -1,10 +1,11 @@
 /**
- * Persistent Facebook top header, mobile bottom nav, global live search, and 4 header popovers.
+ * Persistent Facebook top header, mobile bottom nav, accessible live search, and 4 header popovers.
  */
 
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, clear } from '../utils/dom.js';
+import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderSearchDropdown } from './headerSearch.js';
 import { renderHeaderPopover } from './headerPopovers.js';
@@ -25,11 +26,16 @@ export function closePopovers() {
     activePopover = null;
     const root = document.getElementById('popover-root');
     if (root) clear(root);
-    document.querySelectorAll('.header-right .icon-btn').forEach((btn) => btn.classList.remove('active'));
+    document.querySelectorAll('.header-right .icon-btn').forEach((btn) => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-expanded', 'false');
+    });
 }
 
 function showActivePopover() {
+    const snap = captureFocusState();
     renderHeaderPopover(activePopover, closePopovers, showActivePopover);
+    restoreFocusState(snap);
 }
 
 function togglePopover(name) {
@@ -47,34 +53,80 @@ export function renderHeader(routeName = currentRouteName) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
     const unreadNotifs = state.notifications.filter((n) => !n.read).length;
-    const unreadMsgs = Object.values(state.threads).reduce((sum, t) => sum + (t.archived ? 0 : (t.unread || 0)), 0);
+    const unreadMsgs = Object.values(state.threads).reduce(
+        (sum, t) => sum + (t.archived || t.muted ? 0 : (t.unread || 0)),
+        0
+    );
 
     clear(header);
 
-    const searchDropdown = el('div', { className: 'search-dropdown hidden', role: 'listbox', 'aria-label': 'Search suggestions' });
+    const searchDropdown = el('div', {
+        id: 'global-search-listbox',
+        className: 'search-dropdown hidden',
+        role: 'listbox',
+        'aria-label': 'Search suggestions',
+    });
     const searchShell = el('div', { className: 'search-shell' });
+    let activeOptionIdx = -1;
+
+    function closeSearchDropdown() {
+        searchDropdown.classList.add('hidden');
+        searchShell.classList.remove('expanded');
+        searchInput.setAttribute('aria-expanded', 'false');
+        activeOptionIdx = -1;
+    }
+
+    function openSearchDropdown() {
+        searchShell.classList.add('expanded');
+        renderSearchDropdown(searchDropdown, searchQuery, closeSearchDropdown);
+        searchDropdown.classList.remove('hidden');
+        searchInput.setAttribute('aria-expanded', 'true');
+        activeOptionIdx = -1;
+    }
+
     const searchInput = el('input', {
         id: 'global-search-input',
         type: 'search',
+        role: 'combobox',
+        'aria-autocomplete': 'list',
+        'aria-expanded': 'false',
+        'aria-controls': 'global-search-listbox',
         placeholder: 'Search Facebook',
         value: searchQuery,
         'aria-label': 'Search Facebook',
-        onFocus: () => {
-            searchShell.classList.add('expanded');
-            renderSearchDropdown(searchDropdown, searchQuery);
-            searchDropdown.classList.remove('hidden');
-        },
+        onFocus: () => openSearchDropdown(),
         onInput: (event) => {
             searchQuery = event.target.value;
-            renderSearchDropdown(searchDropdown, searchQuery);
-            searchDropdown.classList.remove('hidden');
+            openSearchDropdown();
         },
         onKeydown: (event) => {
+            const options = Array.from(searchDropdown.querySelectorAll('[role="option"]'));
+            if (event.key === 'Escape') {
+                closeSearchDropdown();
+                searchInput.blur();
+                return;
+            }
+            if (event.key === 'ArrowDown' && options.length) {
+                event.preventDefault();
+                activeOptionIdx = (activeOptionIdx + 1) % options.length;
+                options.forEach((opt, i) => opt.classList.toggle('active', i === activeOptionIdx));
+                return;
+            }
+            if (event.key === 'ArrowUp' && options.length) {
+                event.preventDefault();
+                activeOptionIdx = (activeOptionIdx - 1 + options.length) % options.length;
+                options.forEach((opt, i) => opt.classList.toggle('active', i === activeOptionIdx));
+                return;
+            }
             if (event.key === 'Enter') {
+                if (activeOptionIdx >= 0 && options[activeOptionIdx]) {
+                    event.preventDefault();
+                    options[activeOptionIdx].click();
+                    return;
+                }
                 const q = searchInput.value.trim();
                 if (q) store.addRecentSearch(q);
-                searchDropdown.classList.add('hidden');
-                searchShell.classList.remove('expanded');
+                closeSearchDropdown();
                 navigateTo('search', q || null);
             }
         },
@@ -107,14 +159,14 @@ export function renderHeader(routeName = currentRouteName) {
             className: `icon-btn${activePopover === 'menu' ? ' active' : ''}`,
             'aria-label': 'Menu',
             'aria-expanded': String(activePopover === 'menu'),
-            onClick: () => togglePopover('menu'),
+            onClick: (e) => { e.stopPropagation(); togglePopover('menu'); },
         }, iconSvg('menuGrid', { size: 19 })),
         el('button', {
             type: 'button',
             className: `icon-btn${activePopover === 'messenger' ? ' active' : ''}`,
             'aria-label': unreadMsgs ? `Messenger, ${unreadMsgs} unread` : 'Messenger',
             'aria-expanded': String(activePopover === 'messenger'),
-            onClick: () => togglePopover('messenger'),
+            onClick: (e) => { e.stopPropagation(); togglePopover('messenger'); },
         }, [
             iconSvg('messenger', { size: 19 }),
             unreadMsgs > 0 ? el('span', { className: 'badge-count' }, String(unreadMsgs)) : null,
@@ -124,7 +176,7 @@ export function renderHeader(routeName = currentRouteName) {
             className: `icon-btn${activePopover === 'notifications' ? ' active' : ''}`,
             'aria-label': unreadNotifs ? `Notifications, ${unreadNotifs} unread` : 'Notifications',
             'aria-expanded': String(activePopover === 'notifications'),
-            onClick: () => togglePopover('notifications'),
+            onClick: (e) => { e.stopPropagation(); togglePopover('notifications'); },
         }, [
             iconSvg('bell', { size: 19 }),
             unreadNotifs > 0 ? el('span', { className: 'badge-count', id: 'notification-badge' }, String(unreadNotifs)) : null,
@@ -135,7 +187,7 @@ export function renderHeader(routeName = currentRouteName) {
             className: `icon-btn account-avatar-btn${activePopover === 'account' ? ' active' : ''}`,
             'aria-label': 'Account controls and settings',
             'aria-expanded': String(activePopover === 'account'),
-            onClick: () => togglePopover('account'),
+            onClick: (e) => { e.stopPropagation(); togglePopover('account'); },
         }, [
             el('img', { src: me.avatar, alt: `${me.name} account menu` }),
         ]),
@@ -160,15 +212,18 @@ export function renderHeader(routeName = currentRouteName) {
 
 export function bindHeaderGlobalDismiss() {
     document.addEventListener('click', (event) => {
-        const target = event.target;
-        if (activePopover && !target.closest('#popover-root') && !target.closest('.header-right')) {
+        const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+        const inPopover = path.some((n) => n?.id === 'popover-root' || n?.classList?.contains?.('header-right'));
+        if (activePopover && !inPopover) {
             closePopovers();
         }
         const dropdown = document.querySelector('.search-dropdown');
         const shell = document.querySelector('.search-shell');
-        if (dropdown && shell && !shell.contains(target)) {
+        const inSearch = shell && (path.includes(shell) || shell.contains(event.target));
+        if (dropdown && shell && !inSearch) {
             dropdown.classList.add('hidden');
             shell.classList.remove('expanded');
+            document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'false');
         }
     });
 }

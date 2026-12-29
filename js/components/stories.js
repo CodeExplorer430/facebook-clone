@@ -1,12 +1,13 @@
 /**
- * Stories horizontal rail, Photo/Text Create Story modal, and full-screen Story Viewer
- * with 7-reaction emoji bar, viewer counts, and delete own story.
+ * Stories horizontal rail, Photo/Text Create Story modal (with live gradient preview),
+ * and leak-proof full-screen Story Viewer with keyboard controls, pause-on-type/hold,
+ * 7-reaction emoji bar, viewer counts, and delete own story.
  */
 
 import { store } from '../state/store.js';
 import { el, clear, avatarEl, formatRelativeTime, trapFocus } from '../utils/dom.js';
 import { iconSvg, REACTIONS } from '../utils/icons.js';
-import { openModal, closeModal, showToast } from './modals.js';
+import { openModal, closeModal, registerModalCleanup, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 
 export function openCreateStoryModal() {
@@ -20,16 +21,24 @@ export function openCreateStoryModal() {
         inputId: 'story-photo-file-input',
     });
 
+    const textPreview = el('div', {
+        className: `story-text-preview ${bgPreset}`,
+    }, 'Start typing to preview your Text Story...');
+
     const captionInput = el('input', {
         type: 'text',
         className: 'field-input',
         maxlength: '160',
         placeholder: 'Write your story caption or text...',
         'aria-label': 'Story text',
+        onInput: () => {
+            textPreview.textContent = captionInput.value.trim() || 'Start typing to preview your Text Story...';
+        },
     });
 
     const photoSection = el('div', {}, uploader.node);
-    const textSection = el('div', { className: 'hidden' }, [
+    const textSection = el('div', { className: 'hidden', style: 'display:flex;flex-direction:column;gap:8px;' }, [
+        textPreview,
         el('div', { className: 'field-label' }, 'Choose background gradient'),
         el('div', { className: 'preset-swatches' }, ['bg-preset-blue', 'bg-preset-sunset', 'bg-preset-violet', 'bg-preset-emerald', 'bg-preset-midnight'].map((p) =>
             el('button', {
@@ -38,6 +47,7 @@ export function openCreateStoryModal() {
                 'aria-label': `Select ${p}`,
                 onClick: (event) => {
                     bgPreset = p;
+                    textPreview.className = `story-text-preview ${bgPreset}`;
                     for (const b of event.currentTarget.parentElement.querySelectorAll('button')) b.classList.remove('active');
                     event.currentTarget.classList.add('active');
                 },
@@ -95,17 +105,49 @@ export function openStoryViewer(startStoryIndex) {
     let storyIdx = startStoryIndex;
     let slideIdx = 0;
     let paused = false;
+    let typingPause = false;
+    let holdingPause = false;
+    let closed = false;
     let progress = 0;
     let timer = null;
     let releaseTrap = null;
 
-    function stopViewer() {
+    function onViewerKey(event) {
+        if (closed) return;
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (event.key === 'ArrowRight') { event.preventDefault(); advance(1); }
+        else if (event.key === 'ArrowLeft') { event.preventDefault(); advance(-1); }
+        else if (event.key === ' ') { event.preventDefault(); paused = !paused; updatePauseBtn(); }
+    }
+
+    function teardownViewer() {
+        if (closed) return;
+        closed = true;
         clearInterval(timer);
-        if (releaseTrap) releaseTrap();
+        timer = null;
+        document.removeEventListener('keydown', onViewerKey);
+        if (releaseTrap) { releaseTrap(); releaseTrap = null; }
         clear(root);
     }
 
+    function stopViewer() {
+        closeModal();
+    }
+
+    document.addEventListener('keydown', onViewerKey);
+    registerModalCleanup(teardownViewer);
+
+    let pauseBtnRef = null;
+    function updatePauseBtn() {
+        if (!pauseBtnRef) return;
+        clear(pauseBtnRef);
+        pauseBtnRef.appendChild(iconSvg(paused ? 'play' : 'pause', { size: 16 }));
+        pauseBtnRef.setAttribute('aria-label', paused ? 'Resume story' : 'Pause story');
+    }
+
     function advance(step) {
+        if (closed) return;
         const stories = store.getState().stories;
         const current = stories[storyIdx];
         if (!current) { stopViewer(); return; }
@@ -124,11 +166,12 @@ export function openStoryViewer(startStoryIndex) {
     }
 
     function renderSlide() {
+        if (closed) return;
         clear(root);
         const latest = store.getState();
         const story = latest.stories[storyIdx];
         if (!story) { stopViewer(); return; }
-        store.markStoryViewed(story.id);
+        if (!story.viewed) store.markStoryViewed(story.id);
         const author = latest.users[story.authorId] || latest.users[latest.currentUserId];
         const isOwn = story.authorId === latest.currentUserId;
         const slide = story.slides[slideIdx] || story.slides[0];
@@ -139,7 +182,27 @@ export function openStoryViewer(startStoryIndex) {
             return el('div', { className: 'story-progress-track' }, fill);
         });
 
-        const replyInput = el('input', { type: 'text', placeholder: `Reply to ${author.name}...`, 'aria-label': `Reply to ${author.name}'s story` });
+        const replyInput = el('input', {
+            type: 'text',
+            placeholder: `Reply to ${author.name}...`,
+            'aria-label': `Reply to ${author.name}'s story`,
+            onFocus: () => { typingPause = true; },
+            onBlur: () => { typingPause = false; },
+        });
+
+        pauseBtnRef = el('button', {
+            type: 'button',
+            className: 'icon-btn icon-btn-sm',
+            'aria-label': paused ? 'Resume story' : 'Pause story',
+            onClick: () => { paused = !paused; updatePauseBtn(); },
+        }, iconSvg(paused ? 'play' : 'pause', { size: 16 }));
+
+        const mediaNode = slide.bgPreset
+            ? el('div', { className: `story-text-canvas ${slide.bgPreset}` }, slide.caption)
+            : el('img', { src: slide.image, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' });
+        mediaNode.addEventListener('pointerdown', () => { holdingPause = true; });
+        mediaNode.addEventListener('pointerup', () => { holdingPause = false; });
+        mediaNode.addEventListener('pointerleave', () => { holdingPause = false; });
 
         const stage = el('div', {
             className: 'story-viewer-stage',
@@ -147,9 +210,7 @@ export function openStoryViewer(startStoryIndex) {
             'aria-modal': 'true',
             'aria-label': `${author.name}'s story`,
         }, [
-            slide.bgPreset
-                ? el('div', { className: `story-text-canvas ${slide.bgPreset}` }, slide.caption)
-                : el('img', { src: slide.image, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' }),
+            mediaNode,
             el('div', { className: 'story-viewer-top' }, [
                 el('div', { className: 'story-progress-bars' }, bars),
                 el('div', { className: 'story-viewer-author' }, [
@@ -167,12 +228,7 @@ export function openStoryViewer(startStoryIndex) {
                             'aria-label': 'Delete story',
                             onClick: () => { store.deleteStory(story.id); showToast('Story deleted.'); stopViewer(); },
                         }, iconSvg('trash', { size: 15 })) : null,
-                        el('button', {
-                            type: 'button',
-                            className: 'icon-btn icon-btn-sm',
-                            'aria-label': paused ? 'Resume story' : 'Pause story',
-                            onClick: () => { paused = !paused; renderSlide(); },
-                        }, iconSvg(paused ? 'play' : 'pause', { size: 16 })),
+                        pauseBtnRef,
                         el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': 'Close story viewer', onClick: stopViewer }, iconSvg('close', { size: 16 })),
                     ]),
                 ]),
@@ -181,25 +237,23 @@ export function openStoryViewer(startStoryIndex) {
             el('button', { type: 'button', className: 'story-nav-btn story-nav-next', 'aria-label': 'Next story', onClick: () => advance(1) }, iconSvg('chevronRight', { size: 22 })),
             el('div', { className: 'story-viewer-bottom' }, [
                 !slide.bgPreset && slide.caption ? el('p', { className: 'story-caption' }, slide.caption) : null,
-                el('form', {
+                !isOwn ? el('form', {
                     className: 'story-reply-row',
                     onSubmit: (event) => {
                         event.preventDefault();
                         if (!replyInput.value.trim()) return;
-                        if (author.id !== latest.currentUserId) {
-                            store.sendMessage(author.id, { text: `Replied to your story: ${replyInput.value.trim()}` });
-                            store.openChat(author.id);
-                        }
+                        store.sendMessage(author.id, { text: `Replied to your story: ${replyInput.value.trim()}` });
+                        store.openChat(author.id);
                         showToast(`Reply sent to ${author.name}.`);
                         stopViewer();
                     },
-                }, [replyInput]),
-                el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => el('button', {
+                }, [replyInput]) : null,
+                !isOwn ? el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => el('button', {
                     type: 'button',
                     className: 'icon-btn icon-btn-sm',
                     'aria-label': `React ${r.label} to story`,
                     onClick: () => { store.reactToStory(story.id, r.emoji); showToast(`Sent ${r.emoji} to ${author.name}'s story.`); },
-                }, r.emoji))),
+                }, r.emoji))) : null,
             ]),
         ]);
 
@@ -215,7 +269,7 @@ export function openStoryViewer(startStoryIndex) {
 
     renderSlide();
     timer = setInterval(() => {
-        if (paused) return;
+        if (closed || paused || typingPause || holdingPause) return;
         progress += 4;
         const fills = root.querySelectorAll('.story-progress-fill');
         if (fills[slideIdx]) fills[slideIdx].style.width = `${Math.min(100, progress)}%`;
@@ -227,8 +281,8 @@ export function renderStoriesRail() {
     const state = store.getState();
     const me = state.users[state.currentUserId];
 
-    const rail = el('div', { className: 'stories-rail', role: 'list', 'aria-label': 'Stories' }, [
-        el('button', { type: 'button', className: 'story-tile create-story-tile', role: 'listitem', onClick: openCreateStoryModal }, [
+    const rail = el('div', { className: 'stories-rail', 'aria-label': 'Stories' }, [
+        el('button', { type: 'button', className: 'story-tile create-story-tile', onClick: openCreateStoryModal }, [
             el('img', { src: me.avatar, alt: me.name, className: 'story-bg' }),
             el('div', { className: 'create-story-bottom' }, [
                 el('span', { className: 'create-story-plus' }, iconSvg('plus', { size: 18, color: '#fff' })),
@@ -241,7 +295,6 @@ export function renderStoriesRail() {
             return el('button', {
                 type: 'button',
                 className: 'story-tile',
-                role: 'listitem',
                 'aria-label': `View ${author.name}'s story`,
                 onClick: () => openStoryViewer(idx),
             }, [

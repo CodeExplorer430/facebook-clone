@@ -1,7 +1,7 @@
 /**
  * Interactive Voice & Video Call Modal.
  * Attempts real navigator.mediaDevices.getUserMedia with seamless automatic fallback
- * to realistic client-side simulation, releasing all media tracks cleanly on close.
+ * to client-side simulation, guarding async races and releasing all tracks & timers on close.
  */
 
 import { el, avatarEl } from '../utils/dom.js';
@@ -18,8 +18,10 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
     let elapsed = 0;
     let micMuted = false;
     let camOff = !video;
+    let closed = false;
     let stream = null;
-    let timer = null;
+    let connectTimer = null;
+    let tickTimer = null;
 
     const statusText = el('div', { style: 'font-size:14px;opacity:0.86;' }, 'Connecting...');
     const mediaBadge = el('div', { style: 'font-size:12px;opacity:0.75;' }, video ? 'Requesting camera & mic...' : 'Requesting microphone...');
@@ -32,11 +34,16 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
     });
 
     function stopTracks() {
-        clearInterval(timer);
+        closed = true;
+        clearTimeout(connectTimer);
+        clearInterval(tickTimer);
+        connectTimer = null;
+        tickTimer = null;
         if (stream) {
             for (const track of stream.getTracks()) track.stop();
             stream = null;
         }
+        localVideo.srcObject = null;
     }
 
     async function initMedia() {
@@ -45,14 +52,21 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
             return;
         }
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+            const acquired = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+            if (closed) {
+                for (const track of acquired.getTracks()) track.stop();
+                return;
+            }
+            stream = acquired;
             if (video && stream.getVideoTracks().length > 0) {
                 localVideo.srcObject = stream;
                 localVideo.classList.remove('hidden');
             }
             mediaBadge.textContent = video ? 'Live camera & mic active' : 'Live microphone active';
         } catch {
-            mediaBadge.textContent = 'Simulated call mode (camera/mic unavailable or declined)';
+            if (!closed) {
+                mediaBadge.textContent = 'Simulated call mode (camera/mic unavailable or declined)';
+            }
         }
     }
 
@@ -60,6 +74,7 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
         type: 'button',
         className: 'icon-btn',
         'aria-label': 'Mute microphone',
+        'aria-pressed': 'false',
         onClick: () => {
             micMuted = !micMuted;
             if (stream) {
@@ -68,13 +83,16 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
             while (micBtn.firstChild) micBtn.removeChild(micBtn.firstChild);
             micBtn.appendChild(iconSvg(micMuted ? 'micOff' : 'mic', { size: 19 }));
             micBtn.classList.toggle('active', micMuted);
+            micBtn.setAttribute('aria-pressed', String(micMuted));
+            micBtn.setAttribute('aria-label', micMuted ? 'Unmute microphone' : 'Mute microphone');
         },
     }, iconSvg('mic', { size: 19 }));
 
     const camBtn = video ? el('button', {
         type: 'button',
         className: 'icon-btn',
-        'aria-label': 'Toggle camera',
+        'aria-label': 'Turn camera off',
+        'aria-pressed': 'false',
         onClick: () => {
             camOff = !camOff;
             if (stream) {
@@ -84,6 +102,8 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
             while (camBtn.firstChild) camBtn.removeChild(camBtn.firstChild);
             camBtn.appendChild(iconSvg(camOff ? 'cameraOff' : 'videoCall', { size: 19 }));
             camBtn.classList.toggle('active', camOff);
+            camBtn.setAttribute('aria-pressed', String(camOff));
+            camBtn.setAttribute('aria-label', camOff ? 'Turn camera on' : 'Turn camera off');
         },
     }, iconSvg('videoCall', { size: 19 })) : null;
 
@@ -92,9 +112,9 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
         id: 'end-call-btn',
         className: 'btn btn-danger',
         onClick: () => {
-            stopTracks();
+            const finalTime = formatTimer(elapsed);
             closeModal();
-            showToast(`Call with ${peerName} ended (${formatTimer(elapsed)}).`);
+            showToast(`Call with ${peerName} ended (${finalTime}).`);
         },
     }, 'End Call');
 
@@ -116,9 +136,11 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
     });
 
     initMedia();
-    setTimeout(() => {
+    connectTimer = setTimeout(() => {
+        if (closed) return;
         statusText.textContent = 'Connected · 00:00';
-        timer = setInterval(() => {
+        tickTimer = setInterval(() => {
+            if (closed) return;
             elapsed += 1;
             statusText.textContent = `Connected · ${formatTimer(elapsed)}`;
         }, 1000);

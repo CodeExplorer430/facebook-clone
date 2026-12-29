@@ -30,6 +30,20 @@
     gap: 10px;
 }
 
+.gaming-featured-info .game-tag {
+    background: rgba(56, 189, 248, 0.22);
+    color: #93c5fd;
+}
+
+.gaming-featured-info .btn-secondary {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.gaming-featured-info .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.24);
+}
+
 .gaming-stream-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

@@ -1,5 +1,6 @@
 /**
- * Global search typeahead dropdown with Recent Searches and full-page search handoff.
+ * Global search typeahead dropdown with Recent Searches, ARIA option semantics,
+ * and full-page search handoff.
  */
 
 import { store } from '../state/store.js';
@@ -7,11 +8,20 @@ import { navigateTo } from '../router.js';
 import { el, clear, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 
-export function renderSearchDropdown(dropdown, searchQuery) {
+export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
     clear(dropdown);
     const state = store.getState();
     const raw = String(searchQuery || '').trim();
     const q = raw.toLowerCase();
+    const showActive = state.settings?.showActiveStatus !== false;
+
+    const close = () => {
+        if (onDismiss) onDismiss();
+        else {
+            dropdown.classList.add('hidden');
+            dropdown.closest('.search-shell')?.classList.remove('expanded');
+        }
+    };
 
     if (!q) {
         const recent = state.recentSearches || [];
@@ -21,10 +31,11 @@ export function renderSearchDropdown(dropdown, searchQuery) {
                 dropdown.appendChild(el('div', { className: 'notif-row-wrap' }, [
                     el('button', {
                         type: 'button',
+                        role: 'option',
                         className: 'search-result-item',
                         style: 'flex:1;',
                         onClick: () => {
-                            dropdown.classList.add('hidden');
+                            close();
                             navigateTo('search', term);
                         },
                     }, [
@@ -39,7 +50,12 @@ export function renderSearchDropdown(dropdown, searchQuery) {
                         onClick: (event) => {
                             event.stopPropagation();
                             store.removeRecentSearch(term);
-                            renderSearchDropdown(dropdown, '');
+                            const fresh = document.getElementById('global-search-listbox');
+                            if (fresh) {
+                                fresh.classList.remove('hidden');
+                                fresh.closest('.search-shell')?.classList.add('expanded');
+                                renderSearchDropdown(fresh, '', onDismiss);
+                            }
                         },
                     }, iconSvg('close', { size: 14 })),
                 ]));
@@ -56,9 +72,10 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         for (const item of quickLinks) {
             dropdown.appendChild(el('button', {
                 type: 'button',
+                role: 'option',
                 className: 'search-result-item',
                 onClick: () => {
-                    dropdown.classList.add('hidden');
+                    close();
                     navigateTo(item.route);
                 },
             }, [
@@ -79,14 +96,15 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         for (const person of people.slice(0, 3)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
+                role: 'option',
                 className: 'search-result-item',
                 onClick: () => {
                     store.addRecentSearch(person.name);
-                    dropdown.classList.add('hidden');
+                    close();
                     navigateTo('profile', person.id);
                 },
             }, [
-                avatarEl(person, { size: 'sm', showOnline: true }),
+                avatarEl(person, { size: 'sm', showOnline: showActive && person.online }),
                 el('div', {}, [
                     el('div', { className: 'popover-item-title' }, person.name),
                     el('div', { className: 'search-result-meta' }, person.work || 'Facebook member'),
@@ -100,10 +118,11 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         for (const grp of groups.slice(0, 2)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
+                role: 'option',
                 className: 'search-result-item',
                 onClick: () => {
                     store.addRecentSearch(grp.name);
-                    dropdown.classList.add('hidden');
+                    close();
                     navigateTo('groups', grp.id);
                 },
             }, [
@@ -121,11 +140,12 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         for (const item of listings.slice(0, 2)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
+                role: 'option',
                 className: 'search-result-item',
                 onClick: () => {
                     store.addRecentSearch(item.title);
-                    dropdown.classList.add('hidden');
-                    navigateTo('marketplace');
+                    close();
+                    navigateTo('marketplace', item.id);
                 },
             }, [
                 el('span', { className: 'side-icon-circle' }, iconSvg('marketplace', { size: 18 })),
@@ -142,11 +162,12 @@ export function renderSearchDropdown(dropdown, searchQuery) {
         for (const ev of events.slice(0, 2)) {
             dropdown.appendChild(el('button', {
                 type: 'button',
+                role: 'option',
                 className: 'search-result-item',
                 onClick: () => {
                     store.addRecentSearch(ev.title);
-                    dropdown.classList.add('hidden');
-                    navigateTo('events');
+                    close();
+                    navigateTo('events', ev.id);
                 },
             }, [
                 el('span', { className: 'side-icon-circle' }, iconSvg('calendar', { size: 18 })),
@@ -160,11 +181,12 @@ export function renderSearchDropdown(dropdown, searchQuery) {
 
     dropdown.appendChild(el('button', {
         type: 'button',
+        role: 'option',
         className: 'search-result-item',
         style: 'color:var(--fb-blue);font-weight:600;',
         onClick: () => {
             store.addRecentSearch(raw);
-            dropdown.classList.add('hidden');
+            close();
             navigateTo('search', raw);
         },
     }, [

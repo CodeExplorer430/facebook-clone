@@ -16,6 +16,8 @@ const MIME_TYPES = {
     '.js': 'text/javascript; charset=utf-8',
     '.mjs': 'text/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
@@ -61,7 +63,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
 
             const resolved = path.resolve(ROOT_DIR, `.${reqPath}`);
-            if (!resolved.startsWith(ROOT_DIR)) {
+            if (resolved !== ROOT_DIR && !resolved.startsWith(ROOT_DIR + path.sep)) {
                 res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
                 res.end('Forbidden');
                 return;

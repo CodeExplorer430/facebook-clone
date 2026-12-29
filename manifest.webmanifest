@@ -1,0 +1,17 @@
+{
+  "name": "Facebook UI Clone — Interactive Demo",
+  "short_name": "FB UI Demo",
+  "description": "Educational 100% vanilla HTML5, CSS3, and ES-Module social platform UI simulation.",
+  "start_url": "./home.html#/feed",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f0f2f5",
+  "theme_color": "#0866ff",
+  "icons": [
+    {
+      "src": "./images/icons/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

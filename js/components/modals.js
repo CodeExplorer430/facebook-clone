@@ -1,19 +1,27 @@
 /**
- * Accessible dialog primitives: openModal, closeModal, confirmDialog, openLightbox, showToast.
+ * Accessible dialog primitives: openModal, closeModal, registerModalCleanup,
+ * confirmDialog, Multi-Photo openLightbox, and showToast.
  */
 
 import { el, clear, trapFocus, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 
 let activeCleanup = null;
+let activeOnClose = null;
 
 export function closeModal() {
     const root = document.getElementById('modal-root');
-    if (activeCleanup) {
-        activeCleanup();
-        activeCleanup = null;
-    }
+    const cleanup = activeCleanup;
+    const onClose = activeOnClose;
+    activeCleanup = null;
+    activeOnClose = null;
+    if (cleanup) cleanup();
+    if (onClose) onClose();
     if (root) clear(root);
+}
+
+export function registerModalCleanup(fn) {
+    activeOnClose = typeof fn === 'function' ? fn : null;
 }
 
 export function openModal({ title, body, wide = false, onClose = null }) {
@@ -22,10 +30,7 @@ export function openModal({ title, body, wide = false, onClose = null }) {
     closeModal();
 
     const titleId = `modal-title-${Date.now()}`;
-    const handleClose = () => {
-        closeModal();
-        onClose?.();
-    };
+    activeOnClose = typeof onClose === 'function' ? onClose : null;
 
     const dialog = el('div', {
         className: `modal-dialog${wide ? ' modal-wide' : ''}`,
@@ -39,7 +44,7 @@ export function openModal({ title, body, wide = false, onClose = null }) {
                 type: 'button',
                 className: 'icon-btn icon-btn-sm modal-close',
                 'aria-label': 'Close dialog',
-                onClick: handleClose,
+                onClick: closeModal,
             }, iconSvg('close', { size: 18 })),
         ]),
         el('div', { className: 'modal-body' }, body),
@@ -48,12 +53,12 @@ export function openModal({ title, body, wide = false, onClose = null }) {
     const backdrop = el('div', {
         className: 'modal-backdrop',
         onClick: (event) => {
-            if (event.target === backdrop) handleClose();
+            if (event.target === backdrop) closeModal();
         },
     }, dialog);
 
     root.appendChild(backdrop);
-    activeCleanup = trapFocus(dialog, handleClose);
+    activeCleanup = trapFocus(dialog, closeModal);
 }
 
 export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = true, onConfirm }) {
@@ -74,11 +79,32 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger
     openModal({ title, body });
 }
 
-export function openLightbox(imageSrc, caption = '') {
-    if (!isSafeImageUrl(imageSrc)) return;
+export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
+    const list = (Array.isArray(imagesOrSrc) ? imagesOrSrc : [imagesOrSrc]).filter((u) => isSafeImageUrl(u));
+    if (!list.length) return;
     const root = document.getElementById('modal-root');
     if (!root) return;
     closeModal();
+
+    let idx = Math.max(0, Math.min(startIndex, list.length - 1));
+    const imgEl = el('img', { src: list[idx], alt: caption || 'Photo preview', className: 'lightbox-img' });
+    const counterEl = list.length > 1
+        ? el('div', { style: 'color:#e4e6eb;font-size:13px;font-weight:600;margin-top:8px;' }, `${idx + 1} / ${list.length}`)
+        : null;
+
+    function go(delta) {
+        idx = (idx + delta + list.length) % list.length;
+        imgEl.src = list[idx];
+        if (counterEl) counterEl.textContent = `${idx + 1} / ${list.length}`;
+    }
+
+    function onKey(event) {
+        if (list.length <= 1) return;
+        if (event.key === 'ArrowRight') { event.preventDefault(); go(1); }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); go(-1); }
+    }
+    document.addEventListener('keydown', onKey);
+    activeOnClose = () => document.removeEventListener('keydown', onKey);
 
     const closeBtn = el('button', {
         type: 'button',
@@ -87,6 +113,20 @@ export function openLightbox(imageSrc, caption = '') {
         style: 'position: fixed; top: 16px; right: 16px;',
         onClick: closeModal,
     }, iconSvg('close', { size: 20 }));
+
+    const prevBtn = list.length > 1 ? el('button', {
+        type: 'button',
+        className: 'icon-btn lightbox-nav-btn',
+        'aria-label': 'Previous photo',
+        onClick: () => go(-1),
+    }, '‹') : null;
+
+    const nextBtn = list.length > 1 ? el('button', {
+        type: 'button',
+        className: 'icon-btn lightbox-nav-btn',
+        'aria-label': 'Next photo',
+        onClick: () => go(1),
+    }, '›') : null;
 
     const wrapper = el('div', {
         className: 'story-viewer-backdrop',
@@ -98,9 +138,14 @@ export function openLightbox(imageSrc, caption = '') {
         },
     }, [
         closeBtn,
-        el('figure', { style: 'text-align:center;' }, [
-            el('img', { src: imageSrc, alt: caption || 'Post attachment', className: 'lightbox-img' }),
-            caption ? el('figcaption', { style: 'color:#fff;margin-top:10px;font-size:14px;' }, caption) : null,
+        el('div', { className: 'lightbox-stage' }, [
+            prevBtn,
+            el('figure', { style: 'text-align:center;' }, [
+                imgEl,
+                counterEl,
+                caption ? el('figcaption', { style: 'color:#fff;margin-top:8px;font-size:14px;' }, caption) : null,
+            ]),
+            nextBtn,
         ]),
     ]);
 

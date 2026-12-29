@@ -1,7 +1,7 @@
 /**
  * Reusable Facebook Post Card: hover-intent 7-reaction dock, Reaction Breakdown modal,
- * Share-to-Feed modal, multi-photo collage grids, double-click photo to Like,
- * pinned badge, always-visible threaded comments with sort & edit.
+ * Share-to-Feed modal, multi-photo collage grids + Multi-Photo Lightbox,
+ * double-click photo to Like, pinned badge, and delegated threaded comments.
  */
 
 import { store } from '../state/store.js';
@@ -10,10 +10,25 @@ import { iconSvg, REACTIONS, REACTION_BY_KEY, reactionBadge } from '../utils/ico
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openReactionBreakdownModal, openSharePostModal } from './postModals.js';
+import { renderPostCommentsSection, expandCommentsForPost, totalCommentsCount } from './postComments.js';
 
-const showAllCommentsPosts = new Set();
-const activeReplyBoxes = new Set();
-const commentSortMap = new Map();
+let menuDismissBound = false;
+
+function closeAllPostMenus() {
+    document.querySelectorAll('.post-menu-dropdown:not(.hidden)').forEach((menu) => menu.classList.add('hidden'));
+    document.querySelectorAll('.post-menu-trigger[aria-expanded="true"]').forEach((btn) => btn.setAttribute('aria-expanded', 'false'));
+}
+
+function ensureGlobalMenuDismiss() {
+    if (menuDismissBound || typeof document === 'undefined') return;
+    menuDismissBound = true;
+    document.addEventListener('click', (event) => {
+        if (!event.target?.closest?.('.post-menu-wrap')) closeAllPostMenus();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeAllPostMenus();
+    });
+}
 
 function totalReactions(post) {
     return Object.values(post.reactions || {}).reduce((sum, n) => sum + Number(n || 0), 0);
@@ -27,80 +42,10 @@ function topReactions(post) {
         .map(([key]) => key);
 }
 
-function totalComments(post) {
-    return (post.comments || []).reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
-}
-
 function privacyIcon(privacy) {
     if (privacy === 'only_me') return iconSvg('lock', { size: 12 });
     if (privacy === 'friends') return iconSvg('friends', { size: 12 });
     return iconSvg('globe', { size: 12 });
-}
-
-function buildCommentNode(post, comment, state) {
-    const author = state.users[comment.authorId] || state.users[state.currentUserId];
-    const isOwn = comment.authorId === state.currentUserId;
-    const replyKey = `${post.id}:${comment.id}`;
-
-    const repliesNode = el('div', { className: 'comment-replies' }, [
-        ...(comment.replies || []).map((reply) => {
-            const replyAuthor = state.users[reply.authorId] || author;
-            return el('div', { className: 'comment-row' }, [
-                el('a', { href: `#/profile/${replyAuthor.id}` }, avatarEl(replyAuthor, { size: 'xs' })),
-                el('div', { className: 'comment-bubble-wrap' }, [
-                    el('div', { className: 'comment-bubble' }, [
-                        el('a', { href: `#/profile/${replyAuthor.id}`, className: 'comment-author' }, replyAuthor.name),
-                        el('span', { className: 'comment-text' }, reply.text),
-                    ]),
-                    el('div', { className: 'comment-meta' }, [el('span', {}, formatRelativeTime(reply.createdAt))]),
-                ]),
-            ]);
-        }),
-    ]);
-
-    if (activeReplyBoxes.has(replyKey)) {
-        const replyInput = el('input', { type: 'text', placeholder: `Reply to ${author.name}...`, 'aria-label': `Reply to ${author.name}` });
-        repliesNode.appendChild(el('form', {
-            className: 'comment-form',
-            onSubmit: (event) => {
-                event.preventDefault();
-                if (!replyInput.value.trim()) return;
-                store.addReply(post.id, comment.id, replyInput.value);
-                activeReplyBoxes.delete(replyKey);
-            },
-        }, [
-            el('div', { className: 'comment-input-box' }, [
-                replyInput,
-                el('button', { type: 'submit', className: 'btn btn-ghost', 'aria-label': 'Send reply' }, iconSvg('send', { size: 15 })),
-            ]),
-        ]));
-    }
-
-    return el('div', { className: 'comment-row' }, [
-        el('a', { href: `#/profile/${author.id}` }, avatarEl(author, { size: 'sm' })),
-        el('div', { className: 'comment-bubble-wrap' }, [
-            el('div', { className: 'comment-bubble' }, [
-                el('a', { href: `#/profile/${author.id}`, className: 'comment-author' }, author.name),
-                el('span', { className: 'comment-text' }, comment.text),
-                comment.edited ? el('span', { className: 'msg-edited-tag' }, '(edited)') : null,
-            ]),
-            el('div', { className: 'comment-meta' }, [
-                el('button', { type: 'button', className: comment.likedByMe ? 'liked' : '', onClick: () => store.toggleCommentLike(post.id, comment.id) }, 'Like'),
-                el('button', {
-                    type: 'button',
-                    onClick: () => {
-                        if (activeReplyBoxes.has(replyKey)) activeReplyBoxes.delete(replyKey);
-                        else activeReplyBoxes.add(replyKey);
-                        store.setTheme(state.theme);
-                    },
-                }, 'Reply'),
-                isOwn ? el('button', { type: 'button', onClick: () => store.deleteComment(post.id, comment.id) }, 'Delete') : null,
-                el('span', {}, formatRelativeTime(comment.createdAt)),
-                comment.likes > 0 ? el('span', { className: 'comment-like-pill' }, `👍 ${comment.likes}`) : null,
-            ]),
-            (comment.replies?.length || activeReplyBoxes.has(replyKey)) ? repliesNode : null,
-        ]),
-    ]);
 }
 
 function renderMediaBlock(post, author) {
@@ -110,16 +55,25 @@ function renderMediaBlock(post, author) {
     if (!list.length) return null;
 
     if (list.length === 1) {
+        let clickTimer = null;
         return el('button', {
             type: 'button',
             className: 'post-media-btn',
-            'aria-label': 'View post image full screen',
-            onClick: () => openLightbox(list[0], post.text.slice(0, 80)),
-            onDblclick: () => {
-                if (!post.userReaction) {
-                    store.setReaction(post.id, 'like');
-                    showToast('Liked photo!');
+            'aria-label': 'View post image full screen (double-click to like)',
+            onClick: () => {
+                if (clickTimer) {
+                    clearTimeout(clickTimer);
+                    clickTimer = null;
+                    if (!post.userReaction) {
+                        store.setReaction(post.id, 'like');
+                        showToast('Liked photo!');
+                    }
+                    return;
                 }
+                clickTimer = setTimeout(() => {
+                    clickTimer = null;
+                    openLightbox(list, post.text.slice(0, 80), 0);
+                }, 220);
             },
         }, el('img', { src: list[0], alt: `Shared by ${author.name}`, className: 'post-media-img', loading: 'lazy', decoding: 'async' }));
     }
@@ -128,21 +82,23 @@ function renderMediaBlock(post, author) {
         el('button', {
             type: 'button',
             className: 'post-media-btn',
-            'aria-label': `View photo ${i + 1}`,
-            onClick: () => openLightbox(src, post.text.slice(0, 80)),
+            'aria-label': `View photo ${i + 1} of ${list.length}`,
+            onClick: () => openLightbox(list, post.text.slice(0, 80), i),
         }, el('img', { src, alt: `Photo ${i + 1} by ${author.name}`, className: 'post-media-img', loading: 'lazy', decoding: 'async' }))
     ));
 }
 
-export function renderPostCard(post) {
+export function renderPostCard(post, { expandAllComments = false } = {}) {
+    ensureGlobalMenuDismiss();
     const state = store.getState();
     const author = state.users[post.authorId] || state.users[state.currentUserId];
     const me = state.users[state.currentUserId];
+    const showActive = state.settings?.showActiveStatus !== false;
     const group = post.groupId ? state.groups.find((g) => g.id === post.groupId) : null;
     const isOwn = post.authorId === state.currentUserId;
     const isSaved = state.savedItems.some((i) => i.type === 'post' && i.refId === post.id);
     const totalReacts = totalReactions(post);
-    const commentCount = totalComments(post);
+    const commentCount = totalCommentsCount(post);
     const activeReaction = post.userReaction ? REACTION_BY_KEY[post.userReaction] : null;
     const taggedNames = (post.taggedUserIds || []).map((id) => state.users[id]?.name).filter(Boolean);
 
@@ -152,6 +108,7 @@ export function renderPostCard(post) {
             className: 'popover-item',
             role: 'menuitem',
             onClick: () => {
+                closeAllPostMenus();
                 const nowSaved = store.toggleSave('post', post.id);
                 showToast(nowSaved ? 'Saved to your Saved items.' : 'Removed from Saved items.');
             },
@@ -160,43 +117,68 @@ export function renderPostCard(post) {
             type: 'button',
             className: 'popover-item',
             role: 'menuitem',
-            onClick: () => { store.togglePinPost(post.id); showToast(post.pinned ? 'Unpinned post.' : 'Pinned to top of your profile.'); },
+            onClick: () => {
+                const wasPinned = Boolean(post.pinned);
+                closeAllPostMenus();
+                store.togglePinPost(post.id);
+                showToast(wasPinned ? 'Unpinned post.' : 'Pinned to top of your profile.');
+            },
         }, [iconSvg('pin', { size: 17 }), el('span', {}, post.pinned ? 'Unpin post' : 'Pin post')]) : null,
         isOwn ? el('button', {
             type: 'button',
             className: 'popover-item',
             role: 'menuitem',
-            onClick: () => openPostComposerModal({ editPost: post }),
+            onClick: () => { closeAllPostMenus(); openPostComposerModal({ editPost: post }); },
         }, [iconSvg('edit', { size: 17 }), el('span', {}, 'Edit post')]) : null,
         isOwn ? el('button', {
             type: 'button',
             className: 'popover-item',
             role: 'menuitem',
-            onClick: () => confirmDialog({
-                title: 'Delete Post?',
-                message: 'Are you sure you want to permanently remove this post from your timeline?',
-                confirmLabel: 'Delete',
-                danger: true,
-                onConfirm: () => { store.deletePost(post.id); showToast('Post deleted.'); },
-            }),
+            onClick: () => {
+                closeAllPostMenus();
+                confirmDialog({
+                    title: 'Delete Post?',
+                    message: 'Are you sure you want to permanently remove this post from your timeline?',
+                    confirmLabel: 'Delete',
+                    danger: true,
+                    onConfirm: () => { store.deletePost(post.id); showToast('Post deleted.'); },
+                });
+            },
         }, [iconSvg('trash', { size: 17 }), el('span', {}, 'Delete post')]) : null,
         !isOwn ? el('button', {
             type: 'button',
             className: 'popover-item',
             role: 'menuitem',
-            onClick: () => { store.hidePost(post.id); showToast('Post hidden from your feed.'); },
+            onClick: () => { closeAllPostMenus(); store.hidePost(post.id); showToast('Post hidden from your feed.'); },
         }, [iconSvg('eyeOff', { size: 17 }), el('span', {}, 'Hide post')]) : null,
         !isOwn ? el('button', {
             type: 'button',
             className: 'popover-item',
             role: 'menuitem',
-            onClick: () => { store.snoozeAuthor(post.authorId); showToast(`Snoozed ${author.name} for 30 days.`); },
+            onClick: () => { closeAllPostMenus(); store.snoozeAuthor(post.authorId); showToast(`Snoozed ${author.name} for 30 days.`); },
         }, [iconSvg('clock', { size: 17 }), el('span', {}, `Snooze ${author.name.split(' ')[0]}`)]) : null,
     ]);
 
+    const menuTrigger = el('button', {
+        type: 'button',
+        className: 'icon-btn icon-btn-sm btn-ghost post-menu-trigger',
+        'aria-label': 'More post options',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+        onClick: (event) => {
+            event.stopPropagation();
+            const opening = menuDropdown.classList.contains('hidden');
+            closeAllPostMenus();
+            if (opening) {
+                menuDropdown.classList.remove('hidden');
+                menuTrigger.setAttribute('aria-expanded', 'true');
+            }
+        },
+    }, iconSvg('moreHoriz', { size: 18 }));
+
     const header = el('div', { className: 'post-header' }, [
         el('div', { className: 'post-author-row' }, [
-            el('a', { href: `#/profile/${author.id}` }, avatarEl(author, { size: 'md', showOnline: true })),
+            el('a', { href: `#/profile/${author.id}` }, avatarEl(author, { size: 'md', showOnline: showActive && author.online })),
             el('div', {}, [
                 el('div', {}, [
                     el('a', { href: `#/profile/${author.id}`, className: 'post-author-name' }, author.name),
@@ -206,41 +188,41 @@ export function renderPostCard(post) {
                     group ? el('span', { className: 'post-feeling' }, [' in ', el('a', { href: `#/groups/${group.id}`, className: 'post-author-name' }, group.name)]) : null,
                 ]),
                 el('div', { className: 'post-meta-row' }, [
-                    el('span', {}, formatRelativeTime(post.createdAt)),
+                    el('a', { href: `#/post/${post.id}`, style: 'color:inherit;' }, formatRelativeTime(post.createdAt)),
                     el('span', { 'aria-hidden': 'true' }, '·'),
                     privacyIcon(post.privacy),
                 ]),
             ]),
         ]),
-        el('div', { className: 'post-menu-wrap' }, [
-            el('button', {
-                type: 'button',
-                className: 'icon-btn icon-btn-sm btn-ghost',
-                'aria-label': 'More post options',
-                'aria-haspopup': 'menu',
-                onClick: (event) => { event.stopPropagation(); menuDropdown.classList.toggle('hidden'); },
-            }, iconSvg('moreHoriz', { size: 18 })),
-            menuDropdown,
-        ]),
+        el('div', { className: 'post-menu-wrap' }, [menuTrigger, menuDropdown]),
     ]);
 
-    const sharedOrig = post.sharedPostId ? state.posts.find((p) => p.id === post.sharedPostId) : null;
-    const sharedOrigAuthor = sharedOrig ? (state.users[sharedOrig.authorId] || me) : null;
-    const sharedEmbed = sharedOrig ? el('div', { className: 'shared-post-embed' }, [
-        sharedOrig.image && isSafeImageUrl(sharedOrig.image)
-            ? el('img', { src: sharedOrig.image, alt: `Original post by ${sharedOrigAuthor.name}`, style: 'width:100%;max-height:240px;object-fit:cover;' })
-            : null,
-        el('div', { style: 'padding:10px 12px;' }, [
-            el('div', { className: 'post-author-row', style: 'margin-bottom:6px;' }, [
-                avatarEl(sharedOrigAuthor, { size: 'xs' }),
-                el('a', { href: `#/profile/${sharedOrigAuthor.id}`, className: 'post-author-name', style: 'font-size:13.5px;' }, sharedOrigAuthor.name),
-            ]),
-            el('p', { style: 'font-size:14px;' }, sharedOrig.text),
-        ]),
-    ]) : null;
+    let sharedEmbed = null;
+    if (post.sharedPostId) {
+        const sharedOrig = state.posts.find((p) => p.id === post.sharedPostId);
+        if (sharedOrig) {
+            const sharedOrigAuthor = state.users[sharedOrig.authorId] || me;
+            const sharedImg = sharedOrig.images?.[0] || sharedOrig.image;
+            sharedEmbed = el('div', { className: 'shared-post-embed' }, [
+                sharedImg && isSafeImageUrl(sharedImg)
+                    ? el('img', { src: sharedImg, alt: `Original post by ${sharedOrigAuthor.name}`, style: 'width:100%;max-height:240px;object-fit:cover;' })
+                    : null,
+                el('div', { style: 'padding:10px 12px;' }, [
+                    el('div', { className: 'post-author-row', style: 'margin-bottom:6px;' }, [
+                        avatarEl(sharedOrigAuthor, { size: 'xs' }),
+                        el('a', { href: `#/profile/${sharedOrigAuthor.id}`, className: 'post-author-name', style: 'font-size:13.5px;' }, sharedOrigAuthor.name),
+                    ]),
+                    el('p', { style: 'font-size:14px;' }, sharedOrig.text),
+                ]),
+            ]);
+        } else {
+            sharedEmbed = el('div', { className: 'shared-post-embed', style: 'padding:12px;color:var(--text-secondary);font-size:13.5px;' }, 'This original post is no longer available.');
+        }
+    }
 
     const commentInput = el('input', {
         type: 'text',
+        dataset: { focusKey: `comment-${post.id}` },
         placeholder: `Write a comment as ${me.name.split(' ')[0]}...`,
         'aria-label': `Write a comment on ${author.name}'s post`,
     });
@@ -253,7 +235,13 @@ export function renderPostCard(post) {
             ])
             : el('span', {}, 'Be the first to react'),
         el('div', { className: 'post-counts-right' }, [
-            el('button', { type: 'button', onClick: () => { showAllCommentsPosts.add(post.id); commentInput.focus(); } }, `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`),
+            el('button', {
+                type: 'button',
+                onClick: () => {
+                    expandCommentsForPost(post.id);
+                    document.querySelector(`[data-focus-key="comment-${post.id}"]`)?.focus();
+                },
+            }, `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`),
             el('span', {}, `${post.shares} ${post.shares === 1 ? 'share' : 'shares'}`),
         ]),
     ]);
@@ -316,39 +304,6 @@ export function renderPostCard(post) {
         ]),
     ]);
 
-    const sortMode = commentSortMap.get(post.id) || 'oldest';
-    const sortedComments = [...(post.comments || [])];
-    if (sortMode === 'newest') sortedComments.reverse();
-    const showingAll = showAllCommentsPosts.has(post.id) || sortedComments.length <= 2;
-    const visibleComments = showingAll ? sortedComments : sortedComments.slice(-2);
-
-    const commentsWrap = el('div', { className: 'comments-section' }, [
-        sortedComments.length > 1 ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
-            !showingAll ? el('button', { type: 'button', className: 'comments-view-more', onClick: () => { showAllCommentsPosts.add(post.id); store.setTheme(state.theme); } }, `View all ${sortedComments.length} comments`) : el('span', {}),
-            el('button', {
-                type: 'button',
-                className: 'comments-view-more',
-                onClick: () => { commentSortMap.set(post.id, sortMode === 'newest' ? 'oldest' : 'newest'); store.setTheme(state.theme); },
-            }, sortMode === 'newest' ? 'Newest first ▾' : 'Most relevant ▾'),
-        ]) : null,
-        ...visibleComments.map((c) => buildCommentNode(post, c, state)),
-        el('form', {
-            className: 'comment-form',
-            onSubmit: (event) => {
-                event.preventDefault();
-                if (!commentInput.value.trim()) return;
-                store.addComment(post.id, commentInput.value);
-                showAllCommentsPosts.add(post.id);
-            },
-        }, [
-            avatarEl(me, { size: 'sm' }),
-            el('div', { className: 'comment-input-box' }, [
-                commentInput,
-                el('button', { type: 'submit', className: 'btn btn-ghost', 'aria-label': 'Submit comment' }, iconSvg('send', { size: 16 })),
-            ]),
-        ]),
-    ]);
-
     return el('article', { className: 'card post-card', dataset: { postId: post.id } }, [
         post.pinned ? el('div', { className: 'pinned-banner' }, [iconSvg('pin', { size: 13 }), 'Pinned post']) : null,
         header,
@@ -357,6 +312,6 @@ export function renderPostCard(post) {
         sharedEmbed,
         stats,
         actions,
-        commentsWrap,
+        renderPostCommentsSection(post, state, commentInput, { expandAll: expandAllComments }),
     ]);
 }

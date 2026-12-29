@@ -100,10 +100,10 @@
 }
 
 .chat-theme-classic { --chat-accent: #0866ff; }
-.chat-theme-berry { --chat-accent: #d62976; }
-.chat-theme-emerald { --chat-accent: #0d9488; }
-.chat-theme-violet { --chat-accent: #7c3aed; }
-.chat-theme-amber { --chat-accent: #d97706; }
+.chat-theme-berry { --chat-accent: #c2185b; }
+.chat-theme-emerald { --chat-accent: #0f766e; }
+.chat-theme-violet { --chat-accent: #6d28d9; }
+.chat-theme-amber { --chat-accent: #b45309; }
 
 .messenger-conv-header {
     display: flex;
@@ -339,29 +339,47 @@
 }
 
 @media (max-width: 1040px) {
-    .messenger-layout {
+    .messenger-layout,
+    .messenger-layout.info-closed {
         grid-template-columns: 270px minmax(0, 1fr);
     }
 
     .messenger-pane-right {
         display: none;
     }
+
+    .messenger-pane-right.drawer-open {
+        display: flex;
+        position: fixed;
+        right: 0;
+        top: var(--header-height);
+        bottom: 0;
+        width: min(320px, 90vw);
+        z-index: 250;
+        box-shadow: var(--shadow-popover);
+    }
 }
 
-@media (max-width: 720px) {
-    .messenger-layout {
+@media (max-width: 700px) {
+    .messenger-layout,
+    .messenger-layout.info-closed {
         grid-template-columns: 1fr;
         height: auto;
         min-height: calc(100vh - var(--header-height) - 54px);
     }
 
+    .messenger-left-top {
+        padding: 10px 10px 8px;
+        gap: 6px;
+    }
+
     .messenger-pane-left {
-        max-height: 220px;
+        max-height: 230px;
         border-right: none;
         border-bottom: 1px solid var(--border-subtle);
     }
 
     .messenger-pane-center {
-        min-height: 420px;
+        min-height: 440px;
     }
 }

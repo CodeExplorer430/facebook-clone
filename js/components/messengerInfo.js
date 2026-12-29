@@ -1,6 +1,7 @@
 /**
  * Right-pane Messenger Chat Info & Customization Drawer:
- * Search in conversation, Chat Themes, Quick Emoji, Nicknames, Shared Media/Files, Mute/Archive/Delete.
+ * Search in conversation, Chat Themes, Quick Emoji, Group Rename & Members,
+ * Nicknames, Shared Media/Files, Mark Unread, Mute, Archive, Block, Leave/Delete.
  */
 
 import { store } from '../state/store.js';
@@ -11,14 +12,17 @@ import { confirmDialog, openLightbox, showToast } from './modals.js';
 
 const QUICK_EMOJIS = ['👍', '❤️', '🔥', '🎉', '☕', '😂', '🚀'];
 
-export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchChange }) {
+export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchChange, isOpenMobile = false, onCloseDrawer = null }) {
     const state = store.getState();
     const sharedPhotos = (thread.messages || []).filter((m) => m.image && !m.unsent);
     const sharedFiles = (thread.messages || []).filter((m) => m.file && !m.unsent);
+    const isBlocked = !thread.isGroup && (state.blockedUserIds || []).includes(thread.userId);
+    const showActive = state.settings?.showActiveStatus !== false;
 
     const searchInput = el('input', {
         type: 'search',
         className: 'field-input',
+        dataset: { focusKey: 'msg-inchat-search' },
         style: 'padding:7px 12px;font-size:13px;border-radius:999px;',
         placeholder: 'Search in conversation...',
         value: searchTerm,
@@ -26,34 +30,48 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
         onInput: (event) => onSearchChange(event.target.value),
     });
 
-    const nicknameTargetId = thread.isGroup
-        ? thread.participants.find((id) => id !== state.currentUserId)
-        : thread.userId;
-    const nickInput = el('input', {
+    const renameInput = thread.isGroup ? el('input', {
+        type: 'text',
+        className: 'field-input',
+        style: 'padding:6px 10px;font-size:13px;',
+        value: thread.name || '',
+        placeholder: 'Group name...',
+        'aria-label': 'Rename group chat',
+    }) : null;
+
+    const nicknameTargetId = thread.isGroup ? null : thread.userId;
+    const nickInput = nicknameTargetId ? el('input', {
         type: 'text',
         className: 'field-input',
         style: 'padding:6px 10px;font-size:13px;',
         placeholder: 'Set nickname...',
         value: (thread.nicknames && thread.nicknames[nicknameTargetId]) || '',
         'aria-label': 'Chat nickname',
-    });
+    }) : null;
 
-    return el('aside', { className: 'messenger-pane-right', 'aria-label': 'Chat details and customization' }, [
+    return el('aside', {
+        className: `messenger-pane-right${isOpenMobile ? ' drawer-open' : ''}`,
+        'aria-label': 'Chat details and customization',
+    }, [
+        onCloseDrawer ? el('div', { className: 'drawer-mobile-close' }, [
+            el('button', { type: 'button', className: 'icon-btn icon-btn-sm btn-ghost', 'aria-label': 'Close info panel', onClick: onCloseDrawer }, iconSvg('close', { size: 16 })),
+        ]) : null,
         el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;' }, [
-            avatarEl(peer, { size: 'lg', showOnline: !thread.isGroup && peer.online }),
+            avatarEl(peer, { size: 'lg', showOnline: showActive && !thread.isGroup && peer.online }),
             el('h2', { style: 'font-size:17px;' }, thread.isGroup ? thread.name : peer.name),
             el('span', { className: 'search-result-meta' }, thread.isGroup
                 ? `${thread.participants.length} members`
                 : (peer.online ? 'Active now' : 'Offline')),
-            el('div', { style: 'display:flex;gap:8px;margin-top:4px;' }, [
+            el('div', { style: 'display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;justify-content:center;' }, [
                 !thread.isGroup ? el('a', { href: `#/profile/${peer.id}`, className: 'btn btn-secondary', style: 'font-size:13px;min-height:32px;' }, 'Profile') : null,
                 el('button', {
                     type: 'button',
                     className: 'btn btn-secondary',
                     style: 'font-size:13px;min-height:32px;',
                     onClick: () => {
+                        const wasMuted = Boolean(thread.muted);
                         store.toggleMuteThread(thread.id);
-                        showToast(thread.muted ? 'Conversation unmuted.' : 'Conversation muted.');
+                        showToast(wasMuted ? 'Conversation unmuted.' : 'Conversation muted.');
                     },
                 }, [iconSvg('bellOff', { size: 15 }), thread.muted ? 'Unmute' : 'Mute']),
             ]),
@@ -63,6 +81,34 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
             el('h3', {}, 'Search in Conversation'),
             searchInput,
         ]),
+
+        thread.isGroup ? el('div', { className: 'info-section' }, [
+            el('h3', {}, 'Group Name'),
+            el('form', {
+                style: 'display:flex;gap:6px;',
+                onSubmit: (event) => {
+                    event.preventDefault();
+                    if (!renameInput.value.trim()) return;
+                    store.renameGroupChat(thread.id, renameInput.value);
+                    showToast('Group name updated.');
+                },
+            }, [
+                renameInput,
+                el('button', { type: 'submit', className: 'btn btn-secondary', style: 'min-height:32px;font-size:13px;' }, 'Save'),
+            ]),
+        ]) : null,
+
+        thread.isGroup ? el('div', { className: 'info-section' }, [
+            el('h3', {}, `Members (${thread.participants.length})`),
+            el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, thread.participants.map((uid) => {
+                const u = state.users[uid];
+                if (!u) return null;
+                return el('a', { href: `#/profile/${u.id}`, className: 'side-item', style: 'padding:4px 6px;' }, [
+                    avatarEl(u, { size: 'xs', showOnline: showActive && u.online }),
+                    el('span', { style: 'font-size:13.5px;' }, u.name),
+                ]);
+            })),
+        ]) : null,
 
         el('div', { className: 'info-section' }, [
             el('h3', {}, 'Chat Theme'),
@@ -105,12 +151,13 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
         el('div', { className: 'info-section' }, [
             el('h3', {}, `Shared Media (${sharedPhotos.length})`),
             sharedPhotos.length
-                ? el('div', { className: 'shared-media-grid' }, sharedPhotos.map((m) =>
-                    el('img', {
-                        src: m.image,
-                        alt: 'Shared chat media',
-                        onClick: () => openLightbox(m.image, m.text || 'Shared photo'),
-                    })
+                ? el('div', { className: 'shared-media-grid' }, sharedPhotos.map((m, idx) =>
+                    el('button', {
+                        type: 'button',
+                        className: 'media-thumb-btn',
+                        'aria-label': `Open shared photo ${idx + 1}`,
+                        onClick: () => openLightbox(sharedPhotos.map((p) => p.image), m.text || 'Shared photo', idx),
+                    }, el('img', { src: m.image, alt: 'Shared chat media' }))
                 ))
                 : el('p', { className: 'search-result-meta' }, 'No shared photos yet.'),
         ]),
@@ -129,10 +176,38 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                 type: 'button',
                 className: 'btn btn-secondary btn-block',
                 onClick: () => {
+                    store.markThreadUnread(thread.id);
+                    showToast('Marked conversation as unread.');
+                },
+            }, 'Mark as unread'),
+            el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-block',
+                onClick: () => {
+                    const wasArchived = Boolean(thread.archived);
                     store.toggleArchiveThread(thread.id);
-                    showToast(thread.archived ? 'Conversation restored to Inbox.' : 'Conversation archived.');
+                    showToast(wasArchived ? 'Conversation restored to Inbox.' : 'Conversation archived.');
                 },
             }, [iconSvg('archive', { size: 15 }), thread.archived ? 'Unarchive chat' : 'Archive chat']),
+            !thread.isGroup ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-block',
+                onClick: () => {
+                    store.toggleBlockUser(thread.userId);
+                    showToast(isBlocked ? `Unblocked ${peer.name}.` : `Blocked ${peer.name}.`);
+                },
+            }, isBlocked ? `Unblock ${peer.name.split(' ')[0]}` : `Block ${peer.name.split(' ')[0]}`) : null,
+            thread.isGroup ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-block',
+                onClick: () => confirmDialog({
+                    title: 'Leave Group Chat?',
+                    message: `Leave "${thread.name}" and remove it from your inbox?`,
+                    confirmLabel: 'Leave Group',
+                    danger: true,
+                    onConfirm: () => { store.leaveGroupChat(thread.id); showToast(`Left "${thread.name}".`); },
+                }),
+            }, 'Leave group') : null,
             el('button', {
                 type: 'button',
                 className: 'btn btn-danger btn-block',

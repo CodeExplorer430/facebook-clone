@@ -1,6 +1,7 @@
 /**
  * Persistent bottom-right Messenger floating chat windows & minimized bubbles.
- * Supports thread theme accent, Open in Messenger, Voice/Video Call, Photo attach, and custom Quick Emoji.
+ * Preserves unsent drafts across re-renders, supports Voice & Video Call, Photo attach,
+ * Open in Messenger, theme accent, and custom Quick Emoji.
  */
 
 import { store } from '../state/store.js';
@@ -8,18 +9,24 @@ import { navigateTo } from '../router.js';
 import { el, clear, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
-import { openLightbox } from './modals.js';
+import { compressImageFile } from './imageUploader.js';
+import { openLightbox, showToast } from './modals.js';
 
 const typingThreads = new Set();
+const draftByThread = new Map();
 
 function sendWithReply(threadId, payload) {
+    const gen = store.getResetGeneration();
     const res = store.sendMessage(threadId, payload);
-    if (!res.ok) return;
+    if (!res.ok) {
+        if (res.error) showToast(res.error);
+        return;
+    }
     typingThreads.add(threadId);
     renderChatDock();
     setTimeout(() => {
         typingThreads.delete(threadId);
-        store.receiveSimulatedReply(threadId);
+        store.receiveSimulatedReply(threadId, gen);
     }, 650);
 }
 
@@ -27,7 +34,7 @@ function peerForThread(threadId, state) {
     const thread = state.threads[threadId];
     if (thread?.isGroup) {
         const firstOther = thread.participants.find((id) => id !== state.currentUserId);
-        return { id: threadId, name: thread.name || 'Group Chat', avatar: state.users[firstOther]?.avatar || './images/avatars/group1.jpg', online: true };
+        return { id: threadId, name: thread.name || 'Group Chat', avatar: state.users[firstOther]?.avatar || './images/avatars/user2.jpg', online: true };
     }
     const u = state.users[thread?.userId || threadId];
     if (!u) return null;
@@ -37,11 +44,21 @@ function peerForThread(threadId, state) {
 export function renderChatDock() {
     const dock = document.getElementById('chat-dock');
     if (!dock) return;
+
+    // Save any active draft values before rebuilding
+    dock.querySelectorAll('.chat-window').forEach((win) => {
+        const tid = win.dataset.chatUser;
+        const inp = win.querySelector('.chat-input-bar input[type="text"]');
+        if (tid && inp) draftByThread.set(tid, inp.value);
+    });
+
     clear(dock);
 
     const state = store.getState();
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 700;
-    const openIds = isMobile ? state.openChats.slice(-1) : state.openChats;
+    const showActive = state.settings?.showActiveStatus !== false;
+    const width = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    const maxWins = width <= 700 ? 1 : width <= 1120 ? 2 : 3;
+    const openIds = state.openChats.slice(-maxWins);
 
     for (const threadId of openIds) {
         const contact = peerForThread(threadId, state);
@@ -49,17 +66,24 @@ export function renderChatDock() {
         const thread = state.threads[threadId] || { messages: [], theme: 'classic', quickEmoji: '👍' };
 
         const msgList = el('div', { className: 'chat-messages' }, thread.messages.map((msg) => {
-            if (msg.unsent) return el('div', { className: 'chat-msg incoming', style: 'font-style:italic;opacity:0.7;' }, 'Unsent message');
+            const isOut = msg.from === state.currentUserId;
+            if (msg.unsent) {
+                return el('div', { className: `chat-msg ${isOut ? 'outgoing' : 'incoming'}`, style: 'font-style:italic;opacity:0.75;' }, 'Unsent message');
+            }
             return el('div', {
-                className: `chat-msg ${msg.from === state.currentUserId ? 'outgoing' : 'incoming'}`,
-                style: msg.from === state.currentUserId ? 'background:var(--chat-accent, var(--fb-blue));' : '',
+                className: `chat-msg ${isOut ? 'outgoing' : 'incoming'}`,
+                style: isOut ? 'background:var(--chat-accent, var(--fb-blue));' : '',
             }, [
-                msg.image ? el('img', {
+                msg.image ? el('button', {
+                    type: 'button',
+                    className: 'media-thumb-btn',
+                    'aria-label': 'View chat photo',
+                    onClick: () => openLightbox(msg.image, msg.text || ''),
+                }, el('img', {
                     src: msg.image,
                     alt: 'Shared chat photo',
-                    style: 'max-width:170px;border-radius:10px;margin-bottom:4px;cursor:pointer;',
-                    onClick: () => openLightbox(msg.image, msg.text || ''),
-                }) : null,
+                    style: 'max-width:170px;border-radius:10px;margin-bottom:4px;',
+                })) : null,
                 msg.voice ? `🎤 Voice note (0:${String(msg.voice.durationSec).padStart(2, '0')})` : null,
                 msg.file ? `📎 ${msg.file.name}` : null,
                 msg.text || '',
@@ -68,8 +92,29 @@ export function renderChatDock() {
 
         const input = el('input', {
             type: 'text',
+            dataset: { focusKey: `dock-input-${threadId}` },
+            value: draftByThread.get(threadId) || '',
             placeholder: 'Aa',
             'aria-label': `Message ${contact.name}`,
+            onInput: (e) => draftByThread.set(threadId, e.target.value),
+        });
+
+        const photoInput = el('input', {
+            type: 'file',
+            accept: 'image/jpeg,image/png,image/webp,image/gif',
+            className: 'sr-only',
+            'aria-label': `Send photo to ${contact.name}`,
+            onChange: async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                try {
+                    const dataUrl = await compressImageFile(file);
+                    sendWithReply(threadId, { image: dataUrl });
+                } catch (err) {
+                    showToast(err.message || 'Could not send photo.');
+                }
+            },
         });
 
         const win = el('section', {
@@ -84,7 +129,7 @@ export function renderChatDock() {
                     style: 'color:var(--text-primary);text-align:left;',
                     onClick: () => navigateTo('messages', threadId),
                 }, [
-                    avatarEl(contact, { size: 'sm', showOnline: contact.online }),
+                    avatarEl(contact, { size: 'sm', showOnline: showActive && contact.online }),
                     el('div', {}, [
                         el('div', { style: 'font-weight:700;font-size:13.5px;' }, contact.name),
                         el('div', { className: 'search-result-meta' }, contact.online ? 'Active now' : 'Offline'),
@@ -97,6 +142,12 @@ export function renderChatDock() {
                         'aria-label': `Voice call ${contact.name}`,
                         onClick: () => openCallModal({ peerName: contact.name, peerAvatar: contact.avatar, video: false }),
                     }, iconSvg('phone', { size: 15, color: 'var(--chat-accent)' })),
+                    el('button', {
+                        type: 'button',
+                        className: 'icon-btn icon-btn-sm btn-ghost',
+                        'aria-label': `Video call ${contact.name}`,
+                        onClick: () => openCallModal({ peerName: contact.name, peerAvatar: contact.avatar, video: true }),
+                    }, iconSvg('videoCall', { size: 15, color: 'var(--chat-accent)' })),
                     el('button', {
                         type: 'button',
                         className: 'icon-btn icon-btn-sm btn-ghost',
@@ -113,7 +164,7 @@ export function renderChatDock() {
                         type: 'button',
                         className: 'icon-btn icon-btn-sm btn-ghost',
                         'aria-label': `Close chat with ${contact.name}`,
-                        onClick: () => store.closeChat(threadId),
+                        onClick: () => { draftByThread.delete(threadId); store.closeChat(threadId); },
                     }, iconSvg('close', { size: 15 })),
                 ]),
             ]),
@@ -125,10 +176,18 @@ export function renderChatDock() {
                     event.preventDefault();
                     if (!input.value.trim()) return;
                     const text = input.value;
+                    draftByThread.set(threadId, '');
                     input.value = '';
                     sendWithReply(threadId, { text });
                 },
             }, [
+                photoInput,
+                el('button', {
+                    type: 'button',
+                    className: 'icon-btn icon-btn-sm btn-ghost',
+                    'aria-label': `Attach photo for ${contact.name}`,
+                    onClick: () => photoInput.click(),
+                }, iconSvg('photo', { size: 15, color: 'var(--chat-accent)' })),
                 input,
                 el('button', {
                     type: 'button',
@@ -159,7 +218,7 @@ export function renderChatDock() {
                 'aria-label': `Reopen chat with ${contact.name}`,
                 onClick: () => store.openChat(threadId),
             }, [
-                avatarEl(contact, { size: 'md', showOnline: contact.online }),
+                avatarEl(contact, { size: 'md', showOnline: showActive && contact.online }),
                 unread > 0 ? el('span', { className: 'badge-count' }, String(unread)) : null,
             ]);
         }));

@@ -127,12 +127,21 @@ try {
     assert.ok(await page.locator('.post-card .comment-input-box input').first().isVisible(), 'Comment composer must be visible');
     await capture(page, '02-feed-light-desktop');
 
-    // 2. Notifications numeric badge & Mark all read
+    // 2. Notifications numeric badge, Unread filter stays open, & Mark all read
     const notifBadge = await page.textContent('#notification-badge');
     assert.match(notifBadge.trim(), /^\d+$/);
     await page.click('button[aria-label^="Notifications"]');
+    await page.click('.popover-panel button:has-text("Unread")');
+    assert.equal(await page.locator('.popover-panel').isVisible(), true, 'Notifications popover must stay open when toggling Unread filter');
     await page.click('text=Mark all read');
     assert.equal(await page.locator('#notification-badge').count(), 0);
+
+    // 2b. Focus preservation across keystrokes in Feed Contacts search
+    const contactSearch = page.locator('[data-focus-key="feed-contact-search"]');
+    await contactSearch.click();
+    await page.keyboard.type('Sarah');
+    assert.equal(await page.locator('[data-focus-key="feed-contact-search"]').inputValue(), 'Sarah', 'Contact search must retain focus across keystrokes');
+    await page.locator('[data-focus-key="feed-contact-search"]').fill('');
 
     // 3. Create Post with XSS text + NATIVE FILE UPLOAD via setInputFiles
     const xssPayload = '<img src=x onerror=alert(1)> Weekend coffee walk!';
@@ -178,7 +187,7 @@ try {
     // 6. Messenger Chat + Dark Mode persistence
     await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
     await page.waitForSelector('.chat-window');
-    await page.fill('.chat-window .chat-input-bar input', 'See you at the coffee walk!');
+    await page.fill('.chat-window .chat-input-bar input[type="text"]', 'See you at the coffee walk!');
     await page.click('.chat-window button[aria-label="Send message"]');
     await page.waitForFunction(() => document.querySelectorAll('.chat-window .chat-msg').length >= 3);
 
@@ -217,18 +226,24 @@ try {
     await capture(page, '06-gaming-stream');
     await page.keyboard.press('Escape');
 
-    // 9. Watch Video Feed + Reels + Video Comments
+    // 9. Watch Video Feed + Like (no crash) + Reels + Video Comments
     await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(200);
+    await page.locator('.post-card .post-action-btn').first().click();
     await capture(page, '06b-watch-feed');
     await page.click('.view-sidebar button:has-text("Reels")');
     await page.waitForSelector('.reel-card');
 
-    // 10. Full 3-Pane Messenger (#/messages): Send, React, Reply, Edit, Unsend, Theme, Call Modal & Group Chat
+    // 10. Full 3-Pane Messenger (#/messages): Search focus, Send, Theme, Voice, Call Modal
     await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.messenger-layout');
     await assertNoOverflow(page, 'Messenger Desktop');
     await assertAccessibilityBasics(page, 'Messenger Desktop');
+    const msgSearch = page.locator('[data-focus-key="msg-list-search"]');
+    await msgSearch.click();
+    await page.keyboard.type('Sarah');
+    assert.equal(await page.locator('[data-focus-key="msg-list-search"]').inputValue(), 'Sarah', 'Messenger search must retain focus');
+    await page.locator('[data-focus-key="msg-list-search"]').fill('');
     const msgInput = page.locator('.messenger-composer-bar input[type="text"]');
     await msgInput.fill('Ready for the weekend shoot!');
     await msgInput.press('Enter');
@@ -273,7 +288,23 @@ try {
     await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Settings');
     await assertAccessibilityBasics(page, 'Settings');
+    await page.click('.view-sidebar button:has-text("Privacy")');
+    assert.ok((await page.locator('#app-main').textContent()).includes('Blocked Users'));
     await capture(page, '12-settings');
+
+    // Permalink #/post/post-1 & Search Results #/search/ramen (valid video thumb, no "undefined" / "views views")
+    await page.goto(`${baseUrl}/home.html#/post/post-1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.post-card');
+    await assertNoOverflow(page, 'Post Permalink');
+
+    await page.goto(`${baseUrl}/home.html#/search/ramen`, { waitUntil: 'networkidle' });
+    const searchBody = await page.locator('#app-main').textContent();
+    assert.ok(!searchBody.includes('undefined') && !searchBody.includes('views views'), 'Search video results must render cleanly');
+    const searchVideoThumbOk = await page.evaluate(() => {
+        const imgs = Array.from(document.querySelectorAll('#app-main img'));
+        return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    });
+    assert.equal(searchVideoThumbOk, true, 'Search result thumbnails must load cleanly');
 
     for (const [route, heading] of [
         ['#/profile', 'John Doe'],
@@ -290,10 +321,14 @@ try {
         assert.ok((await page.locator('#app-main').textContent()).includes(heading));
     }
 
-    // 13. Responsive Tablet & Mobile (including Mobile Messenger)
+    // 13. Responsive Tablet & Mobile (360px & 390px, including Mobile Messenger)
     await page.setViewportSize({ width: 900, height: 900 });
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Feed Tablet 900px');
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await assertNoOverflow(page, 'Feed Mobile 360px');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });

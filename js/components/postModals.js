@@ -1,6 +1,6 @@
 /**
- * Post Modals: Tabbed Reaction Breakdown Modal, Share Post Modal (Feed quote / Messenger / Copy link),
- * and Multi-Photo Lightbox.
+ * Post Modals: Tabbed Reaction Breakdown Modal (exact non-duplicated counts)
+ * and Share Post Modal (Feed quote / Messenger / Permalink Copy Link).
  */
 
 import { store } from '../state/store.js';
@@ -10,8 +10,9 @@ import { openModal, closeModal, showToast } from './modals.js';
 
 export function openReactionBreakdownModal(post) {
     const state = store.getState();
+    const me = state.users[state.currentUserId];
     const entries = Object.entries(post.reactions || {}).filter(([, count]) => count > 0);
-    const allUsers = Object.values(state.users);
+    const otherUsers = Object.values(state.users).filter((u) => u.id !== state.currentUserId);
     let activeTab = 'all';
 
     const listWrap = el('div', { style: 'display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;' });
@@ -38,10 +39,26 @@ export function openReactionBreakdownModal(post) {
         }
 
         const shownKeys = activeTab === 'all' ? entries.map(([k]) => k) : [activeTab];
-        shownKeys.forEach((key, idx) => {
+        const seenIds = new Set();
+        let cursor = 0;
+
+        for (const key of shownKeys) {
             const meta = REACTION_BY_KEY[key] || REACTIONS[0];
-            const samplePeople = allUsers.slice(idx, idx + 3);
-            for (const person of samplePeople) {
+            const count = Number(post.reactions?.[key] || 0);
+            const rows = [];
+            if (post.userReaction === key && !seenIds.has(me.id)) {
+                rows.push(me);
+                seenIds.add(me.id);
+            }
+            const remaining = Math.min(count - rows.length, 4);
+            for (let i = 0; i < remaining && cursor < otherUsers.length; i += 1) {
+                const candidate = otherUsers[cursor++];
+                if (!seenIds.has(candidate.id)) {
+                    rows.push(candidate);
+                    seenIds.add(candidate.id);
+                }
+            }
+            for (const person of rows) {
                 listWrap.appendChild(el('div', { className: 'popover-item' }, [
                     avatarEl(person, { size: 'sm' }),
                     el('div', { className: 'popover-item-body' }, [
@@ -50,7 +67,11 @@ export function openReactionBreakdownModal(post) {
                     ]),
                 ]));
             }
-        });
+            const hiddenOthers = count - rows.length;
+            if (hiddenOthers > 0) {
+                listWrap.appendChild(el('div', { className: 'search-result-meta', style: 'padding:2px 10px;' }, `+ ${hiddenOthers} more ${meta.label} reactions`));
+            }
+        }
     }
 
     render();
@@ -64,6 +85,7 @@ export function openSharePostModal(post) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
     const author = state.users[post.authorId] || me;
+    const blocked = new Set(state.blockedUserIds || []);
 
     const captionInput = el('textarea', {
         className: 'field-textarea',
@@ -78,7 +100,9 @@ export function openSharePostModal(post) {
         el('option', { value: 'only_me' }, 'Only me'),
     ]);
 
-    const friends = Object.values(state.users).filter((u) => u.id !== state.currentUserId).slice(0, 4);
+    const friends = Object.values(state.users)
+        .filter((u) => u.id !== state.currentUserId && !blocked.has(u.id) && state.friendships[u.id] === 'friends')
+        .slice(0, 4);
 
     const body = el('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, [
         el('div', { className: 'post-author-row' }, [
@@ -116,10 +140,16 @@ export function openSharePostModal(post) {
         el('button', {
             type: 'button',
             className: 'btn btn-secondary btn-block',
-            onClick: () => {
-                navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}#/feed`).catch(() => {});
-                closeModal();
-                showToast('Post link copied!');
+            onClick: async () => {
+                const permalink = `${window.location.origin}${window.location.pathname}#/post/${post.id}`;
+                try {
+                    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(permalink);
+                    closeModal();
+                    showToast('Post link copied!');
+                } catch {
+                    closeModal();
+                    showToast(`Permalink: #/post/${post.id}`);
+                }
             },
         }, [iconSvg('share', { size: 15 }), 'Copy Link']),
     ]);

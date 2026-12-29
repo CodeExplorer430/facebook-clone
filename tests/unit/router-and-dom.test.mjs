@@ -1,40 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHash } from '../../js/router.js';
-import { isSafeImageUrl, formatRelativeTime } from '../../js/utils/dom.js';
+import { isSafeImageUrl, isSafeAudioUrl, formatRelativeTime, formatDuration } from '../../js/utils/dom.js';
 
-test('parseHash resolves valid routes, params, and falls back safely to feed', () => {
+test('parseHash resolves valid routes, params, query strings, malformed URI encoding, and falls back safely', () => {
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
     assert.deepEqual(parseHash('#/feed'), { name: 'feed', param: null });
+    assert.deepEqual(parseHash('#/feed?tab=top'), { name: 'feed', param: null });
+    assert.deepEqual(parseHash('#/post/post-1'), { name: 'post', param: 'post-1' });
     assert.deepEqual(parseHash('#/profile/user2'), { name: 'profile', param: 'user2' });
     assert.deepEqual(parseHash('#/messages/gchat-crew'), { name: 'messages', param: 'gchat-crew' });
     assert.deepEqual(parseHash('#/groups/grp-1'), { name: 'groups', param: 'grp-1' });
-    assert.deepEqual(parseHash('#/events'), { name: 'events', param: null });
+    assert.deepEqual(parseHash('#/events/ev-1'), { name: 'events', param: 'ev-1' });
     assert.deepEqual(parseHash('#/memories'), { name: 'memories', param: null });
-    assert.deepEqual(parseHash('#/pages'), { name: 'pages', param: null });
+    assert.deepEqual(parseHash('#/pages/pg-1'), { name: 'pages', param: 'pg-1' });
     assert.deepEqual(parseHash('#/search/coffee'), { name: 'search', param: 'coffee' });
+    assert.deepEqual(parseHash('#/search/%ZZ'), { name: 'search', param: '%ZZ' });
     assert.deepEqual(parseHash('#/settings'), { name: 'settings', param: null });
-    assert.deepEqual(parseHash('#/MARKETPLACE'), { name: 'marketplace', param: null });
+    assert.deepEqual(parseHash('#/MARKETPLACE/mkt-1'), { name: 'marketplace', param: 'mkt-1' });
     assert.deepEqual(parseHash('#/unknown-route/abc'), { name: 'feed', param: null });
 });
 
-test('isSafeImageUrl allows relative images, https, valid base64 images and rejects XSS/traversal', () => {
+test('isSafeImageUrl and isSafeAudioUrl enforce HTTPS-only, safe data URIs, and reject XSS/traversal', () => {
     assert.equal(isSafeImageUrl('./images/avatars/user1.jpg'), true);
     assert.equal(isSafeImageUrl('images/stories/story1.jpg'), true);
     assert.equal(isSafeImageUrl('https://example.com/photo.jpg'), true);
     assert.equal(isSafeImageUrl('data:image/png;base64,AAAA'), true);
 
+    assert.equal(isSafeImageUrl('http://example.com/photo.jpg'), false);
     assert.equal(isSafeImageUrl('javascript:alert(1)'), false);
     assert.equal(isSafeImageUrl('data:text/html;base64,PHNjcmlwdD4='), false);
     assert.equal(isSafeImageUrl('./images/../secret.txt'), false);
+    assert.equal(isSafeImageUrl('./images/%2e%2e/secret.txt'), false);
     assert.equal(isSafeImageUrl('/images/avatars/user1.jpg'), false);
     assert.equal(isSafeImageUrl(''), false);
+
+    assert.equal(isSafeAudioUrl('blob:https://example.com/123'), true);
+    assert.equal(isSafeAudioUrl('data:audio/webm;base64,AAAA'), true);
+    assert.equal(isSafeAudioUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeAudioUrl('data:text/html;base64,AAAA'), false);
 });
 
-test('formatRelativeTime formats seconds, minutes, hours, and days deterministically', () => {
+test('formatRelativeTime and formatDuration format timestamps and seconds deterministically', () => {
     const now = 1_700_000_000_000;
+    assert.equal(formatRelativeTime(0, now), 'Just now');
+    assert.equal(formatRelativeTime('not-a-timestamp', now), 'Just now');
     assert.equal(formatRelativeTime(now - 20_000, now), 'Just now');
     assert.equal(formatRelativeTime(now - 5 * 60_000, now), '5m');
     assert.equal(formatRelativeTime(now - 3 * 3_600_000, now), '3h');
     assert.equal(formatRelativeTime(now - 2 * 86_400_000, now), '2d');
+
+    assert.equal(formatDuration(265), '4:25');
+    assert.equal(formatDuration(0), '0:00');
+    assert.equal(formatDuration(-5), '0:00');
 });

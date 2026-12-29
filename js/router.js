@@ -5,6 +5,7 @@
 
 export const VALID_ROUTES = new Set([
     'feed',
+    'post',
     'messages',
     'profile',
     'friends',
@@ -20,8 +21,17 @@ export const VALID_ROUTES = new Set([
     'settings',
 ]);
 
+function safeDecode(raw) {
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        return raw;
+    }
+}
+
 export function parseHash(rawHash) {
-    const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
+    const withoutQuery = String(rawHash || '').split('?')[0];
+    const cleaned = withoutQuery.replace(/^#\/?/, '').trim();
     if (!cleaned) return { name: 'feed', param: null };
     const [segment, ...rest] = cleaned.split('/').filter(Boolean);
     const name = segment.toLowerCase();
@@ -30,7 +40,7 @@ export function parseHash(rawHash) {
     }
     return {
         name,
-        param: rest.length > 0 ? decodeURIComponent(rest.join('/')) : null,
+        param: rest.length > 0 ? safeDecode(rest.join('/')) : null,
     };
 }
 
@@ -45,10 +55,16 @@ export function navigateTo(routeName, param = null) {
 }
 
 export function startRouter(onRoute) {
+    let lastRouteName = null;
+
     function handle() {
         const route = parseHash(window.location.hash);
+        const stayingInMessages = lastRouteName === 'messages' && route.name === 'messages';
+        lastRouteName = route.name;
         onRoute(route);
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (!stayingInMessages) {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
     }
 
     window.addEventListener('hashchange', handle);

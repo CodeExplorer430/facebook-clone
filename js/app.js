@@ -5,11 +5,13 @@
 import { store } from './state/store.js';
 import { startRouter } from './router.js';
 import { clear } from './utils/dom.js';
+import { captureFocusState, restoreFocusState, subscribeViewRender } from './utils/renderBus.js';
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
 import { renderChatDock } from './components/chatDock.js';
-import { closeModal } from './components/modals.js';
+import { closeModal, showToast } from './components/modals.js';
 
 import { renderFeedView } from './views/feedView.js';
+import { renderPostView } from './views/postView.js';
 import { renderMessagesView } from './views/messagesView.js';
 import { renderProfileView } from './views/profileView.js';
 import { renderFriendsView } from './views/friendsView.js';
@@ -26,6 +28,7 @@ import { renderSettingsView } from './views/settingsView.js';
 
 const VIEW_MAP = {
     feed: renderFeedView,
+    post: renderPostView,
     messages: renderMessagesView,
     profile: renderProfileView,
     friends: renderFriendsView,
@@ -71,6 +74,7 @@ function renderActiveView() {
 }
 
 function renderAll() {
+    const focusSnap = captureFocusState();
     applyDisplayPreferences();
     renderHeader(currentRoute.name);
     renderActiveView();
@@ -80,11 +84,22 @@ function renderAll() {
     } else {
         renderChatDock();
     }
+    restoreFocusState(focusSnap);
 }
 
 function init() {
     applyDisplayPreferences();
     bindHeaderGlobalDismiss();
+
+    store.onQuotaError(() => {
+        showToast('Browser storage quota reached — changes stay active in memory until you reset demo data.', 4500);
+    });
+
+    subscribeViewRender(() => {
+        const focusSnap = captureFocusState();
+        renderActiveView();
+        restoreFocusState(focusSnap);
+    });
 
     store.subscribe(() => {
         renderAll();
@@ -95,7 +110,13 @@ function init() {
             closePopovers();
             closeModal();
         }
-        if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        const active = document.activeElement;
+        const isTyping = active && (
+            ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) ||
+            active.isContentEditable
+        );
+        const modalOpen = Boolean(document.querySelector('#modal-root [aria-modal="true"]'));
+        if (event.key === '/' && !isTyping && !modalOpen) {
             const search = document.getElementById('global-search-input');
             if (search) {
                 event.preventDefault();
@@ -106,7 +127,11 @@ function init() {
 
     startRouter((route) => {
         currentRoute = route;
+        if (route.name !== 'messages') {
+            store.setActiveMessengerThread(null);
+        }
         closePopovers();
+        closeModal();
         renderAll();
     });
 }

@@ -11,4 +11,5 @@
 | T-007 | Implement all 8 views (`feed`, `profile`, `friends`, `watch`, `marketplace`, `groups`, `gaming`, `saved`) | FR-008..FR-014 | Done |
 | T-008 | Add `package.json`, dev server, static/size checks, unit tests, Playwright E2E suite, and GitHub Actions workflows | NFR-001..NFR-008 | Done |
 | T-009 | Execute `npm run verify` on final candidate, inspect rendered screenshots, record `handoff.md` and `walkthrough.md` | Gate B1 | Done |
-| T-010 | *(HELD until human go-ahead)* Create public GitHub repo `CodeExplorer430/facebook-clone`, push `main`, enable GitHub Pages, run Gate D smoke test | Gate B2/C/D | Held — Awaiting Human Go-Ahead |
+| T-010 | Create public GitHub repo `CodeExplorer430/facebook-clone`, push `main`, enable GitHub Pages, run Gate D smoke test | Gate B2/C/D | Done |
+| T-011 | Waves 1–3 audit remediation, multi-photo composer/lightbox, deep-link permalinks, Messenger parity, contrast/a11y/CI Node 24 polish | Gate B1..D | Done |

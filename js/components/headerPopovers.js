@@ -4,7 +4,7 @@
  */
 
 import { store } from '../state/store.js';
-import { navigateTo } from '../router.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el, clear, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { confirmDialog, showToast } from './modals.js';
@@ -37,10 +37,12 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
 
     const state = store.getState();
     const me = state.users[state.currentUserId];
+    const showActive = state.settings?.showActiveStatus !== false;
     const panel = el('section', {
         className: `popover-panel${activePopover === 'menu' ? ' menu-popover-wide' : ''}`,
         role: 'region',
         'aria-label': `${activePopover} panel`,
+        onClick: (event) => event.stopPropagation(),
     });
 
     if (activePopover === 'menu') {
@@ -112,6 +114,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         panel.appendChild(el('input', {
             type: 'search',
             className: 'field-input',
+            dataset: { focusKey: 'popover-msg-search' },
             style: 'margin-bottom:8px;border-radius:999px;padding:7px 12px;font-size:13.5px;',
             placeholder: 'Search Messenger...',
             value: msgSearch,
@@ -137,7 +140,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         }
         for (const thread of threads) {
             const peer = thread.isGroup
-                ? { name: thread.name, avatar: state.users[thread.participants.find((id) => id !== state.currentUserId)]?.avatar || './images/avatars/group1.jpg', online: true }
+                ? { name: thread.name, avatar: state.users[thread.participants.find((id) => id !== state.currentUserId)]?.avatar || './images/avatars/user2.jpg', online: true }
                 : (state.users[thread.userId] || me);
             panel.appendChild(el('button', {
                 type: 'button',
@@ -148,7 +151,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                     else store.openChat(thread.id);
                 },
             }, [
-                avatarEl(peer, { size: 'md', showOnline: peer.online }),
+                avatarEl(peer, { size: 'md', showOnline: showActive && peer.online }),
                 el('div', { className: 'popover-item-body' }, [
                     el('div', { className: 'popover-item-title' }, thread.isGroup ? `${peer.name} · Group` : peer.name),
                     el('div', { className: 'popover-item-sub' }, threadPreview(thread)),
@@ -196,7 +199,8 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                     onClick: () => {
                         store.markNotificationRead(item.id);
                         closePopovers();
-                        window.location.hash = item.route || '#/feed';
+                        const parsed = parseHash(item.route || '#/feed');
+                        navigateTo(parsed.name, parsed.param);
                     },
                 }, [
                     avatarEl(actor, { size: 'md' }),

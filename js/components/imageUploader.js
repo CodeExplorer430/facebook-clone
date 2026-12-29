@@ -1,15 +1,15 @@
 /**
  * Native Facebook-style drag-and-drop & file-picker photo uploader
- * with client-side Canvas resize/compression for reliable localStorage persistence.
+ * with transparency-safe PNG/GIF preservation, Canvas resize, and multi-photo support.
  */
 
 import { el, clear, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 
 const MAX_RAW_BYTES = 10 * 1024 * 1024;
-const MAX_DIMENSION = 1200;
+const MAX_DIMENSION = 1100;
 
-function readAndCompressImage(file) {
+export function compressImageFile(file) {
     return new Promise((resolve, reject) => {
         if (!file || !file.type || !file.type.startsWith('image/')) {
             reject(new Error('Please select a valid image file (JPG, PNG, WebP, or GIF).'));
@@ -23,6 +23,11 @@ function readAndCompressImage(file) {
         reader.onerror = () => reject(new Error('Could not read the selected image file.'));
         reader.onload = () => {
             const rawDataUrl = String(reader.result || '');
+            // Preserve animated GIFs when within storage budget
+            if (file.type === 'image/gif' && rawDataUrl.length <= 700_000) {
+                resolve(rawDataUrl);
+                return;
+            }
             const img = new Image();
             img.onerror = () => resolve(rawDataUrl);
             img.onload = () => {
@@ -34,9 +39,16 @@ function readAndCompressImage(file) {
                     canvas.width = w;
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
+                    const keepAlpha = file.type === 'image/png' || file.type === 'image/webp';
+                    if (!keepAlpha) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                    }
                     ctx.drawImage(img, 0, 0, w, h);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.8);
-                    resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                    const mime = keepAlpha ? 'image/webp' : 'image/jpeg';
+                    const compressed = canvas.toDataURL(mime, 0.8);
+                    const chosen = compressed.length < rawDataUrl.length ? compressed : rawDataUrl;
+                    resolve(chosen);
                 } catch {
                     resolve(rawDataUrl);
                 }
@@ -49,13 +61,17 @@ function readAndCompressImage(file) {
 
 export function createImageUploader({
     initialValue = '',
+    initialValues = null,
+    multiple = false,
+    maxFiles = 4,
     label = 'Add Photos',
     subtitle = 'Click to choose a file or drag and drop',
     inputId = 'photo-upload-input',
     onChange = null,
 } = {}) {
-    let currentValue = isSafeImageUrl(initialValue) ? initialValue : '';
-    let currentFileName = '';
+    let values = Array.isArray(initialValues)
+        ? initialValues.filter(isSafeImageUrl).slice(0, maxFiles)
+        : (isSafeImageUrl(initialValue) ? [initialValue] : []);
     let showUrlFallback = false;
 
     const container = el('div', { className: 'upload-box' });
@@ -65,6 +81,7 @@ export function createImageUploader({
     const fileInput = el('input', {
         id: inputId,
         type: 'file',
+        multiple: multiple || null,
         accept: 'image/jpeg,image/png,image/webp,image/gif',
         className: 'sr-only',
         'aria-label': label,
@@ -76,27 +93,14 @@ export function createImageUploader({
         className: 'field-input',
         placeholder: 'https://example.com/photo.jpg',
         'aria-label': 'Paste image URL',
-    });
-    const urlApplyBtn = el('button', {
-        type: 'button',
-        className: 'btn btn-secondary',
-        onClick: () => {
-            const val = urlInput.value.trim();
-            if (!val) return;
-            if (!isSafeImageUrl(val)) {
-                showError('Enter a valid https:// or relative ./images/ image URL.');
-                return;
+        onKeydown: (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                applyUrl();
             }
-            clearError();
-            currentValue = val;
-            currentFileName = 'Linked photo';
-            urlWrap.classList.add('hidden');
-            showUrlFallback = false;
-            renderStage();
-            onChange?.(currentValue);
         },
-    }, 'Use URL');
-    urlWrap.append(urlInput, urlApplyBtn);
+    });
 
     function showError(msg) {
         errorEl.textContent = msg;
@@ -108,78 +112,112 @@ export function createImageUploader({
         errorEl.classList.add('hidden');
     }
 
-    async function handleFile(file) {
-        if (!file) return;
+    function emitChange() {
+        onChange?.(multiple ? [...values] : (values[0] || ''));
+    }
+
+    function applyUrl() {
+        const val = urlInput.value.trim();
+        if (!val) return;
+        if (!isSafeImageUrl(val)) {
+            showError('Enter a valid https:// or relative ./images/ image URL.');
+            return;
+        }
+        clearError();
+        if (multiple) {
+            if (values.length < maxFiles) values.push(val);
+        } else {
+            values = [val];
+        }
+        urlInput.value = '';
+        urlWrap.classList.add('hidden');
+        showUrlFallback = false;
+        renderStage();
+        emitChange();
+    }
+
+    const urlApplyBtn = el('button', { type: 'button', className: 'btn btn-secondary', onClick: applyUrl }, 'Use URL');
+    urlWrap.append(urlInput, urlApplyBtn);
+
+    async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
         clearError();
         try {
-            const dataUrl = await readAndCompressImage(file);
-            currentValue = dataUrl;
-            currentFileName = file.name;
+            const limit = multiple ? Math.max(0, maxFiles - values.length) : 1;
+            for (const file of files.slice(0, limit)) {
+                const dataUrl = await compressImageFile(file);
+                if (multiple) values.push(dataUrl);
+                else values = [dataUrl];
+            }
             renderStage();
-            onChange?.(currentValue);
+            emitChange();
         } catch (err) {
             showError(err.message);
         }
     }
 
     fileInput.addEventListener('change', () => {
-        const file = fileInput.files?.[0];
-        if (file) handleFile(file);
+        handleFiles(fileInput.files);
         fileInput.value = '';
     });
 
     function renderStage() {
         clear(stage);
-        if (currentValue) {
+        if (values.length && !multiple) {
             stage.appendChild(el('div', { className: 'upload-preview-wrap' }, [
-                el('img', { src: currentValue, alt: currentFileName || 'Uploaded photo preview', className: 'upload-preview-img' }),
+                el('img', { src: values[0], alt: 'Uploaded photo preview', className: 'upload-preview-img' }),
                 el('button', {
                     type: 'button',
                     className: 'icon-btn icon-btn-sm upload-remove-btn',
                     'aria-label': 'Remove photo',
-                    onClick: () => {
-                        currentValue = '';
-                        currentFileName = '';
-                        renderStage();
-                        onChange?.('');
-                    },
+                    onClick: () => { values = []; renderStage(); emitChange(); },
                 }, iconSvg('close', { size: 16 })),
             ]));
-            if (currentFileName) {
-                stage.appendChild(el('div', { className: 'search-result-meta', style: 'margin-top:6px;' }, `Selected: ${currentFileName}`));
-            }
             return;
         }
 
-        const dropzone = el('label', {
-            for: inputId,
-            className: 'upload-dropzone',
-            tabindex: '0',
-            onKeydown: (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    fileInput.click();
-                }
-            },
-        }, [
-            el('span', { className: 'side-icon-circle' }, iconSvg('photo', { size: 20 })),
-            el('span', { className: 'upload-dropzone-title' }, label),
-            el('span', { className: 'upload-dropzone-sub' }, subtitle),
-        ]);
+        if (values.length && multiple) {
+            stage.appendChild(el('div', { className: 'multi-upload-grid' }, values.map((src, idx) =>
+                el('div', { className: 'upload-preview-wrap' }, [
+                    el('img', { src, alt: `Uploaded photo ${idx + 1}`, className: 'upload-preview-img', style: 'max-height:130px;' }),
+                    el('button', {
+                        type: 'button',
+                        className: 'icon-btn icon-btn-sm upload-remove-btn',
+                        'aria-label': `Remove photo ${idx + 1}`,
+                        onClick: () => { values.splice(idx, 1); renderStage(); emitChange(); },
+                    }, iconSvg('close', { size: 14 })),
+                ])
+            )));
+        }
 
-        dropzone.addEventListener('dragover', (event) => {
-            event.preventDefault();
-            dropzone.classList.add('dragover');
-        });
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-        dropzone.addEventListener('drop', (event) => {
-            event.preventDefault();
-            dropzone.classList.remove('dragover');
-            const file = event.dataTransfer?.files?.[0];
-            if (file) handleFile(file);
-        });
+        if (!multiple || values.length < maxFiles) {
+            const dropzone = el('label', {
+                for: inputId,
+                role: 'button',
+                className: 'upload-dropzone',
+                tabindex: '0',
+                onKeydown: (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        fileInput.click();
+                    }
+                },
+            }, [
+                el('span', { className: 'side-icon-circle' }, iconSvg('photo', { size: 20 })),
+                el('span', { className: 'upload-dropzone-title' }, multiple && values.length ? `Add more photos (${values.length}/${maxFiles})` : label),
+                el('span', { className: 'upload-dropzone-sub' }, subtitle),
+            ]);
 
-        stage.appendChild(dropzone);
+            dropzone.addEventListener('dragover', (event) => { event.preventDefault(); dropzone.classList.add('dragover'); });
+            dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+            dropzone.addEventListener('drop', (event) => {
+                event.preventDefault();
+                dropzone.classList.remove('dragover');
+                handleFiles(event.dataTransfer?.files);
+            });
+            stage.appendChild(dropzone);
+        }
     }
 
     const fallbackRow = el('div', { className: 'upload-fallback-row' }, [
@@ -200,13 +238,13 @@ export function createImageUploader({
 
     return {
         node: container,
-        getValue: () => currentValue,
+        getValue: () => values[0] || '',
+        getValues: () => [...values],
         clear: () => {
-            currentValue = '';
-            currentFileName = '';
+            values = [];
             clearError();
             renderStage();
-            onChange?.('');
+            emitChange();
         },
     };
 }

@@ -1,5 +1,5 @@
 /**
- * Combined realistic synthetic seed state builder (SCHEMA_VERSION 4).
+ * Combined realistic synthetic seed state builder (SCHEMA_VERSION 5).
  */
 
 import { createUsersAndStoriesSeed } from './seedUsers.js';
@@ -9,7 +9,7 @@ import { createMarketAndGamingSeed } from './seedMarketGaming.js';
 import { createMessengerSeed } from './seedMessenger.js';
 import { createExtrasSeed } from './seedExtras.js';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export function createSeedState(now = Date.now()) {
     return {
