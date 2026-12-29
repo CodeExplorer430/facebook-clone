@@ -229,9 +229,10 @@ try {
     await page.waitForSelector('.messenger-layout');
     await assertNoOverflow(page, 'Messenger Desktop');
     await assertAccessibilityBasics(page, 'Messenger Desktop');
-    await page.fill('.messenger-composer-bar input[type="text"]', 'Ready for the weekend shoot!');
-    await page.click('.messenger-composer-bar button[aria-label="Send message"]');
-    assert.ok((await page.locator('.messenger-messages-scroll').textContent()).includes('Ready for the weekend shoot!'));
+    const msgInput = page.locator('.messenger-composer-bar input[type="text"]');
+    await msgInput.fill('Ready for the weekend shoot!');
+    await msgInput.press('Enter');
+    await page.locator('.messenger-messages-scroll', { hasText: 'Ready for the weekend shoot!' }).waitFor({ state: 'visible' });
     // Switch chat theme & record simulated voice note
     await page.click('.theme-dots button[aria-label*="Berry"]');
     await page.click('.messenger-composer-bar button[aria-label="Record voice note"]');
