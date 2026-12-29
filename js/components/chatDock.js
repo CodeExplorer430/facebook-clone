@@ -36,7 +36,8 @@ function peerForThread(threadId, state) {
         const firstOther = thread.participants.find((id) => id !== state.currentUserId);
         return { id: threadId, name: thread.name || 'Group Chat', avatar: state.users[firstOther]?.avatar || './images/avatars/user2.jpg', online: true };
     }
-    const u = state.users[thread?.userId || threadId];
+    const otherId = (thread?.participants || []).find((id) => id !== state.currentUserId) || thread?.userId || threadId;
+    const u = state.users[otherId];
     if (!u) return null;
     return { id: u.id, name: thread?.nicknames?.[u.id] || u.name, avatar: u.avatar, online: u.online };
 }

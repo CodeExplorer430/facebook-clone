@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../../scripts/dev-server.mjs';
 import { runWave4Checks } from './wave4-checks.mjs';
+import { runV21Checks } from './v21-checks.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -327,6 +328,9 @@ try {
 
     // 12b. Wave 4 features (Polls, #hashtags, @mentions, Ctrl+K, ?, JSON backup) + Service Worker + CLS
     await runWave4Checks(page, baseUrl);
+
+    // 12c. v2.1.0 features (i18n, Persona Switcher, Story Studio stickers, Watch CC & PiP)
+    await runV21Checks(page, baseUrl);
 
     // 13. Responsive Tablet & Mobile (360px & 390px, including Mobile Messenger)
     await page.setViewportSize({ width: 900, height: 900 });

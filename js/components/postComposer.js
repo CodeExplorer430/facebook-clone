@@ -6,6 +6,7 @@
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 import { attachMentionAutocomplete } from './mentionMenu.js';
@@ -296,6 +297,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
 
 export function renderComposerTrigger(groupId = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
 
     return el('section', { className: 'card composer-card', 'aria-label': 'Create a post' }, [
@@ -306,17 +308,17 @@ export function renderComposerTrigger(groupId = null) {
                 id: 'open-composer-trigger',
                 className: 'composer-trigger',
                 onClick: () => openPostComposerModal({ groupId }),
-            }, `What's on your mind, ${me.name.split(' ')[0]}?`),
+            }, t('composerPrompt', { name: me.name.split(' ')[0] }, locale)),
         ]),
         el('div', { className: 'composer-actions' }, [
             el('button', { type: 'button', className: 'composer-action-btn', onClick: () => showToast('Live video preview is simulated in Watch & Gaming.') }, [
-                iconSvg('video', { size: 20, color: '#f3425f' }), el('span', {}, 'Live video'),
+                iconSvg('video', { size: 20, color: '#f3425f' }), el('span', {}, t('liveVideo', {}, locale)),
             ]),
             el('button', { type: 'button', className: 'composer-action-btn', onClick: () => openPostComposerModal({ groupId, initialTab: 'photo' }) }, [
-                iconSvg('photo', { size: 20, color: '#45bd62' }), el('span', {}, 'Photo/video'),
+                iconSvg('photo', { size: 20, color: '#45bd62' }), el('span', {}, t('photoVideo', {}, locale)),
             ]),
             el('button', { type: 'button', className: 'composer-action-btn', onClick: () => openPostComposerModal({ groupId, initialTab: 'feeling' }) }, [
-                iconSvg('smile', { size: 20, color: '#f7b928' }), el('span', {}, 'Feeling/activity'),
+                iconSvg('smile', { size: 20, color: '#f7b928' }), el('span', {}, t('feelingActivity', {}, locale)),
             ]),
         ]),
     ]);

@@ -242,10 +242,42 @@ export function createSocialActions(getState, commit) {
             });
         },
 
-        addStory({ caption, image, mode = 'photo', bgPreset = 'bg-preset-blue' }) {
-            const isText = mode === 'text';
-            const safeImg = !isText && isSafeImageUrl(image) ? image.trim() : (!isText ? './images/stories/story1.jpg' : '');
-            const text = String(caption || '').trim().slice(0, 160);
+        addStory({ caption, image, mode = 'photo', bgPreset = 'bg-preset-blue', slides = null }) {
+            const cleanSlides = [];
+            if (Array.isArray(slides) && slides.length) {
+                for (const raw of slides.slice(0, 4)) {
+                    const isText = raw?.mode === 'text' || Boolean(raw?.bgPreset && !raw?.image);
+                    const safeImg = !isText && isSafeImageUrl(raw?.image)
+                        ? raw.image.trim()
+                        : (!isText ? './images/stories/story1.jpg' : '');
+                    const text = String(raw?.caption || '').trim().slice(0, 160);
+                    const safeStickers = (Array.isArray(raw?.stickers) ? raw.stickers : [])
+                        .slice(0, 6)
+                        .map((st) => ({
+                            text: String(st?.text || '').trim().slice(0, 32),
+                            xPct: Math.max(8, Math.min(92, Math.round(Number(st?.xPct) || 50))),
+                            yPct: Math.max(12, Math.min(86, Math.round(Number(st?.yPct) || 45))),
+                        }))
+                        .filter((st) => st.text);
+                    cleanSlides.push({
+                        image: safeImg,
+                        bgPreset: isText && VALID_BG_PRESETS.has(raw?.bgPreset) ? raw.bgPreset : (isText ? 'bg-preset-blue' : ''),
+                        caption: text || (isText ? 'Sharing a quick moment!' : ''),
+                        stickers: safeStickers,
+                    });
+                }
+            } else {
+                const isText = mode === 'text';
+                const safeImg = !isText && isSafeImageUrl(image) ? image.trim() : (!isText ? './images/stories/story1.jpg' : '');
+                const text = String(caption || '').trim().slice(0, 160);
+                cleanSlides.push({
+                    image: safeImg,
+                    bgPreset: isText && VALID_BG_PRESETS.has(bgPreset) ? bgPreset : (isText ? 'bg-preset-blue' : ''),
+                    caption: text || 'Sharing a quick moment!',
+                    stickers: [],
+                });
+            }
+            if (!cleanSlides.length) return;
             commit((s) => {
                 s.stories.unshift({
                     id: uid('story'),
@@ -254,11 +286,7 @@ export function createSocialActions(getState, commit) {
                     viewsCount: 1,
                     reactions: [],
                     createdAt: Date.now(),
-                    slides: [{
-                        image: safeImg,
-                        bgPreset: isText && VALID_BG_PRESETS.has(bgPreset) ? bgPreset : (isText ? 'bg-preset-blue' : ''),
-                        caption: text || 'Sharing a quick moment!',
-                    }],
+                    slides: cleanSlides,
                 });
             });
         },

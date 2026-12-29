@@ -29,7 +29,8 @@ function resolveThreadDisplay(thread, state) {
         const avatar = state.users[firstOther]?.avatar || './images/avatars/user2.jpg';
         return { id: thread.id, name: thread.name || 'Group Chat', avatar, online: true };
     }
-    const u = state.users[thread.userId] || state.users[state.currentUserId];
+    const otherId = (thread.participants || []).find((id) => id !== state.currentUserId) || thread.userId;
+    const u = state.users[otherId] || state.users[state.currentUserId];
     const nick = thread.nicknames?.[u.id];
     return { id: u.id, name: nick || u.name, avatar: u.avatar, online: u.online };
 }
@@ -81,11 +82,13 @@ function openCreateGroupChatModal() {
 export function renderMessagesView(threadParam = null) {
     const state = store.getState();
     const showActive = state.settings?.showActiveStatus !== false;
-    const allThreads = Object.values(state.threads).sort((a, b) => {
-        const aTs = a.messages[a.messages.length - 1]?.createdAt || 0;
-        const bTs = b.messages[b.messages.length - 1]?.createdAt || 0;
-        return bTs - aTs;
-    });
+    const allThreads = Object.values(state.threads)
+        .filter((t) => (t.participants || [t.userId]).includes(state.currentUserId))
+        .sort((a, b) => {
+            const aTs = a.messages[a.messages.length - 1]?.createdAt || 0;
+            const bTs = b.messages[b.messages.length - 1]?.createdAt || 0;
+            return bTs - aTs;
+        });
 
     const filteredThreads = allThreads.filter((t) => {
         if (listFilter === 'archived') return Boolean(t.archived);

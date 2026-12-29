@@ -17,15 +17,15 @@ test('recovers cleanly from corrupt localStorage JSON and schema mismatch', () =
     assert.equal(s1.getState().currentUserId, 'user1');
     assert.ok(s1.getState().posts.length >= 4);
 
-    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 5 }) });
+    const oldSchema = createMemoryStorage({ [STORAGE_KEY]: JSON.stringify({ schemaVersion: 6 }) });
     const s2 = createStore(oldSchema);
-    assert.equal(s2.getState().schemaVersion, 6);
+    assert.equal(s2.getState().schemaVersion, 7);
     assert.ok(s2.getState().posts.length >= 9);
     assert.ok(s2.getState().marketplace.some((m) => m.category === 'Apparel'));
 
     // Partial storage with current schemaVersion backfills missing arrays/settings cleanly
     const partial = createMemoryStorage({
-        [STORAGE_KEY]: JSON.stringify({ schemaVersion: 6, currentUserId: 'user1', users: { user1: { id: 'user1', name: 'Test' } }, posts: [] }),
+        [STORAGE_KEY]: JSON.stringify({ schemaVersion: 7, currentUserId: 'user1', users: { user1: { id: 'user1', name: 'Test' } }, posts: [] }),
     });
     const s3 = createStore(partial);
     assert.ok(Array.isArray(s3.getState().blockedUserIds));
@@ -225,4 +225,37 @@ test('feed polls validate options and vote/switch/undo accurately, and JSON back
     assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
     assert.equal(s.getState().posts[0].id, pollPostId);
     assert.equal(s.getState().posts[0].image, '');
+});
+
+test('persona switching enables two-sided Messenger, locale persists, and multi-slide story clamps stickers', () => {
+    const s = createStore(createMemoryStorage());
+
+    // Switch persona to Sarah Johnson (user2) and reply back to John Doe (user1) on shared thread
+    assert.equal(s.switchUser('nonexistent').ok, false);
+    assert.equal(s.switchUser('user2').ok, true);
+    assert.equal(s.getState().currentUserId, 'user2');
+
+    const beforeLen = s.getState().threads.user2.messages.length;
+    const reply = s.sendMessage('user1', { text: 'Replying as Sarah!' });
+    assert.equal(reply.ok, true);
+    assert.equal(s.getState().threads.user2.messages.length, beforeLen + 1);
+    assert.equal(s.getState().threads.user2.messages.at(-1).from, 'user2');
+
+    // Locale switch & validation
+    assert.equal(s.setLocale('invalid').ok, false);
+    assert.equal(s.setLocale('fil').ok, true);
+    assert.equal(s.getState().locale, 'fil');
+
+    // Multi-slide story with sticker clamping & unsafe image fallback
+    s.addStory({
+        slides: [
+            { mode: 'photo', image: 'javascript:alert(1)', caption: 'Slide 1', stickers: [{ text: '🔥', xPct: 200, yPct: -10 }] },
+            { mode: 'text', bgPreset: 'bg-preset-sunset', caption: 'Slide 2', stickers: [{ text: '📍 Makati', xPct: 50, yPct: 50 }] },
+        ],
+    });
+    const newest = s.getState().stories[0];
+    assert.equal(newest.slides.length, 2);
+    assert.equal(newest.slides[0].image, './images/stories/story1.jpg');
+    assert.equal(newest.slides[0].stickers[0].xPct, 92);
+    assert.equal(newest.slides[0].stickers[0].yPct, 12);
 });

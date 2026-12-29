@@ -69,6 +69,7 @@ function applyDisplayPreferences() {
     const state = store.getState();
     const root = document.documentElement;
     root.dataset.theme = state.theme;
+    root.lang = state.locale || 'en';
     root.classList.toggle('compact-mode', Boolean(state.settings?.compactMode));
     root.classList.toggle('reduced-motion', Boolean(state.settings?.reducedMotion));
 }

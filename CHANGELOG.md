@@ -2,6 +2,15 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.1.0] — 2026-12-30
+
+### Added
+- **Multi-User Persona Switcher & Two-Sided Messenger:** Switch active account live between seeded personas (`John Doe`, `Sarah Johnson`, `Michael Chen`, `Bianca Reyes`) via Account Menu, Settings → General, or `Ctrl+K` Command Palette (`store.switchUser()`), with dynamic two-sided 1-on-1 Messenger threads.
+- **4-Language Localization (`js/utils/i18n.js`):** Live UI translation across **English (US)**, **Filipino**, **Español**, and **Français** synced from the login footer through the persistent app shell and Settings (`store.setLocale()` + dynamic `<html lang>`).
+- **Interactive Multi-Slide Story Studio (`js/components/storyStudio.js`):** Build 1–4 mixed Photo/Text slides with live 9:16 preview and pointer-draggable emoji/text sticker overlays rendered in the Story Viewer.
+- **Watch Upgrades (`js/views/watchView.js`, `js/utils/watchAudio.js`):** Synchronized Closed Captions (`CC` toggle), optional zero-dependency Web Audio API ambient soundscape, and a floating Picture-in-Picture Mini-Player (`PiP`).
+- **Repository Hardening & Social Sharing:** Added `1200x630` Open Graph preview card (`images/og-preview.jpg`) + OG/Twitter meta tags, `.github/dependabot.yml`, `main` branch protection requiring CI `verify`, and updated offline Service Worker cache (`fb-clone-v2.1.0`).
+
 ## [2.0.0] — 2026-12-30
 
 ### Added

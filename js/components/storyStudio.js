@@ -1,0 +1,250 @@
+/**
+ * Interactive Multi-Slide Story Studio (1–4 mixed Photo/Text slides)
+ * with live 9:16 preview stage and pointer-draggable emoji/text sticker overlays.
+ */
+
+import { store } from '../state/store.js';
+import { el, clear } from '../utils/dom.js';
+import { openModal, closeModal, showToast } from './modals.js';
+import { createImageUploader } from './imageUploader.js';
+
+const GRADIENT_PRESETS = [
+    'bg-preset-blue',
+    'bg-preset-sunset',
+    'bg-preset-violet',
+    'bg-preset-emerald',
+    'bg-preset-midnight',
+];
+
+const QUICK_STICKERS = ['🔥', '❤️', '🎉', '☕ Coffee', '📍 Makati', '✨ Weekend'];
+
+function makeDefaultSlide(idx) {
+    return {
+        mode: idx === 0 ? 'photo' : 'text',
+        bgPreset: GRADIENT_PRESETS[idx % GRADIENT_PRESETS.length],
+        image: './images/stories/story1.jpg',
+        caption: '',
+        stickers: [],
+    };
+}
+
+export function openCreateStoryModal() {
+    const slides = [makeDefaultSlide(0)];
+    let activeIdx = 0;
+
+    const slideTabsRow = el('div', { className: 'story-slide-tabs' });
+    const stagePreview = el('div', { className: 'story-studio-stage' });
+    const controlsWrap = el('div', { style: 'display:flex;flex-direction:column;gap:8px;' });
+
+    function activeSlide() {
+        return slides[activeIdx] || slides[0];
+    }
+
+    function renderStage() {
+        clear(stagePreview);
+        const slide = activeSlide();
+        if (slide.mode === 'text') {
+            stagePreview.appendChild(el('div', { className: `story-studio-bg ${slide.bgPreset}` }, slide.caption.trim() || 'Tap below to type your Text Story...'));
+        } else {
+            stagePreview.appendChild(el('img', { src: slide.image || './images/stories/story1.jpg', alt: 'Story slide preview', className: 'story-studio-img' }));
+            if (slide.caption.trim()) {
+                stagePreview.appendChild(el('div', { className: 'story-studio-caption' }, slide.caption));
+            }
+        }
+
+        slide.stickers.forEach((st, sIdx) => {
+            const chip = el('div', {
+                className: 'story-sticker-badge draggable',
+                style: `left:${st.xPct}%;top:${st.yPct}%;`,
+                title: 'Drag to reposition sticker',
+            }, [
+                el('span', {}, st.text),
+                el('button', {
+                    type: 'button',
+                    className: 'sticker-remove-x',
+                    'aria-label': `Remove ${st.text} sticker`,
+                    onPointerdown: (e) => e.stopPropagation(),
+                    onClick: (e) => {
+                        e.stopPropagation();
+                        slide.stickers.splice(sIdx, 1);
+                        renderStage();
+                    },
+                }, '×'),
+            ]);
+
+            chip.addEventListener('pointerdown', (downEvent) => {
+                downEvent.preventDefault();
+                const rect = stagePreview.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const move = (ev) => {
+                    const x = Math.max(10, Math.min(90, Math.round(((ev.clientX - rect.left) / rect.width) * 100)));
+                    const y = Math.max(14, Math.min(84, Math.round(((ev.clientY - rect.top) / rect.height) * 100)));
+                    st.xPct = x;
+                    st.yPct = y;
+                    chip.style.left = `${x}%`;
+                    chip.style.top = `${y}%`;
+                };
+                const up = () => {
+                    window.removeEventListener('pointermove', move);
+                    window.removeEventListener('pointerup', up);
+                };
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+            });
+
+            stagePreview.appendChild(chip);
+        });
+    }
+
+    function renderTabs() {
+        clear(slideTabsRow);
+        slides.forEach((_, idx) => {
+            slideTabsRow.appendChild(el('button', {
+                type: 'button',
+                className: `pill${idx === activeIdx ? ' active' : ''}`,
+                onClick: () => { activeIdx = idx; renderAllStudio(); },
+            }, `Slide ${idx + 1}`));
+        });
+        if (slides.length < 4) {
+            slideTabsRow.appendChild(el('button', {
+                type: 'button',
+                id: 'story-add-slide-btn',
+                className: 'pill',
+                onClick: () => {
+                    slides.push(makeDefaultSlide(slides.length));
+                    activeIdx = slides.length - 1;
+                    renderAllStudio();
+                },
+            }, '+ Add slide'));
+        }
+        if (slides.length > 1) {
+            slideTabsRow.appendChild(el('button', {
+                type: 'button',
+                className: 'btn btn-ghost',
+                style: 'min-height:28px;font-size:12px;color:var(--fb-red);',
+                onClick: () => {
+                    slides.splice(activeIdx, 1);
+                    activeIdx = Math.max(0, activeIdx - 1);
+                    renderAllStudio();
+                },
+            }, 'Remove slide'));
+        }
+    }
+
+    function renderControls() {
+        clear(controlsWrap);
+        const slide = activeSlide();
+
+        const modeRow = el('div', { className: 'feed-filter-pills' }, [
+            el('button', {
+                type: 'button',
+                className: `pill${slide.mode === 'photo' ? ' active' : ''}`,
+                onClick: () => { slide.mode = 'photo'; renderAllStudio(); },
+            }, 'Photo Slide'),
+            el('button', {
+                type: 'button',
+                className: `pill${slide.mode === 'text' ? ' active' : ''}`,
+                onClick: () => { slide.mode = 'text'; renderAllStudio(); },
+            }, 'Text Slide'),
+        ]);
+
+        const uploader = createImageUploader({
+            initialValue: slide.image,
+            label: 'Upload Slide Photo',
+            subtitle: 'Choose or drag a photo',
+            inputId: `story-photo-file-input-${activeIdx}`,
+            onChange: (val) => {
+                slide.image = val || './images/stories/story1.jpg';
+                renderStage();
+            },
+        });
+
+        const swatchRow = el('div', { className: 'preset-swatches' }, GRADIENT_PRESETS.map((p) =>
+            el('button', {
+                type: 'button',
+                className: `swatch-btn ${p}${slide.bgPreset === p ? ' active' : ''}`,
+                'aria-label': `Select ${p}`,
+                onClick: () => { slide.bgPreset = p; renderAllStudio(); },
+            })
+        ));
+
+        const captionInput = el('input', {
+            type: 'text',
+            className: 'field-input',
+            maxlength: '160',
+            value: slide.caption,
+            placeholder: 'Write caption or text for this slide...',
+            'aria-label': 'Story slide caption',
+            onInput: () => { slide.caption = captionInput.value; renderStage(); },
+        });
+
+        const customStickerInput = el('input', {
+            type: 'text',
+            className: 'field-input',
+            maxlength: '24',
+            placeholder: 'Custom sticker text...',
+            'aria-label': 'Custom sticker text',
+            style: 'flex:1;padding:6px 10px;font-size:13px;',
+        });
+
+        const addSticker = (text) => {
+            const clean = String(text || '').trim();
+            if (!clean || slide.stickers.length >= 6) return;
+            const offset = slide.stickers.length * 7;
+            slide.stickers.push({ text: clean, xPct: Math.min(80, 35 + offset), yPct: Math.min(75, 34 + offset) });
+            renderStage();
+        };
+
+        const stickerSection = el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, [
+            el('div', { className: 'field-label', style: 'margin:0;' }, 'Stickers (drag on preview to position)'),
+            el('div', { className: 'feed-filter-pills' }, QUICK_STICKERS.map((s) =>
+                el('button', {
+                    type: 'button',
+                    className: 'pill',
+                    style: 'font-size:12.5px;padding:3px 9px;',
+                    onClick: () => addSticker(s),
+                }, s)
+            )),
+            el('div', { style: 'display:flex;gap:6px;' }, [
+                customStickerInput,
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-secondary',
+                    style: 'min-height:32px;font-size:12.5px;',
+                    onClick: () => { addSticker(customStickerInput.value); customStickerInput.value = ''; },
+                }, 'Add'),
+            ]),
+        ]);
+
+        controlsWrap.append(
+            modeRow,
+            slide.mode === 'photo' ? uploader.node : swatchRow,
+            captionInput,
+            stickerSection
+        );
+    }
+
+    function renderAllStudio() {
+        renderTabs();
+        renderStage();
+        renderControls();
+    }
+
+    renderAllStudio();
+
+    const form = el('form', {
+        className: 'login-form',
+        onSubmit: (event) => {
+            event.preventDefault();
+            store.addStory({ slides });
+            closeModal();
+            showToast(`Published ${slides.length}-slide story for 24 hours!`);
+        },
+    }, [
+        slideTabsRow,
+        el('div', { className: 'story-studio-layout' }, [stagePreview, controlsWrap]),
+        el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
+    ]);
+
+    openModal({ title: 'Story Studio', body: form, wide: true });
+}

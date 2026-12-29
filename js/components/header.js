@@ -7,15 +7,16 @@ import { navigateTo } from '../router.js';
 import { el, clear } from '../utils/dom.js';
 import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { renderSearchDropdown } from './headerSearch.js';
 import { renderHeaderPopover } from './headerPopovers.js';
 
 const NAV_TABS = [
-    { id: 'feed', label: 'Home', icon: 'home' },
-    { id: 'watch', label: 'Watch', icon: 'watch' },
-    { id: 'marketplace', label: 'Marketplace', icon: 'marketplace' },
-    { id: 'groups', label: 'Groups', icon: 'groups' },
-    { id: 'gaming', label: 'Gaming', icon: 'gaming' },
+    { id: 'feed', labelKey: 'navHome', icon: 'home' },
+    { id: 'watch', labelKey: 'navWatch', icon: 'watch' },
+    { id: 'marketplace', labelKey: 'navMarketplace', icon: 'marketplace' },
+    { id: 'groups', labelKey: 'navGroups', icon: 'groups' },
+    { id: 'gaming', labelKey: 'navGaming', icon: 'gaming' },
 ];
 
 let activePopover = null;
@@ -51,12 +52,12 @@ export function renderHeader(routeName = currentRouteName) {
     if (!header) return;
 
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
     const unreadNotifs = state.notifications.filter((n) => !n.read).length;
-    const unreadMsgs = Object.values(state.threads).reduce(
-        (sum, t) => sum + (t.archived || t.muted ? 0 : (t.unread || 0)),
-        0
-    );
+    const unreadMsgs = Object.values(state.threads)
+        .filter((th) => (th.participants || [th.userId]).includes(state.currentUserId))
+        .reduce((sum, th) => sum + (th.archived || th.muted ? 0 : (th.unread || 0)), 0);
 
     clear(header);
 
@@ -91,9 +92,9 @@ export function renderHeader(routeName = currentRouteName) {
         'aria-autocomplete': 'list',
         'aria-expanded': 'false',
         'aria-controls': 'global-search-listbox',
-        placeholder: 'Search Facebook',
+        placeholder: t('searchPlaceholder', {}, locale),
         value: searchQuery,
-        'aria-label': 'Search Facebook',
+        'aria-label': t('searchPlaceholder', {}, locale),
         onFocus: () => openSearchDropdown(),
         onInput: (event) => {
             searchQuery = event.target.value;
@@ -142,15 +143,16 @@ export function renderHeader(routeName = currentRouteName) {
     ]);
 
     const nav = el('nav', { className: 'primary-nav', 'aria-label': 'Main sections' }, [
-        el('div', { className: 'nav-list' }, NAV_TABS.map((tab) =>
-            el('a', {
+        el('div', { className: 'nav-list' }, NAV_TABS.map((tab) => {
+            const label = t(tab.labelKey, {}, locale);
+            return el('a', {
                 href: `#/${tab.id}`,
                 className: `nav-tab${routeName === tab.id ? ' active' : ''}`,
-                'aria-label': tab.label,
+                'aria-label': label,
                 'aria-current': routeName === tab.id ? 'page' : null,
-                title: tab.label,
-            }, iconSvg(tab.icon, { size: 24, filled: routeName === tab.id }))
-        )),
+                title: label,
+            }, iconSvg(tab.icon, { size: 24, filled: routeName === tab.id }));
+        })),
     ]);
 
     const right = el('div', { className: 'header-right' }, [
@@ -201,7 +203,7 @@ export function renderHeader(routeName = currentRouteName) {
             mobileNav.appendChild(el('a', {
                 href: `#/${tab.id}`,
                 className: `nav-tab${routeName === tab.id ? ' active' : ''}`,
-                'aria-label': tab.label,
+                'aria-label': t(tab.labelKey, {}, locale),
                 'aria-current': routeName === tab.id ? 'page' : null,
             }, iconSvg(tab.icon, { size: 22, filled: routeName === tab.id })));
         }

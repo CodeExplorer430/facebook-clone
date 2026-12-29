@@ -6,6 +6,7 @@
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
+import { isValidLocale } from '../utils/i18n.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
 import { createMessengerActions } from './messengerActions.js';
@@ -36,6 +37,7 @@ function normalizeState(candidate) {
         ...defaults,
         ...candidate,
         theme: candidate.theme === 'dark' ? 'dark' : 'light',
+        locale: isValidLocale(candidate.locale) ? candidate.locale : 'en',
         hiddenPostIds: Array.isArray(candidate.hiddenPostIds) ? candidate.hiddenPostIds : defaults.hiddenPostIds,
         openChats: Array.isArray(candidate.openChats) ? candidate.openChats : [],
         minimizedChats: Array.isArray(candidate.minimizedChats) ? candidate.minimizedChats : [],
@@ -172,6 +174,23 @@ export function createStore(storage = null) {
             state = createSeedState();
             persist();
             notify();
+        },
+        switchUser(userId) {
+            if (!state.users[userId] || userId === state.currentUserId) return { ok: false };
+            resetGeneration += 1;
+            commit((s) => {
+                s.currentUserId = userId;
+                s.openChats = [];
+                s.minimizedChats = [];
+            });
+            return { ok: true, user: state.users[userId] };
+        },
+        setLocale(locale) {
+            if (!isValidLocale(locale) || state.locale === locale) return { ok: false };
+            commit((s) => {
+                s.locale = locale;
+            });
+            return { ok: true, locale };
         },
         exportState() {
             return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);

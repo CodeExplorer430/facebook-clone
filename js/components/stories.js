@@ -8,94 +8,9 @@ import { store } from '../state/store.js';
 import { el, clear, avatarEl, formatRelativeTime, trapFocus } from '../utils/dom.js';
 import { iconSvg, REACTIONS } from '../utils/icons.js';
 import { openModal, closeModal, registerModalCleanup, showToast } from './modals.js';
-import { createImageUploader } from './imageUploader.js';
+import { openCreateStoryModal } from './storyStudio.js';
 
-export function openCreateStoryModal() {
-    let storyMode = 'photo';
-    let bgPreset = 'bg-preset-blue';
-
-    const uploader = createImageUploader({
-        initialValue: './images/stories/story1.jpg',
-        label: 'Upload Story Photo',
-        subtitle: 'Choose a photo from your device or drag and drop',
-        inputId: 'story-photo-file-input',
-    });
-
-    const textPreview = el('div', {
-        className: `story-text-preview ${bgPreset}`,
-    }, 'Start typing to preview your Text Story...');
-
-    const captionInput = el('input', {
-        type: 'text',
-        className: 'field-input',
-        maxlength: '160',
-        placeholder: 'Write your story caption or text...',
-        'aria-label': 'Story text',
-        onInput: () => {
-            textPreview.textContent = captionInput.value.trim() || 'Start typing to preview your Text Story...';
-        },
-    });
-
-    const photoSection = el('div', {}, uploader.node);
-    const textSection = el('div', { className: 'hidden', style: 'display:flex;flex-direction:column;gap:8px;' }, [
-        textPreview,
-        el('div', { className: 'field-label' }, 'Choose background gradient'),
-        el('div', { className: 'preset-swatches' }, ['bg-preset-blue', 'bg-preset-sunset', 'bg-preset-violet', 'bg-preset-emerald', 'bg-preset-midnight'].map((p) =>
-            el('button', {
-                type: 'button',
-                className: `swatch-btn ${p}${bgPreset === p ? ' active' : ''}`,
-                'aria-label': `Select ${p}`,
-                onClick: (event) => {
-                    bgPreset = p;
-                    textPreview.className = `story-text-preview ${bgPreset}`;
-                    for (const b of event.currentTarget.parentElement.querySelectorAll('button')) b.classList.remove('active');
-                    event.currentTarget.classList.add('active');
-                },
-            })
-        )),
-    ]);
-
-    const photoTab = el('button', { type: 'button', className: 'pill active' }, 'Photo Story');
-    const textTab = el('button', { type: 'button', className: 'pill' }, 'Text Story');
-
-    photoTab.addEventListener('click', () => {
-        storyMode = 'photo';
-        photoTab.classList.add('active');
-        textTab.classList.remove('active');
-        photoSection.classList.remove('hidden');
-        textSection.classList.add('hidden');
-    });
-    textTab.addEventListener('click', () => {
-        storyMode = 'text';
-        textTab.classList.add('active');
-        photoTab.classList.remove('active');
-        photoSection.classList.add('hidden');
-        textSection.classList.remove('hidden');
-    });
-
-    const form = el('form', {
-        className: 'login-form',
-        onSubmit: (event) => {
-            event.preventDefault();
-            store.addStory({
-                mode: storyMode,
-                bgPreset,
-                caption: captionInput.value,
-                image: uploader.getValue() || './images/stories/story1.jpg',
-            });
-            closeModal();
-            showToast('Story published for 24 hours.');
-        },
-    }, [
-        el('div', { className: 'feed-filter-pills' }, [photoTab, textTab]),
-        photoSection,
-        textSection,
-        captionInput,
-        el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
-    ]);
-
-    openModal({ title: 'Create Story', body: form });
-}
+export { openCreateStoryModal };
 
 export function openStoryViewer(startStoryIndex) {
     const root = document.getElementById('modal-root');
@@ -204,6 +119,13 @@ export function openStoryViewer(startStoryIndex) {
         mediaNode.addEventListener('pointerup', () => { holdingPause = false; });
         mediaNode.addEventListener('pointerleave', () => { holdingPause = false; });
 
+        const stickerNodes = (slide.stickers || []).map((st) =>
+            el('div', {
+                className: 'story-sticker-badge',
+                style: `left:${st.xPct}%;top:${st.yPct}%;`,
+            }, st.text)
+        );
+
         const stage = el('div', {
             className: 'story-viewer-stage',
             role: 'dialog',
@@ -211,6 +133,7 @@ export function openStoryViewer(startStoryIndex) {
             'aria-label': `${author.name}'s story`,
         }, [
             mediaNode,
+            ...stickerNodes,
             el('div', { className: 'story-viewer-top' }, [
                 el('div', { className: 'story-progress-bars' }, bars),
                 el('div', { className: 'story-viewer-author' }, [

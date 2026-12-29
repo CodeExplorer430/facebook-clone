@@ -14,3 +14,4 @@
 | T-010 | Create public GitHub repo `CodeExplorer430/facebook-clone`, push `main`, enable GitHub Pages, run Gate D smoke test | Gate B2/C/D | Done |
 | T-011 | Waves 1–3 audit remediation, multi-photo composer/lightbox, deep-link permalinks, Messenger parity, contrast/a11y/CI Node 24 polish | Gate B1..D | Done |
 | T-012 | Wave 4 power features (Polls, `#hashtags`/`@mentions`, JSON backup, `Ctrl+K` palette, `?` shortcuts), Offline PWA `sw.js`, CWV audit, README/media refresh & `v2.0.0` GitHub Release | Gate B1..D | Done |
+| T-013 | v2.1.0 Multi-User Persona Switcher, 4-language i18n, Multi-Slide Story Studio + draggable stickers, Watch CC/Audio/Mini-Player, OG preview card, Dependabot, `main` branch protection & `v2.1.0` Release | Gate B1..D | Done |

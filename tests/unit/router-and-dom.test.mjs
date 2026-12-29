@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHash } from '../../js/router.js';
 import { isSafeImageUrl, isSafeAudioUrl, formatRelativeTime, formatDuration } from '../../js/utils/dom.js';
 import { extractTrendingTags } from '../../js/utils/richText.js';
+import { t, mapLangLabelToLocale } from '../../js/utils/i18n.js';
 
 test('parseHash resolves valid routes, params, query strings, malformed URI encoding, and falls back safely', () => {
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
@@ -63,4 +64,14 @@ test('extractTrendingTags counts hashtags per post without double-counting dupli
     ], 5);
     assert.deepEqual(tags[0], { tag: 'CoffeeWalk', count: 2 });
     assert.equal(tags.length, 3);
+});
+
+test('i18n translates across en/fil/es/fr with interpolation and safe fallback', () => {
+    assert.equal(t('loginSubmit', {}, 'fil'), 'Mag-log In');
+    assert.equal(t('loginSubmit', {}, 'es'), 'Iniciar sesión');
+    assert.equal(t('loginSubmit', {}, 'fr'), 'Se connecter');
+    assert.equal(t('composerPrompt', { name: 'Sarah' }, 'fil'), 'Ano ang nasa isip mo, Sarah?');
+    assert.equal(t('loginSubmit', {}, 'unknown'), 'Log In');
+    assert.equal(mapLangLabelToLocale('Français (France)'), 'fr');
+    assert.equal(mapLangLabelToLocale('Filipino'), 'fil');
 });

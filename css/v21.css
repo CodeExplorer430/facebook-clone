@@ -1,0 +1,205 @@
+/* v2.1.0 Styles: Persona Switcher, Multi-Slide Story Studio & Stickers, Watch CC & Mini-Player */
+
+/* Persona Switcher */
+.persona-switcher-box {
+    padding: 6px 4px 4px;
+}
+
+.persona-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.persona-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 5px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.persona-chip:hover {
+    background: var(--bg-secondary-btn);
+}
+
+.persona-chip.active {
+    background: var(--fb-blue-soft);
+    border-color: var(--fb-blue);
+    color: var(--fb-blue);
+}
+
+[data-theme="dark"] .persona-chip.active {
+    color: #6ab0ff;
+}
+
+/* Multi-Slide Story Studio & Draggable Stickers */
+.story-slide-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.story-studio-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 680px) {
+    .story-studio-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.story-studio-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 9 / 15;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: #111;
+    user-select: none;
+    touch-action: none;
+}
+
+.story-studio-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.story-studio-bg {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.story-studio-caption {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-size: 13px;
+    text-align: center;
+}
+
+.story-sticker-badge {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    background: rgba(20, 22, 26, 0.86);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.story-sticker-badge.draggable {
+    cursor: grab;
+}
+
+.story-sticker-badge.draggable:active {
+    cursor: grabbing;
+}
+
+.sticker-remove-x {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Watch Closed Captions & Floating Mini-Player */
+.video-caption-bar {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 54px;
+    z-index: 3;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(0, 0, 0, 0.82);
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.35;
+    pointer-events: none;
+}
+
+.watch-mini-player {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: var(--z-chat);
+    width: min(320px, calc(100vw - 32px));
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-popover);
+    border: 1px solid var(--border-subtle);
+}
+
+.watch-mini-thumb {
+    width: 88px;
+    height: 54px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.watch-mini-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.watch-mini-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .watch-mini-player {
+        bottom: 66px;
+    }
+}

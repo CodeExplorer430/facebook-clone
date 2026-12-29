@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg, REACTIONS, REACTION_BY_KEY, reactionBadge } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { renderRichText } from '../utils/richText.js';
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
@@ -293,7 +294,7 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
             },
         }, [
             activeReaction ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji) : iconSvg('thumbsUp', { size: 18 }),
-            el('span', {}, activeReaction ? activeReaction.label : 'Like'),
+            el('span', {}, activeReaction ? activeReaction.label : t('like', {}, state.locale)),
         ]),
     ]);
     reactActionItem.addEventListener('mouseenter', openDockSoon);
@@ -303,12 +304,12 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
         reactActionItem,
         el('div', { className: 'post-action-item' }, [
             el('button', { type: 'button', className: 'post-action-btn', onClick: () => { commentInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); commentInput.focus(); } }, [
-                iconSvg('comment', { size: 18 }), el('span', {}, 'Comment'),
+                iconSvg('comment', { size: 18 }), el('span', {}, t('comment', {}, state.locale)),
             ]),
         ]),
         el('div', { className: 'post-action-item' }, [
             el('button', { type: 'button', className: 'post-action-btn', onClick: () => openSharePostModal(post) }, [
-                iconSvg('share', { size: 18 }), el('span', {}, 'Share'),
+                iconSvg('share', { size: 18 }), el('span', {}, t('share', {}, state.locale)),
             ]),
         ]),
     ]);

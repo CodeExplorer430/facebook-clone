@@ -22,15 +22,34 @@ const AUTO_REPLIES = [
     'Thanks for sending that over — really appreciate it!',
 ];
 
-function ensureThread(s, threadId) {
-    if (s.threads[threadId]) return s.threads[threadId];
-    if (!s.users[threadId] || threadId === s.currentUserId) return null;
-    s.threads[threadId] = {
-        id: threadId,
-        userId: threadId,
+function resolveThreadKey(s, threadIdOrUserId) {
+    if (s.threads[threadIdOrUserId]) {
+        const t = s.threads[threadIdOrUserId];
+        if (t.isGroup || (t.participants || []).includes(s.currentUserId)) return threadIdOrUserId;
+    }
+    if (s.users[threadIdOrUserId] && threadIdOrUserId !== s.currentUserId) {
+        for (const [key, t] of Object.entries(s.threads)) {
+            if (!t.isGroup && Array.isArray(t.participants)
+                && t.participants.includes(s.currentUserId)
+                && t.participants.includes(threadIdOrUserId)) {
+                return key;
+            }
+        }
+        return `${s.currentUserId}__${threadIdOrUserId}`;
+    }
+    return threadIdOrUserId;
+}
+
+function ensureThread(s, threadIdOrUserId) {
+    const key = resolveThreadKey(s, threadIdOrUserId);
+    if (s.threads[key]) return s.threads[key];
+    if (!s.users[threadIdOrUserId] || threadIdOrUserId === s.currentUserId) return null;
+    s.threads[key] = {
+        id: key,
+        userId: threadIdOrUserId,
         isGroup: false,
         name: null,
-        participants: [s.currentUserId, threadId],
+        participants: [s.currentUserId, threadIdOrUserId],
         unread: 0,
         muted: false,
         archived: false,
@@ -40,7 +59,7 @@ function ensureThread(s, threadId) {
         seenBy: [],
         messages: [],
     };
-    return s.threads[threadId];
+    return s.threads[key];
 }
 
 export function createMessengerActions(getState, commit, meta = {}) {
@@ -48,8 +67,12 @@ export function createMessengerActions(getState, commit, meta = {}) {
         const current = getState();
         if (threadId === current.currentUserId) return { ok: false };
         if (!current.threads[threadId] && !current.users[threadId]) return { ok: false };
-        const existingThread = current.threads[threadId];
-        if (existingThread && !existingThread.isGroup && (current.blockedUserIds || []).includes(existingThread.userId)) {
+        const resolvedKey = resolveThreadKey(current, threadId);
+        const existingThread = current.threads[resolvedKey];
+        const peerId = existingThread && !existingThread.isGroup
+            ? ((existingThread.participants || []).find((id) => id !== current.currentUserId) || existingThread.userId)
+            : threadId;
+        if ((!existingThread || !existingThread.isGroup) && (current.blockedUserIds || []).includes(peerId)) {
             return { ok: false, error: 'Unblock this person to send messages.' };
         }
         const normalized = typeof payload === 'string' ? { text: payload } : (payload || {});
@@ -99,11 +122,12 @@ export function createMessengerActions(getState, commit, meta = {}) {
             commit((s) => {
                 const thread = ensureThread(s, threadId);
                 if (!thread) return;
+                const tid = thread.id;
                 thread.unread = 0;
                 thread.archived = false;
-                s.minimizedChats = s.minimizedChats.filter((id) => id !== threadId);
-                if (!s.openChats.includes(threadId)) {
-                    s.openChats.push(threadId);
+                s.minimizedChats = s.minimizedChats.filter((id) => id !== tid);
+                if (!s.openChats.includes(tid)) {
+                    s.openChats.push(tid);
                     if (s.openChats.length > 3) s.openChats.shift();
                 }
             });

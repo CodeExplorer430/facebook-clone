@@ -7,6 +7,7 @@ import { store } from '../state/store.js';
 import { navigateTo, parseHash } from '../router.js';
 import { el, clear, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { confirmDialog, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openCreateStoryModal } from './stories.js';
@@ -130,10 +131,11 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
 
         const q = msgSearch.trim().toLowerCase();
         const threads = Object.values(state.threads)
-            .filter((t) => !t.archived)
-            .filter((t) => msgFilter === 'inbox' || t.unread > 0)
-            .filter((t) => {
-                const label = t.isGroup ? t.name : (state.users[t.userId]?.name || '');
+            .filter((th) => !th.archived && (th.participants || [th.userId]).includes(state.currentUserId))
+            .filter((th) => msgFilter === 'inbox' || th.unread > 0)
+            .filter((th) => {
+                const otherId = (th.participants || []).find((id) => id !== state.currentUserId) || th.userId;
+                const label = th.isGroup ? th.name : (state.users[otherId]?.name || '');
                 return !q || label.toLowerCase().includes(q);
             });
 
@@ -141,9 +143,10 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             panel.appendChild(el('div', { className: 'empty-state', style: 'padding:18px;' }, 'No matching chats.'));
         }
         for (const thread of threads) {
+            const otherId = (thread.participants || []).find((id) => id !== state.currentUserId) || thread.userId;
             const peer = thread.isGroup
-                ? { name: thread.name, avatar: state.users[thread.participants.find((id) => id !== state.currentUserId)]?.avatar || './images/avatars/user2.jpg', online: true }
-                : (state.users[thread.userId] || me);
+                ? { name: thread.name, avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: true }
+                : (state.users[otherId] || me);
             panel.appendChild(el('button', {
                 type: 'button',
                 className: `popover-item${thread.unread ? ' unread' : ''}`,
@@ -232,6 +235,8 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         }
     } else if (activePopover === 'account') {
         const isDark = state.theme === 'dark';
+        const locale = state.locale || 'en';
+        const personas = ['user1', 'user2', 'user3', 'user8'].map((id) => state.users[id]).filter(Boolean);
         panel.appendChild(el('button', {
             type: 'button',
             className: 'popover-item',
@@ -242,6 +247,23 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                 el('div', { className: 'popover-item-title' }, me.name),
                 el('div', { className: 'popover-item-sub' }, 'See your profile'),
             ]),
+        ]));
+        panel.appendChild(el('div', { className: 'persona-switcher-box' }, [
+            el('div', { className: 'side-heading', style: 'padding:2px 4px 6px;font-size:12px;' }, t('switchAccount', {}, locale)),
+            el('div', { className: 'persona-chips' }, personas.map((p) => el('button', {
+                type: 'button',
+                className: `persona-chip${p.id === state.currentUserId ? ' active' : ''}`,
+                dataset: { personaId: p.id },
+                onClick: () => {
+                    if (p.id === state.currentUserId) return;
+                    store.switchUser(p.id);
+                    closePopovers();
+                    showToast(t('switchedPersona', { name: p.name }, store.getState().locale));
+                },
+            }, [
+                avatarEl(p, { size: 'xs' }),
+                el('span', {}, p.name.split(' ')[0]),
+            ]))),
         ]));
         panel.appendChild(el('div', { className: 'divider' }));
         panel.appendChild(el('button', {

@@ -6,6 +6,7 @@
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { SUPPORTED_LOCALES, t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { confirmDialog, showToast } from '../components/modals.js';
 
@@ -74,6 +75,20 @@ export function renderSettingsView() {
         const nameInput = el('input', { id: 'settings-name', type: 'text', className: 'field-input', value: me.name, required: true });
         const workInput = el('input', { id: 'settings-work', type: 'text', className: 'field-input', value: me.work || '' });
         const locInput = el('input', { id: 'settings-location', type: 'text', className: 'field-input', value: me.location || '' });
+        const langSelect = el('select', {
+            id: 'settings-locale-select',
+            className: 'field-select',
+            onChange: (event) => {
+                const code = event.target.value;
+                const chosen = SUPPORTED_LOCALES.find((l) => l.code === code);
+                store.setLocale(code);
+                showToast(t('languageUpdated', { lang: chosen?.label || code }, code));
+            },
+        }, SUPPORTED_LOCALES.map((loc) => el('option', { value: loc.code }, loc.label)));
+        langSelect.value = state.locale || 'en';
+
+        const personas = ['user1', 'user2', 'user3', 'user8'].map((id) => state.users[id]).filter(Boolean);
+
         panel = el('form', {
             className: 'card settings-card',
             novalidate: true,
@@ -99,6 +114,21 @@ export function renderSettingsView() {
             el('label', { for: 'settings-location', className: 'field-label' }, 'Current City'),
             locInput,
             el('button', { type: 'submit', className: 'btn btn-primary', style: 'align-self:flex-start;' }, 'Save Changes'),
+            el('div', { className: 'divider' }),
+            el('label', { for: 'settings-locale-select', className: 'field-label' }, t('language', {}, state.locale)),
+            langSelect,
+            el('div', { className: 'divider' }),
+            el('div', { style: 'font-weight:700;font-size:15px;' }, t('switchAccount', {}, state.locale)),
+            el('p', { style: 'font-size:13px;color:var(--text-secondary);' }, 'Test two-sided Messenger chats, posts, and reactions as any demo persona.'),
+            el('div', { className: 'persona-chips' }, personas.map((p) => el('button', {
+                type: 'button',
+                className: `persona-chip${p.id === state.currentUserId ? ' active' : ''}`,
+                onClick: () => {
+                    if (p.id === state.currentUserId) return;
+                    store.switchUser(p.id);
+                    showToast(t('switchedPersona', { name: p.name }, store.getState().locale));
+                },
+            }, [avatarEl(p, { size: 'xs' }), el('span', {}, p.name)]))),
         ]);
     } else if (settingsTab === 'privacy') {
         const privSelect = el('select', {

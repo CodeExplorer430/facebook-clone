@@ -126,6 +126,8 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
 
 - **Persistent Facebook App Shell (`home.html`):** Fixed 56px header, focus-preserving live search (`renderBus.js`) with Recent Searches, 2-column 9-dot Menu, Messenger &amp; Notifications popovers, and Account Menu with **Settings &amp; Privacy**, **Quick Jump (`Ctrl+K`)**, **Keyboard Shortcuts (`?`)**, **Light/Dark Mode**, **Compact Mode**, and **Reset Demo Data**.
 - **Power-User Productivity &amp; Rich Interactions:**
+  - **Multi-User Persona Switcher & 4-Language i18n:** Switch active persona live (`John Doe`, `Sarah Johnson`, `Michael Chen`, `Bianca Reyes`) to test two-sided Messenger chats, and translate the UI live across **English (US)**, **Filipino**, **Español**, and **Français**.
+  - **Multi-Slide Story Studio & Watch Upgrades:** Build 1–4 mixed photo/text slides with draggable emoji/text stickers, plus Watch Closed Captions (`CC`), optional Web Audio ambient sound, and floating Mini-Player (`PiP`).
   - **Interactive Feed Polls:** Create 2–4 choice polls right inside the composer and vote/switch/undo with live percentage bars.
   - **Multi-Photo Composer &amp; Multi-Photo Lightbox:** Upload up to 4 photos per post (PNG/WebP alpha &amp; GIF preservation) and browse full-screen with `Prev`/`Next` &amp; arrow keys.
   - **Rich `#hashtags` &amp; `@mentions`:** XSS-safe clickable `#hashtag` links, Trending Topics sidebar, and keyboard-navigable `@mention` autocomplete in composer &amp; comments.
@@ -135,7 +137,7 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
 - **15 Hash-Routed Views &amp; Deep Links:**
   - `Feed` (`#/feed`) · `Post Permalink` (`#/post/:id`) · `Messenger` (`#/messages/:id`) · `Profile` (`#/profile/:id`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch/:id`) · `Marketplace` (`#/marketplace/:id`) · `Groups & Detail` (`#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events/:id`) · `Memories` (`#/memories`) · `Pages` (`#/pages/:id`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
 - **Offline-Capable Vanilla PWA:** Subpath-safe `manifest.webmanifest` + zero-dependency `sw.js` Service Worker (network-first HTML, stale-while-revalidate assets) and live online/offline banner.
-- **Self-Hosted Free-Licensed Media:** 64 verified runtime assets (`1,272 KB` image footprint) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
+- **Self-Hosted Free-Licensed Media:** 65 verified runtime assets (`1,378 KB` image footprint including `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
 
 ## Keyboard Shortcuts
 

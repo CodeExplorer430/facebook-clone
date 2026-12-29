@@ -7,6 +7,7 @@ import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, clear } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { SUPPORTED_LOCALES, t } from '../utils/i18n.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openShortcutsModal } from './shortcutsModal.js';
@@ -83,7 +84,34 @@ function buildCommands(state) {
         run: () => navigateTo('groups', g.id),
     }));
 
-    return [...actions, ...routes, ...people, ...groups];
+    const personaCmds = ['user1', 'user2', 'user3', 'user8']
+        .filter((id) => id !== state.currentUserId && state.users[id])
+        .map((id) => {
+            const u = state.users[id];
+            return {
+                label: `Switch Persona: ${u.name}`,
+                meta: 'Account',
+                icon: 'friends',
+                run: () => {
+                    store.switchUser(u.id);
+                    showToast(t('switchedPersona', { name: u.name }, store.getState().locale));
+                },
+            };
+        });
+
+    const langCmds = SUPPORTED_LOCALES
+        .filter((loc) => loc.code !== state.locale)
+        .map((loc) => ({
+            label: `Language: ${loc.label}`,
+            meta: 'Locale',
+            icon: 'globe',
+            run: () => {
+                store.setLocale(loc.code);
+                showToast(t('languageUpdated', { lang: loc.label }, loc.code));
+            },
+        }));
+
+    return [...actions, ...routes, ...personaCmds, ...langCmds, ...people, ...groups];
 }
 
 export function openCommandPalette() {

@@ -83,6 +83,11 @@ export function createGroupsAndWatchSeed(now) {
                 likes: 2140,
                 likedByMe: false,
                 commentsCount: 2,
+                captions: [
+                    { start: 0, end: 8, text: 'Start by sautéing crushed garlic in unsalted butter until fragrant.' },
+                    { start: 8, end: 18, text: 'Whisk in white miso, soy sauce, and creamy oat milk for a rich broth.' },
+                    { start: 18, end: 40, text: 'Top with a 6-minute soft-boiled egg, scallions, and toasted sesame oil.' },
+                ],
                 comments: [
                     { id: 'vc-1', authorId: 'user2', text: 'Tried this tonight with soft-boiled eggs — tasted restaurant quality!', createdAt: now - 2 * H },
                     { id: 'vc-2', authorId: 'user3', text: 'Adding toasted sesame oil at the end makes a huge difference.', createdAt: now - 70 * M },
@@ -102,6 +107,10 @@ export function createGroupsAndWatchSeed(now) {
                 likes: 940,
                 likedByMe: false,
                 commentsCount: 218,
+                captions: [
+                    { start: 0, end: 10, text: 'Good morning everyone! Walking through Fort Santiago before the crowds arrive.' },
+                    { start: 10, end: 25, text: 'Shooting 35mm Kodak Gold at f/2.8 to catch the soft golden light.' },
+                ],
             },
             {
                 id: 'vid-3',
@@ -117,6 +126,10 @@ export function createGroupsAndWatchSeed(now) {
                 likes: 4320,
                 likedByMe: false,
                 commentsCount: 192,
+                captions: [
+                    { start: 0, end: 10, text: 'Drill 1: 30 seconds of single-leg glute bridges before stepping outside.' },
+                    { start: 10, end: 25, text: 'Drill 2: Slow ankle circles and calf raises to wake up your stride.' },
+                ],
             },
             {
                 id: 'vid-4',
@@ -132,6 +145,10 @@ export function createGroupsAndWatchSeed(now) {
                 likes: 1875,
                 likedByMe: false,
                 commentsCount: 89,
+                captions: [
+                    { start: 0, end: 12, text: 'First stop in Baguio: fresh pine air and single-origin Benguet pour-over.' },
+                    { start: 12, end: 30, text: 'Browsing vintage film cameras along Session Road as the afternoon mist rolls in.' },
+                ],
             },
             {
                 id: 'vid-5',
@@ -147,6 +164,10 @@ export function createGroupsAndWatchSeed(now) {
                 likes: 1120,
                 likedByMe: false,
                 commentsCount: 74,
+                captions: [
+                    { start: 0, end: 12, text: 'Adding a warm 2700K LED strip behind the monitor instantly reduces eye strain.' },
+                    { start: 12, end: 30, text: 'Route power bricks into an under-desk tray for a clean zero-cable look.' },
+                ],
             },
         ],
         notifications: [

@@ -8,6 +8,7 @@ import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { extractTrendingTags } from '../utils/richText.js';
 import { renderStoriesRail } from '../components/stories.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
@@ -26,26 +27,27 @@ function reactionTotal(p) {
 
 export function renderFeedView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
     const showActive = state.settings?.showActiveStatus !== false;
     const blocked = new Set(state.blockedUserIds || []);
     const pendingRequests = Object.values(state.friendships).filter((s) => s === 'incoming').length;
 
     const primaryLinks = [
-        { label: 'Friends', icon: 'friends', route: 'friends', badge: pendingRequests },
-        { label: 'Messenger', icon: 'messenger', route: 'messages' },
-        { label: 'Groups', icon: 'groups', route: 'groups' },
-        { label: 'Marketplace', icon: 'marketplace', route: 'marketplace' },
-        { label: 'Watch', icon: 'watch', route: 'watch' },
-        { label: 'Saved', icon: 'saved', route: 'saved' },
-        { label: 'Memories', icon: 'clock', route: 'memories' },
+        { label: t('friends', {}, locale), icon: 'friends', route: 'friends', badge: pendingRequests },
+        { label: t('messenger', {}, locale), icon: 'messenger', route: 'messages' },
+        { label: t('groups', {}, locale), icon: 'groups', route: 'groups' },
+        { label: t('marketplace', {}, locale), icon: 'marketplace', route: 'marketplace' },
+        { label: t('watch', {}, locale), icon: 'watch', route: 'watch' },
+        { label: t('saved', {}, locale), icon: 'saved', route: 'saved' },
+        { label: t('memories', {}, locale), icon: 'clock', route: 'memories' },
     ];
 
     const extraLinks = [
-        { label: 'Events', icon: 'calendar', route: 'events' },
-        { label: 'Pages', icon: 'flag', route: 'pages' },
-        { label: 'Gaming', icon: 'gaming', route: 'gaming' },
-        { label: 'Settings & Privacy', icon: 'settings', route: 'settings' },
+        { label: t('events', {}, locale), icon: 'calendar', route: 'events' },
+        { label: t('pages', {}, locale), icon: 'flag', route: 'pages' },
+        { label: t('gaming', {}, locale), icon: 'gaming', route: 'gaming' },
+        { label: t('settingsPrivacy', {}, locale), icon: 'settings', route: 'settings' },
     ];
 
     const leftSidebar = el('aside', { className: 'sidebar-sticky feed-sidebar-left', 'aria-label': 'Shortcuts and navigation' }, [
@@ -71,7 +73,7 @@ export function renderFeedView() {
             },
         }, [
             el('span', { className: 'side-icon-circle', style: showMoreSidebar ? 'transform:rotate(180deg);' : '' }, iconSvg('caretDown', { size: 18 })),
-            el('span', {}, showMoreSidebar ? 'See less' : 'See more'),
+            el('span', {}, showMoreSidebar ? t('seeLess', {}, locale) : t('seeMore', {}, locale)),
         ]),
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Your shortcuts'),
@@ -108,9 +110,9 @@ export function renderFeedView() {
         renderComposerTrigger(),
         el('div', { className: 'feed-filter-bar' }, [
             el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter feed posts' }, [
-                { id: 'all', label: 'All posts' },
-                { id: 'photos', label: 'Photos' },
-                { id: 'groups', label: 'Groups' },
+                { id: 'all', label: t('allPosts', {}, locale) },
+                { id: 'photos', label: t('photos', {}, locale) },
+                { id: 'groups', label: t('groups', {}, locale) },
             ].map((pill) => el('button', {
                 type: 'button',
                 role: 'tab',
@@ -122,8 +124,8 @@ export function renderFeedView() {
                 },
             }, pill.label))),
             el('div', { className: 'feed-filter-pills', 'aria-label': 'Sort feed posts' }, [
-                { id: 'recent', label: 'Most Recent' },
-                { id: 'top', label: 'Top' },
+                { id: 'recent', label: t('mostRecent', {}, locale) },
+                { id: 'top', label: t('top', {}, locale) },
             ].map((opt) => el('button', {
                 type: 'button',
                 className: `pill${feedSort === opt.id ? ' active' : ''}`,
@@ -200,7 +202,7 @@ export function renderFeedView() {
         ])),
         trendingTags.length ? el('div', {}, [
             el('div', { className: 'divider' }),
-            el('div', { className: 'side-heading' }, 'Trending Topics'),
+            el('div', { className: 'side-heading' }, t('trendingTopics', {}, locale)),
             el('div', { className: 'trending-tags-list' }, trendingTags.map(({ tag, count }) => el('a', {
                 href: `#/search/${encodeURIComponent(tag)}`,
                 className: 'pill',
@@ -231,7 +233,7 @@ export function renderFeedView() {
             ]),
             el('div', { className: 'divider' }),
         ]) : null,
-        el('div', { className: 'side-heading' }, 'Contacts'),
+        el('div', { className: 'side-heading' }, t('contacts', {}, locale)),
         contactSearchInput,
         ...contacts.map((contact) => el('button', {
             type: 'button',

@@ -6,10 +6,36 @@
 import { store } from './state/store.js';
 import { el, clear } from './utils/dom.js';
 import { iconSvg } from './utils/icons.js';
+import { t, mapLangLabelToLocale } from './utils/i18n.js';
 import { openModal, closeModal, showToast } from './components/modals.js';
 
 function applyTheme() {
     document.documentElement.dataset.theme = store.getState().theme;
+}
+
+function applyLocale() {
+    const locale = store.getState().locale || 'en';
+    document.documentElement.lang = locale;
+    const tagline = document.querySelector('.login-tagline');
+    const idInput = document.getElementById('login-identifier');
+    const passInput = document.getElementById('login-password');
+    const submitBtn = document.querySelector('.btn-login-submit');
+    const demoBtn = document.getElementById('demo-login-btn');
+    const forgotBtn = document.getElementById('forgot-password-btn');
+    const signupBtn = document.getElementById('open-signup-btn');
+    const demoNote = document.querySelector('.login-demo-note');
+    if (tagline) tagline.textContent = t('loginTagline', {}, locale);
+    if (idInput) idInput.placeholder = t('loginIdPlaceholder', {}, locale);
+    if (passInput) passInput.placeholder = t('loginPassPlaceholder', {}, locale);
+    if (submitBtn) submitBtn.textContent = t('loginSubmit', {}, locale);
+    if (demoBtn) demoBtn.textContent = t('loginDemoBtn', {}, locale);
+    if (forgotBtn) forgotBtn.textContent = t('loginForgot', {}, locale);
+    if (signupBtn) signupBtn.textContent = t('loginCreate', {}, locale);
+    if (demoNote) demoNote.textContent = t('loginDemoNote', {}, locale);
+    document.querySelectorAll('#language-list a[data-lang]').forEach((a) => {
+        const mapped = mapLangLabelToLocale(a.dataset.lang);
+        a.classList.toggle('active', mapped === locale);
+    });
 }
 
 function showError(box, message, inputEl) {
@@ -126,6 +152,7 @@ function openForgotModal() {
 
 function init() {
     applyTheme();
+    applyLocale();
     const form = document.getElementById('login-form');
     const idInput = document.getElementById('login-identifier');
     const passInput = document.getElementById('login-password');
@@ -181,9 +208,14 @@ function init() {
         const link = event.target.closest('a[data-lang]');
         if (!link) return;
         event.preventDefault();
-        for (const item of langList.querySelectorAll('a')) item.classList.remove('active');
-        link.classList.add('active');
-        showToast(`Display language set to ${link.dataset.lang} (demo UI remains English).`);
+        const code = mapLangLabelToLocale(link.dataset.lang);
+        if (code) {
+            store.setLocale(code);
+            applyLocale();
+            showToast(t('languageUpdated', { lang: link.dataset.lang }, code));
+        } else {
+            showToast(`Display language set to ${link.dataset.lang} (preview uses English fallback).`);
+        }
     });
 }
 
