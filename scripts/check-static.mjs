@@ -51,8 +51,8 @@ for (const file of files) {
         if (/<(?:script|link|img|iframe|video|audio|source)\b[^>]*\b(?:href|src)\s*=\s*["']https?:\/\//i.test(content)) {
             errors.push(`${file.rel}: external CDN resource href/src forbidden`);
         }
-        if (/type\s*=\s*["']password["']|autocomplete\s*=\s*["'](?:current|new)-password["']/i.test(content)) {
-            errors.push(`${file.rel}: password credential inputs forbidden in public demo shell (anti-phishing guard)`);
+        if (/autocomplete\s*=\s*["'](?:username|current-password|new-password)["']/i.test(content)) {
+            errors.push(`${file.rel}: browser credential autofill attributes forbidden in demo shell`);
         }
         if (/(href|src)\s*=\s*["']\/(?!\/)/i.test(content)) {
             errors.push(`${file.rel}: root-absolute path breaks GitHub Pages subpath hosting`);

@@ -16,68 +16,67 @@
     <link rel="stylesheet" href="./css/responsive.css">
 </head>
 <body class="login-page">
-    <a href="#demo-entry-card" class="skip-link">Skip to demo launcher</a>
-
-    <div class="demo-notice-bar" role="region" aria-label="Educational portfolio simulation notice">
-        <div class="demo-notice-inner">
-            <span class="demo-notice-pill">UI Simulation Sandbox</span>
-            <p class="demo-notice-text">
-                Educational vanilla HTML/CSS/JS portfolio project. Not affiliated with Meta Platforms, Inc. Runs 100% locally in your browser with synthetic data — no backend and no real login.
-            </p>
-            <a
-                href="https://github.com/CodeExplorer430/facebook-clone"
-                class="demo-notice-link"
-                target="_blank"
-                rel="noopener noreferrer"
-            >View Source on GitHub</a>
-        </div>
-    </div>
+    <a href="#login-form" class="skip-link">Skip to login form</a>
 
     <main class="login-main">
         <div class="login-wrapper">
-            <section class="login-brand" aria-label="Educational UI demo introduction">
-                <div class="login-wordmark-row">
-                    <img src="./images/icons/login_logo.svg" alt="Facebook UI Simulation Demo" class="login-wordmark">
-                    <span class="demo-brand-badge">UI DEMO</span>
-                </div>
-                <h1 class="login-tagline">Interactive vanilla HTML, CSS &amp; JavaScript social platform UI simulation.</h1>
+            <section class="login-brand" aria-label="Facebook UI simulation introduction">
+                <img src="./images/icons/login_logo.svg" alt="Facebook UI Simulation" class="login-wordmark">
+                <h1 class="login-tagline">Connect with friends and the world around you on Facebook.</h1>
             </section>
 
-            <section class="login-panel" aria-label="Demo sandbox entry">
-                <div id="demo-entry-card" class="login-card">
-                    <div class="login-form">
-                        <div class="demo-readonly-field" aria-label="Synthetic demo account preview">
-                            <span class="demo-readonly-label">Demo Account</span>
-                            <span id="demo-account-preview" class="demo-readonly-value">John Doe · john.doe@example.com</span>
+            <section class="login-panel" aria-label="Demo sign in">
+                <div class="login-card">
+                    <form id="login-form" class="login-form" autocomplete="off" novalidate>
+                        <div id="login-error" class="login-error-box hidden" role="alert"></div>
+
+                        <div class="login-field">
+                            <label for="login-identifier" class="sr-only">Email or phone number</label>
+                            <input
+                                id="login-identifier"
+                                name="demo_identifier"
+                                type="text"
+                                autocomplete="off"
+                                placeholder="Email or phone number"
+                                required
+                            >
                         </div>
 
-                        <div class="demo-readonly-field" aria-label="Local sandbox authentication mode">
-                            <span class="demo-readonly-label">Session Mode</span>
-                            <span class="demo-readonly-value">Local Browser Sandbox · No Password Required</span>
+                        <div class="login-field">
+                            <label for="login-password" class="sr-only">Password</label>
+                            <input
+                                id="login-password"
+                                name="demo_passphrase"
+                                type="password"
+                                autocomplete="off"
+                                placeholder="Password"
+                                required
+                            >
+                            <button
+                                type="button"
+                                id="toggle-password-btn"
+                                class="password-toggle"
+                                aria-label="Show password"
+                                aria-pressed="false"
+                            ></button>
                         </div>
 
-                        <div class="demo-persona-group" role="group" aria-label="Choose demo persona">
-                            <span class="demo-persona-heading">Quick demo persona:</span>
-                            <div class="demo-persona-row">
-                                <button type="button" class="pill active" data-persona="john">John Doe</button>
-                                <button type="button" class="pill" data-persona="maya">Maya Santos</button>
-                                <button type="button" class="pill" data-persona="alex">Alex Rivera</button>
-                            </div>
-                        </div>
-
-                        <button type="button" id="demo-login-btn" class="btn btn-primary btn-block btn-login-submit">Enter Demo as John Doe</button>
-                        <button type="button" id="about-sandbox-btn" class="login-forgot">About this Demo Sandbox</button>
+                        <button type="submit" class="btn btn-primary btn-block btn-login-submit">Log In</button>
+                        <button type="button" id="demo-login-btn" class="btn btn-secondary btn-block btn-demo-login">Continue as Demo User (John Doe)</button>
+                        <button type="button" id="forgot-password-btn" class="login-forgot">Forgot password?</button>
 
                         <div class="divider" role="separator"></div>
 
                         <div class="login-signup-row">
-                            <button type="button" id="open-signup-btn" class="btn btn-success btn-create-account">Create Demo Profile</button>
+                            <button type="button" id="open-signup-btn" class="btn btn-success btn-create-account">Create new account</button>
                         </div>
-                    </div>
+                    </form>
                 </div>
 
+                <p class="login-demo-note">Demo UI only — do not enter real credentials. Runs locally in your browser.</p>
+
                 <p class="create-page-note">
-                    <a href="./home.html#/pages">Explore Demo Pages</a> or jump straight to the <a href="./home.html#/feed">News Feed</a>.
+                    <a href="./home.html#/pages">Create a Page</a> for a celebrity, brand or business.
                 </p>
             </section>
         </div>
@@ -107,7 +106,9 @@
                 <li><a href="./home.html#/events">Events</a></li>
                 <li><a href="./home.html#/profile">Profile</a></li>
             </ul>
-            <p class="login-copyright">Facebook UI Simulation · Educational Vanilla Web Project · Synthetic Data Only · Not affiliated with Meta Platforms, Inc.</p>
+            <p class="login-copyright">
+                Facebook UI Simulation by Miguel Harvey N. Velasco (<a href="https://github.com/CodeExplorer430/facebook-clone" target="_blank" rel="noopener noreferrer">CodeExplorer430</a>) · Educational Vanilla Web Project · Synthetic Data Only · Not affiliated with Meta Platforms, Inc.
+            </p>
         </div>
     </footer>
 

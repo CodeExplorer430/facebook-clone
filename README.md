@@ -13,7 +13,7 @@
 
 </div>
 
-> **Disclaimer & Safe Sandbox Notice:** Educational UI/UX simulation using purely synthetic demo data stored locally in your browser (`localStorage`). Not affiliated with Meta Platforms, Inc. **Zero real login or credential collection:** all password/email credential inputs are intentionally omitted on `index.html`, `noindex, nofollow` and `robots.txt` are enabled, and zero data is ever transmitted to any server.
+> **Disclaimer & Safe Sandbox Notice:** Educational UI/UX simulation by Miguel Harvey N. Velasco (`CodeExplorer430`) using purely synthetic demo data stored locally in your browser (`localStorage`). Not affiliated with Meta Platforms, Inc. **Zero backend or credential collection:** all inputs use `autocomplete="off"`, passwords are never stored or transmitted, and `noindex, nofollow` + `robots.txt` are enabled.
 
 ---
 
@@ -36,8 +36,8 @@ End-to-end walkthrough: Login &rarr; Home News Feed &rarr; 7-Reaction Hover Pick
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="./docs/media/login.jpg" alt="Facebook UI Demo sandbox entry page in Light Mode with educational disclosure banner and one-click persona launcher">
-      <br><sub><b>Demo Sandbox Entry</b> — Above-the-fold disclaimer, zero password inputs, one-click personas &amp; Create Demo Profile</sub>
+      <img src="./docs/media/login.jpg" alt="Facebook UI Simulation login page in Light Mode with inline demo note and author footer">
+      <br><sub><b>Login &amp; Account Flows</b> — Classic layout with <code>autocomplete="off"</code>, one-click Demo Login, Sign Up modal &amp; inline demo note</sub>
     </td>
     <td align="center" width="50%">
       <img src="./docs/media/feed-light.jpg" alt="Home News Feed in Light Mode with Stories, Composer, Posts, Sponsored, Birthdays, and Contacts">

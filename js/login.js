@@ -1,33 +1,12 @@
 /**
- * Demo Sandbox entry page controller:
- * One-click Demo Persona launcher, Create Demo Profile modal (zero credential inputs),
- * and About Demo Sandbox info modal.
+ * Demo login page controller: validation, password visibility toggle, Demo Login,
+ * Sign-Up & simulated Recovery modals. Zero network transmission; passwords are never stored.
  */
 
 import { store } from './state/store.js';
-import { el } from './utils/dom.js';
+import { el, clear } from './utils/dom.js';
+import { iconSvg } from './utils/icons.js';
 import { openModal, closeModal, showToast } from './components/modals.js';
-
-const DEMO_PERSONAS = {
-    john: {
-        name: 'John Doe',
-        email: 'john.doe@example.com',
-        work: 'Product Engineer at Northstar Labs',
-        location: 'Makati, Metro Manila',
-    },
-    maya: {
-        name: 'Maya Santos',
-        email: 'maya.santos@example.com',
-        work: 'Frontend Designer at Studio Sol',
-        location: 'BGC, Taguig',
-    },
-    alex: {
-        name: 'Alex Rivera',
-        email: 'alex.rivera@example.com',
-        work: 'Documentary Photographer & Coffee Roaster',
-        location: 'Quezon City, Metro Manila',
-    },
-};
 
 function applyTheme() {
     document.documentElement.dataset.theme = store.getState().theme;
@@ -48,130 +27,155 @@ function clearErrors(box, inputs) {
     for (const input of inputs) input.removeAttribute('aria-invalid');
 }
 
-function openCreateDemoProfileModal() {
+function openSignupModal() {
     const errorBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
-    const firstInput = el('input', {
-        type: 'text',
-        className: 'field-input',
-        placeholder: 'Demo first name (e.g., Jordan)',
-        required: true,
-        'aria-label': 'Demo first name',
-    });
-    const lastInput = el('input', {
-        type: 'text',
-        className: 'field-input',
-        placeholder: 'Demo last name (e.g., Lee)',
-        required: true,
-        'aria-label': 'Demo last name',
-    });
-    const workInput = el('input', {
-        type: 'text',
-        className: 'field-input',
-        placeholder: 'Demo role or bio (optional)',
-        'aria-label': 'Demo role or bio',
-    });
+    const firstInput = el('input', { type: 'text', className: 'field-input', autocomplete: 'off', placeholder: 'First name', required: true, 'aria-label': 'First name' });
+    const lastInput = el('input', { type: 'text', className: 'field-input', autocomplete: 'off', placeholder: 'Last name', required: true, 'aria-label': 'Last name' });
+    const contactInput = el('input', { type: 'text', className: 'field-input', autocomplete: 'off', placeholder: 'Demo email or phone (synthetic)', required: true, 'aria-label': 'Demo email or phone' });
+    const passInput = el('input', { type: 'password', className: 'field-input', autocomplete: 'off', placeholder: 'Demo password (min 6 chars, not saved)', required: true, 'aria-label': 'Demo password' });
+
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthSel = el('select', { className: 'field-select', 'aria-label': 'Birth month' }, months.map((m) => el('option', { value: m }, m)));
+    const daySel = el('select', { className: 'field-select', 'aria-label': 'Birth day' }, Array.from({ length: 28 }, (_, i) => el('option', { value: i + 1 }, String(i + 1))));
+    const yearSel = el('select', { className: 'field-select', 'aria-label': 'Birth year' }, Array.from({ length: 45 }, (_, i) => el('option', { value: 2006 - i }, String(2006 - i))));
 
     const form = el('form', {
         className: 'login-form',
+        autocomplete: 'off',
         novalidate: true,
         onSubmit: (event) => {
             event.preventDefault();
-            clearErrors(errorBox, [firstInput, lastInput]);
+            clearErrors(errorBox, [firstInput, lastInput, contactInput, passInput]);
             if (!firstInput.value.trim() || !lastInput.value.trim()) {
-                showError(
-                    errorBox,
-                    'Please enter both a demo first and last name.',
-                    !firstInput.value.trim() ? firstInput : lastInput
-                );
+                showError(errorBox, 'Please enter both first and last name.', !firstInput.value.trim() ? firstInput : lastInput);
+                return;
+            }
+            if (!contactInput.value.trim()) {
+                showError(errorBox, 'Please enter a synthetic email or phone number.', contactInput);
+                return;
+            }
+            if (passInput.value.length < 6) {
+                showError(errorBox, 'Demo password must be at least 6 characters (never stored).', passInput);
                 return;
             }
             const res = store.signup({
                 firstName: firstInput.value,
                 lastName: lastInput.value,
-                contact: 'demo.profile@example.com',
+                contact: contactInput.value,
             });
             if (!res.ok) {
                 showError(errorBox, res.error, firstInput);
                 return;
             }
-            if (workInput.value.trim()) {
-                store.updateFullProfile({ work: workInput.value.trim() });
-            }
             closeModal();
             window.location.href = './home.html#/feed';
         },
     }, [
-        el('p', { className: 'search-result-meta' }, 'Customize a local demo display name stored only in your browser. No email, phone, or password is collected.'),
         errorBox,
         el('div', { className: 'signup-grid' }, [firstInput, lastInput]),
-        workInput,
-        el('button', { type: 'submit', className: 'btn btn-success btn-block' }, 'Launch Demo Profile'),
+        contactInput,
+        passInput,
+        el('span', { className: 'signup-label' }, 'Birthday'),
+        el('div', { className: 'signup-dob-grid' }, [monthSel, daySel, yearSel]),
+        el('span', { className: 'signup-label' }, 'Gender'),
+        el('div', { className: 'signup-gender-grid' }, ['Female', 'Male', 'Custom'].map((g, idx) =>
+            el('label', { className: 'gender-option' }, [
+                el('span', {}, g),
+                el('input', { type: 'radio', name: 'gender', value: g, checked: idx === 2 }),
+            ])
+        )),
+        el('button', { type: 'submit', className: 'btn btn-success btn-block' }, 'Sign Up'),
     ]);
 
-    openModal({ title: 'Create Demo Profile', body: form });
+    openModal({ title: 'Sign Up (Local Demo)', body: form });
 }
 
-function openAboutSandboxModal() {
-    const body = el('div', { className: 'login-form' }, [
-        el('p', { style: 'font-size:14.5px;line-height:1.5;' },
-            'This is an open-source educational frontend portfolio project demonstrating a responsive social media web UI built purely with vanilla HTML5, CSS3, and native ES Module JavaScript.'
-        ),
-        el('p', { style: 'font-size:14px;line-height:1.5;color:var(--text-secondary);' },
-            'There is no backend server, no account authentication, no password collection, and no external network transmission. All posts, reactions, chats, and settings live locally in your browser localStorage and can be reset anytime.'
-        ),
+function openForgotModal() {
+    const emailInput = el('input', {
+        type: 'text',
+        className: 'field-input',
+        autocomplete: 'off',
+        placeholder: 'Demo email or phone number',
+        'aria-label': 'Demo email or phone number for simulated recovery',
+    });
+    const status = el('p', { className: 'search-result-meta' }, 'Enter any synthetic email or phone number to simulate a local recovery toast.');
+
+    const form = el('form', {
+        className: 'login-form',
+        autocomplete: 'off',
+        onSubmit: (event) => {
+            event.preventDefault();
+            if (!emailInput.value.trim()) {
+                status.textContent = 'Please enter an email or phone number first.';
+                return;
+            }
+            closeModal();
+            showToast(`Simulated recovery instructions sent to ${emailInput.value.trim()}.`);
+        },
+    }, [
+        status,
+        emailInput,
         el('div', { className: 'modal-footer' }, [
-            el('a', {
-                href: 'https://github.com/CodeExplorer430/facebook-clone',
-                target: '_blank',
-                rel: 'noopener noreferrer',
-                className: 'btn btn-secondary',
-            }, 'Inspect Source on GitHub'),
-            el('button', { type: 'button', className: 'btn btn-primary', onClick: closeModal }, 'Got It'),
+            el('button', { type: 'button', className: 'btn btn-secondary', onClick: closeModal }, 'Cancel'),
+            el('button', { type: 'submit', className: 'btn btn-primary' }, 'Search'),
         ]),
     ]);
 
-    openModal({ title: 'About this Demo Sandbox', body });
+    openModal({ title: 'Find Your Account (Simulated)', body: form });
 }
 
 function init() {
     applyTheme();
-    let activeKey = 'john';
-
-    const previewEl = document.getElementById('demo-account-preview');
+    const form = document.getElementById('login-form');
+    const idInput = document.getElementById('login-identifier');
+    const passInput = document.getElementById('login-password');
+    const errorBox = document.getElementById('login-error');
+    const toggleBtn = document.getElementById('toggle-password-btn');
     const demoBtn = document.getElementById('demo-login-btn');
     const signupBtn = document.getElementById('open-signup-btn');
-    const aboutBtn = document.getElementById('about-sandbox-btn');
+    const forgotBtn = document.getElementById('forgot-password-btn');
     const langList = document.getElementById('language-list');
-    const personaButtons = Array.from(document.querySelectorAll('[data-persona]'));
 
-    function selectPersona(key) {
-        if (!DEMO_PERSONAS[key]) return;
-        activeKey = key;
-        const p = DEMO_PERSONAS[key];
-        for (const btn of personaButtons) {
-            btn.classList.toggle('active', btn.dataset.persona === key);
-        }
-        if (previewEl) previewEl.textContent = `${p.name} · ${p.email}`;
-        if (demoBtn) demoBtn.textContent = `Enter Demo as ${p.name}`;
-    }
-
-    for (const btn of personaButtons) {
-        btn.addEventListener('click', () => selectPersona(btn.dataset.persona));
-    }
-
-    demoBtn?.addEventListener('click', () => {
-        const persona = DEMO_PERSONAS[activeKey] || DEMO_PERSONAS.john;
-        store.login(persona.email);
-        store.updateFullProfile({
-            name: persona.name,
-            work: persona.work,
-            location: persona.location,
+    if (toggleBtn) {
+        toggleBtn.appendChild(iconSvg('eye', { size: 18 }));
+        toggleBtn.addEventListener('click', () => {
+            const visible = passInput.type === 'text';
+            passInput.type = visible ? 'password' : 'text';
+            toggleBtn.setAttribute('aria-pressed', String(!visible));
+            toggleBtn.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
+            clear(toggleBtn);
+            toggleBtn.appendChild(iconSvg(visible ? 'eye' : 'eyeOff', { size: 18 }));
         });
+    }
+
+    form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        clearErrors(errorBox, [idInput, passInput]);
+        const idVal = idInput.value.trim();
+        const passVal = passInput.value;
+        if (!idVal) {
+            showError(errorBox, 'The email or mobile number you entered cannot be empty.', idInput);
+            return;
+        }
+        if (passVal.length < 4) {
+            showError(errorBox, 'Please enter a demo password of at least 4 characters (never stored).', passInput);
+            return;
+        }
+        const res = store.login(idVal);
+        if (!res.ok) {
+            showError(errorBox, res.error, idInput);
+            return;
+        }
         window.location.href = './home.html#/feed';
     });
 
-    signupBtn?.addEventListener('click', openCreateDemoProfileModal);
-    aboutBtn?.addEventListener('click', openAboutSandboxModal);
+    demoBtn?.addEventListener('click', () => {
+        store.login('john.doe@example.com');
+        window.location.href = './home.html#/feed';
+    });
+
+    signupBtn?.addEventListener('click', openSignupModal);
+    forgotBtn?.addEventListener('click', openForgotModal);
 
     langList?.addEventListener('click', (event) => {
         const link = event.target.closest('a[data-lang]');
