@@ -245,14 +245,17 @@ try {
     await page.keyboard.type('Sarah');
     assert.equal(await page.locator('[data-focus-key="msg-list-search"]').inputValue(), 'Sarah', 'Messenger search must retain focus');
     await page.locator('[data-focus-key="msg-list-search"]').fill('');
+    const prevRows = await page.locator('.messenger-messages-scroll .msg-row').count();
     const msgInput = page.locator('.messenger-composer-bar input[type="text"]');
     await msgInput.fill('Ready for the weekend shoot!');
     await msgInput.press('Enter');
     await page.locator('.messenger-messages-scroll', { hasText: 'Ready for the weekend shoot!' }).waitFor({ state: 'visible' });
+    await page.waitForFunction((n) => document.querySelectorAll('.messenger-messages-scroll .msg-row').length >= n, prevRows + 2);
     // Switch chat theme & record simulated voice note
     await page.click('.theme-dots button[aria-label*="Berry"]');
     await page.click('.messenger-composer-bar button[aria-label="Record voice note"]');
-    await page.waitForTimeout(250);
+    await page.waitForSelector('.messenger-composer-bar button[aria-label="Stop and send voice note"]');
+    await page.waitForTimeout(200);
     await page.click('.messenger-composer-bar button[aria-label="Stop and send voice note"]');
     assert.ok(await page.locator('.msg-voice-pill').count() >= 1);
     await capture(page, '08-messenger-desktop');
