@@ -39,7 +39,7 @@ export async function runWave4Checks(page, baseUrl) {
     // 3. Clickable #hashtag link routes to Search Results
     await page.locator('.hashtag-link').first().click();
     await page.waitForURL(/#\/search\//);
-    await page.waitForSelector('#app-main');
+    await page.locator('#app-main h1', { hasText: 'Search Results' }).waitFor({ state: 'visible' });
 
     // 4. Ctrl+K Command Palette quick jump to Events
     await page.keyboard.press('Control+k');
@@ -47,6 +47,7 @@ export async function runWave4Checks(page, baseUrl) {
     await page.fill('#command-palette-input', 'Events');
     await page.keyboard.press('Enter');
     await page.waitForURL(/#\/events/);
+    await page.locator('#app-main h1', { hasText: 'Events' }).waitFor({ state: 'visible' });
 
     // 5. Keyboard Shortcuts modal (?) + j/k Feed post focus
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
