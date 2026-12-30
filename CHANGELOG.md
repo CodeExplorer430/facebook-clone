@@ -2,6 +2,18 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.2.0] — 2026-12-30
+
+### Added
+- **100% 4-Language i18n Across All 15 Views (`js/utils/i18n.js`, `i18nEnFil.js`, `i18nEsFr.js`):** Extended English, Filipino, Español, and Français translations to Messenger, Marketplace, Watch/Reels, Groups, Gaming, Events, Memories, Pages, Saved, Friends, Profile, Search, Settings, and Post Permalink, backed by an automated 100% key & placeholder parity unit test.
+- **Technical Architecture Case Study (`docs/ARCHITECTURE.md`):** Portfolio-ready architecture guide with Mermaid diagrams detailing the vanilla ES-Module graph, rollback-safe reactive store, focus-preserving `renderBus.js`, CSP/XSS defense, and offline PWA lifecycle.
+- **Engineering & Accessibility Safeguards:** Added automated `sw.js` `CORE_ASSETS` file-existence validation in `scripts/check-static.mjs`, SPA screen-reader route announcer (`#route-announcer`), and clean `@media print` styles in `css/polish.css`.
+
+### Changed
+- **Zero-Warning Node 24 GitHub Actions:** Upgraded `actions/checkout@v7`, `actions/setup-node@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5` across `ci.yml` and `deploy-pages.yml` (superseding Dependabot PRs #1–#5 and clearing all upstream Node 20 deprecation notices).
+- **Modular Watch Refactor (`js/components/watchExtras.js`):** Extracted Reels and Picture-in-Picture Mini-Player out of `js/views/watchView.js` (bringing `watchView.js` from 397 lines down to ~260 lines).
+- Bumped Service Worker cache to `fb-clone-v2.2.0` and `package.json` to `2.2.0`.
+
 ## [2.1.0] — 2026-12-30
 
 ### Added

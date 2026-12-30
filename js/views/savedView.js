@@ -6,6 +6,7 @@ import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { showToast } from '../components/modals.js';
 
@@ -51,18 +52,19 @@ function resolveSaved(item, state) {
 
 export function renderSavedView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const resolved = state.savedItems
         .filter((i) => savedFilter === 'all' || i.type === savedFilter)
         .map((raw) => ({ raw, data: resolveSaved(raw, state) }))
         .filter((entry) => entry.data);
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Saved collections' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Saved'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('savedTitle', {}, locale)),
         ...[
-            { id: 'all', label: 'All saved items' },
-            { id: 'post', label: 'Posts' },
-            { id: 'video', label: 'Videos' },
-            { id: 'marketplace', label: 'Marketplace' },
+            { id: 'all', label: t('allSaved', {}, locale) },
+            { id: 'post', label: t('posts', {}, locale) },
+            { id: 'video', label: t('videos', {}, locale) },
+            { id: 'marketplace', label: t('marketplace', {}, locale) },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${savedFilter === tab.id ? ' active' : ''}`,
@@ -87,7 +89,7 @@ export function renderSavedView() {
                         type: 'button',
                         className: 'btn btn-primary',
                         onClick: () => navigateTo(data.route, data.param),
-                    }, 'Open'),
+                    }, t('open', {}, locale)),
                     el('button', {
                         type: 'button',
                         className: 'btn btn-secondary',
@@ -95,7 +97,7 @@ export function renderSavedView() {
                             store.toggleSave(raw.type, raw.refId);
                             showToast('Removed from Saved.');
                         },
-                    }, 'Unsave'),
+                    }, t('unsave', {}, locale)),
                 ]),
             ]),
         ]))
@@ -109,7 +111,7 @@ export function renderSavedView() {
         sidebar,
         el('div', { className: 'view-content' }, [
             el('div', { style: 'max-width:780px;margin:0 auto;' }, [
-                el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, 'Saved Items'),
+                el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, t('savedItems', {}, locale)),
                 ...(Array.isArray(list) ? list : [list]),
             ]),
         ]),

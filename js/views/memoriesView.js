@@ -6,18 +6,20 @@ import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { openLightbox, showToast } from '../components/modals.js';
 
 export function renderMemoriesView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
     const memories = state.memories || [];
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Memories navigation' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Memories'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('memoriesTitle', {}, locale)),
         el('div', { className: 'side-item active' }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('clock', { size: 18 })),
-            el('span', {}, 'Memories Home'),
+            el('span', {}, t('memoriesHome', {}, locale)),
         ]),
         el('p', { style: 'padding:10px 8px;font-size:13.5px;color:var(--text-secondary);line-height:1.45;' }, 'Look back at posts and photos you shared on this date in previous years.'),
     ]);
@@ -60,7 +62,7 @@ export function renderMemoriesView() {
                         showToast('Memory shared to your News Feed!');
                         navigateTo('feed');
                     },
-                }, [iconSvg('share', { size: 16 }), el('span', {}, 'Share Memory to Feed')]),
+                }, [iconSvg('share', { size: 16 }), el('span', {}, t('shareMemory', {}, locale))]),
             ]),
         ]))
         : [el('div', { className: 'card empty-state' }, [
@@ -71,7 +73,7 @@ export function renderMemoriesView() {
     const main = el('section', { className: 'view-content', 'aria-label': 'On This Day memories' }, [
         el('div', { style: 'max-width:680px;margin:0 auto;' }, [
             el('div', { className: 'memory-banner' }, [
-                el('div', { style: 'font-size:13px;font-weight:700;text-transform:uppercase;opacity:0.9;' }, 'On This Day'),
+                el('div', { style: 'font-size:13px;font-weight:700;text-transform:uppercase;opacity:0.9;' }, t('onThisDay', {}, locale)),
                 el('h2', { style: 'font-size:24px;margin:6px 0;' }, `We hope you enjoy looking back, ${me.name.split(' ')[0]}`),
                 el('p', { style: 'font-size:14px;opacity:0.92;' }, `${memories.length} ${memories.length === 1 ? 'memory' : 'memories'} from this day ready to revisit or share.`),
             ]),

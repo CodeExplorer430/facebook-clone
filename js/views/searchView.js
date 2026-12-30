@@ -7,6 +7,7 @@ import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl, formatDuration } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { renderPostCard } from '../components/postCard.js';
 
@@ -25,6 +26,7 @@ const SEARCH_CATS = [
 
 export function renderSearchView(queryParam = '') {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
@@ -61,7 +63,7 @@ export function renderSearchView(queryParam = '') {
     });
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Search filters' }, [
-        el('h1', { style: 'font-size:22px;margin-bottom:10px;padding:0 8px;' }, 'Search Results'),
+        el('h1', { style: 'font-size:22px;margin-bottom:10px;padding:0 8px;' }, t('searchResults', {}, locale)),
         el('div', { style: 'margin-bottom:12px;' }, queryInput),
         ...SEARCH_CATS.map((cat) => el('button', {
             type: 'button',
@@ -176,7 +178,7 @@ export function renderSearchView(queryParam = '') {
 
     const main = el('section', { className: 'view-content', 'aria-label': 'Search results list' }, [
         el('div', { style: 'max-width:720px;margin:0 auto;' }, [
-            el('h2', { className: 'section-heading' }, rawQuery ? `Results for "${rawQuery}"` : 'Explore All Facebook Content'),
+            el('h2', { className: 'section-heading' }, rawQuery ? `"${rawQuery}"` : t('exploreAll', {}, locale)),
             sections.length
                 ? el('div', {}, sections)
                 : el('div', { className: 'card empty-state' }, [

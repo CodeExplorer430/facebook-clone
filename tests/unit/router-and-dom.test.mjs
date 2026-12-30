@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHash } from '../../js/router.js';
 import { isSafeImageUrl, isSafeAudioUrl, formatRelativeTime, formatDuration } from '../../js/utils/dom.js';
 import { extractTrendingTags } from '../../js/utils/richText.js';
-import { t, mapLangLabelToLocale } from '../../js/utils/i18n.js';
+import { MESSAGES, SUPPORTED_LOCALES, t, mapLangLabelToLocale } from '../../js/utils/i18n.js';
 
 test('parseHash resolves valid routes, params, query strings, malformed URI encoding, and falls back safely', () => {
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
@@ -74,4 +74,19 @@ test('i18n translates across en/fil/es/fr with interpolation and safe fallback',
     assert.equal(t('loginSubmit', {}, 'unknown'), 'Log In');
     assert.equal(mapLangLabelToLocale('Français (France)'), 'fr');
     assert.equal(mapLangLabelToLocale('Filipino'), 'fil');
+
+    // Enforce 100% key and {placeholder} parity across all 4 locales
+    const enKeys = Object.keys(MESSAGES.en);
+    assert.ok(enKeys.length >= 100, `Expected full catalog (>=100 keys), got ${enKeys.length}`);
+    for (const { code } of SUPPORTED_LOCALES) {
+        const dict = MESSAGES[code];
+        assert.ok(dict, `Missing locale bundle: ${code}`);
+        for (const key of enKeys) {
+            assert.equal(typeof dict[key], 'string', `Missing key "${key}" in locale "${code}"`);
+            assert.ok(dict[key].trim().length > 0, `Empty translation for "${key}" in locale "${code}"`);
+            const enVars = [...MESSAGES.en[key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+            const locVars = [...dict[key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+            assert.deepEqual(locVars, enVars, `Placeholder mismatch for "${key}" in locale "${code}"`);
+        }
+    }
 });

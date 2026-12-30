@@ -7,6 +7,7 @@
 import { store } from './state/store.js';
 import { startRouter, navigateTo } from './router.js';
 import { clear, el } from './utils/dom.js';
+import { t } from './utils/i18n.js';
 import { captureFocusState, restoreFocusState, subscribeViewRender } from './utils/renderBus.js';
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
 import { renderChatDock } from './components/chatDock.js';
@@ -64,6 +65,32 @@ let activeViewCleanup = null;
 let focusedPostIdx = -1;
 let pendingGoChord = false;
 let chordTimer = null;
+
+const ROUTE_TITLE_KEYS = {
+    feed: 'navHome',
+    post: 'postTitle',
+    messages: 'messenger',
+    profile: 'posts',
+    friends: 'friendsTitle',
+    watch: 'videoTitle',
+    marketplace: 'marketplace',
+    groups: 'groupsTitle',
+    gaming: 'gamingTitle',
+    saved: 'savedTitle',
+    events: 'eventsTitle',
+    memories: 'memoriesTitle',
+    pages: 'pagesTitle',
+    search: 'searchResults',
+    settings: 'settingsPrivacy',
+};
+
+function announceRoute(routeName) {
+    const announcer = document.getElementById('route-announcer');
+    if (!announcer) return;
+    const locale = store.getState().locale || 'en';
+    const label = t(ROUTE_TITLE_KEYS[routeName] || 'navHome', {}, locale);
+    announcer.textContent = t('navigatedTo', { view: label }, locale);
+}
 
 function applyDisplayPreferences() {
     const state = store.getState();
@@ -244,6 +271,7 @@ function init() {
         closePopovers();
         closeModal();
         renderAll();
+        announceRoute(route.name);
     });
 }
 

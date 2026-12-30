@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, closeModal, confirmDialog, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
@@ -189,6 +190,7 @@ export function openCreateListingModal() {
 
 export function renderMarketplaceView(listingId = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const savedIds = new Set(state.savedItems.filter((i) => i.type === 'marketplace').map((i) => i.refId));
 
     if (!listingId) {
@@ -234,11 +236,11 @@ export function renderMarketplaceView(listingId = null) {
     condSel.addEventListener('change', () => { conditionFilter = condSel.value; requestViewRender(); });
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Marketplace filters' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Marketplace'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('marketplace', {}, locale)),
         el('input', {
             type: 'search',
             className: 'field-input',
-            placeholder: 'Search Marketplace...',
+            placeholder: t('searchMarketplace', {}, locale),
             value: marketSearch,
             'data-focus-key': 'mkt-search',
             'aria-label': 'Search Marketplace',
@@ -271,19 +273,19 @@ export function renderMarketplaceView(listingId = null) {
         ]),
         condSel,
         el('button', { type: 'button', id: 'open-create-listing-btn', className: 'btn btn-primary btn-block', style: 'margin-bottom:12px;', onClick: openCreateListingModal }, [
-            iconSvg('plus', { size: 17, color: '#fff' }), 'Create new listing',
+            iconSvg('plus', { size: 17, color: '#fff' }), t('createListing', {}, locale),
         ]),
         ...[
-            { id: 'browse', label: 'Browse all' },
-            { id: 'buying', label: `Buying / Saved (${savedIds.size})` },
-            { id: 'selling', label: 'Your Listings (Selling)' },
+            { id: 'browse', label: t('browseAll', {}, locale) },
+            { id: 'buying', label: `${t('saved', {}, locale)} (${savedIds.size})` },
+            { id: 'selling', label: t('yourListings', {}, locale) },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${marketTab === tab.id ? ' active' : ''}`,
             onClick: () => { marketTab = tab.id; requestViewRender(); },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('marketplace', { size: 17 })), el('span', {}, tab.label)])),
         el('div', { className: 'divider' }),
-        el('div', { className: 'side-heading' }, 'Categories'),
+        el('div', { className: 'side-heading' }, t('categories', {}, locale)),
         ...MARKET_CATEGORIES.map((cat) => el('button', {
             type: 'button',
             className: `side-item${marketTab === 'browse' && selectedCategory === cat ? ' active' : ''}`,
@@ -309,7 +311,7 @@ export function renderMarketplaceView(listingId = null) {
             ? 'You haven\'t published any listings yet. Click "Create new listing" to list an item!'
             : 'No listings match your current filter.');
 
-    const heading = marketTab === 'buying' ? 'Saved Listings' : marketTab === 'selling' ? 'Your Listings' : (selectedCategory === 'All' ? 'Today\'s Picks' : selectedCategory);
+    const heading = marketTab === 'buying' ? t('savedItems', {}, locale) : marketTab === 'selling' ? t('yourListings', {}, locale) : (selectedCategory === 'All' ? t('todaysPicks', {}, locale) : selectedCategory);
 
     return el('div', { className: 'two-col-layout' }, [
         sidebar,

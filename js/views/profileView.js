@@ -8,6 +8,7 @@ import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { renderComposerTrigger } from '../components/postComposer.js';
 import { renderPostCard } from '../components/postCard.js';
 import { confirmDialog, openLightbox, showToast } from '../components/modals.js';
@@ -35,6 +36,7 @@ function resolveFriendsForUser(userId, state) {
 
 export function renderProfileView(targetUserId = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const userId = targetUserId && state.users[targetUserId] ? targetUserId : state.currentUserId;
     if (userId !== lastProfileId) {
         lastProfileId = userId;
@@ -63,7 +65,7 @@ export function renderProfileView(targetUserId = null) {
             id: 'edit-profile-btn',
             className: 'btn btn-primary',
             onClick: openEditProfileModal,
-        }, [iconSvg('edit', { size: 16, color: '#fff' }), 'Edit profile']));
+        }, [iconSvg('edit', { size: 16, color: '#fff' }), t('editProfile', {}, locale)]));
     } else {
         if (relation === 'friends') {
             actionButtons.push(el('button', {
@@ -103,11 +105,11 @@ export function renderProfileView(targetUserId = null) {
                 el('div', { className: 'profile-actions' }, actionButtons),
             ]),
             el('nav', { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Profile sections' }, [
-                { id: 'posts', label: 'Posts' },
-                { id: 'about', label: 'About' },
-                { id: 'friends', label: 'Friends' },
-                { id: 'photos', label: 'Photos' },
-                { id: 'videos', label: 'Videos' },
+                { id: 'posts', label: t('posts', {}, locale) },
+                { id: 'about', label: t('about', {}, locale) },
+                { id: 'friends', label: t('friends', {}, locale) },
+                { id: 'photos', label: t('photos', {}, locale) },
+                { id: 'videos', label: t('videos', {}, locale) },
             ].map((tab) => el('button', {
                 type: 'button',
                 role: 'tab',

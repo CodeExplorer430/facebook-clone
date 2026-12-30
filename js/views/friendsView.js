@@ -7,6 +7,7 @@ import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { confirmDialog, showToast } from '../components/modals.js';
 
 let friendsTab = 'home';
@@ -61,6 +62,7 @@ function personCard(person, status, mutuals) {
 
 export function renderFriendsView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
     const blocked = new Set(state.blockedUserIds || []);
     const q = friendsSearch.trim().toLowerCase();
@@ -76,7 +78,7 @@ export function renderFriendsView() {
     const suggestions = filterBySearch(allSuggestions);
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Friends menu' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Friends'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('friendsTitle', {}, locale)),
         el('input', {
             type: 'search',
             className: 'field-input',
@@ -88,11 +90,11 @@ export function renderFriendsView() {
             onInput: (e) => { friendsSearch = e.target.value; requestViewRender(); },
         }),
         ...[
-            { id: 'home', label: 'Home' },
-            { id: 'requests', label: `Friend Requests (${allIncoming.length})` },
-            { id: 'suggestions', label: `Suggestions (${allSuggestions.length})` },
-            { id: 'all', label: `All Friends (${allFriends.length})` },
-            { id: 'birthdays', label: 'Birthdays' },
+            { id: 'home', label: t('navHome', {}, locale) },
+            { id: 'requests', label: `${t('friendRequests', {}, locale)} (${allIncoming.length})` },
+            { id: 'suggestions', label: `${t('suggestions', {}, locale)} (${allSuggestions.length})` },
+            { id: 'all', label: `${t('allFriends', {}, locale)} (${allFriends.length})` },
+            { id: 'birthdays', label: t('birthdays', {}, locale) },
         ].map((item) => el('button', {
             type: 'button',
             className: `side-item${friendsTab === item.id ? ' active' : ''}`,

@@ -15,3 +15,4 @@
 | T-011 | Waves 1–3 audit remediation, multi-photo composer/lightbox, deep-link permalinks, Messenger parity, contrast/a11y/CI Node 24 polish | Gate B1..D | Done |
 | T-012 | Wave 4 power features (Polls, `#hashtags`/`@mentions`, JSON backup, `Ctrl+K` palette, `?` shortcuts), Offline PWA `sw.js`, CWV audit, README/media refresh & `v2.0.0` GitHub Release | Gate B1..D | Done |
 | T-013 | v2.1.0 Multi-User Persona Switcher, 4-language i18n, Multi-Slide Story Studio + draggable stickers, Watch CC/Audio/Mini-Player, OG preview card, Dependabot, `main` branch protection & `v2.1.0` Release | Gate B1..D | Done |
+| T-014 | v2.2.0 Zero-warning Node 24 GitHub Actions (closing PRs #1–#5), `watchExtras.js` refactor, 100% 4-lang i18n across all 15 views, `docs/ARCHITECTURE.md`, SW precache gate, `#route-announcer`, print CSS & `v2.2.0` Release | Gate B1..D | Done |

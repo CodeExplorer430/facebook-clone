@@ -3,7 +3,7 @@
  * and root local development. Network-first for HTML navigations; stale-while-revalidate for assets.
  */
 
-const CACHE_NAME = 'fb-clone-v2.1.0';
+const CACHE_NAME = 'fb-clone-v2.2.0';
 
 const CORE_ASSETS = [
     './',

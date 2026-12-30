@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { el, clear, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, showToast } from '../components/modals.js';
 
@@ -144,6 +145,7 @@ function openStreamModal(streamId) {
 
 export function renderGamingView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const streams = state.gamingStreams || [];
     const games = ['All Games', ...Array.from(new Set(streams.map((s) => s.game)))];
     const q = gamingSearch.trim().toLowerCase();
@@ -161,7 +163,7 @@ export function renderGamingView() {
     const featured = streams.find((s) => s.isLive) || streams[0];
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Gaming sections' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Gaming'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('gamingTitle', {}, locale)),
         el('input', {
             type: 'search',
             className: 'field-input',
@@ -173,11 +175,11 @@ export function renderGamingView() {
             onInput: (e) => { gamingSearch = e.target.value; requestViewRender(); },
         }),
         ...[
-            { id: 'for_you', label: 'For You' },
-            { id: 'live', label: 'Live Streams' },
-            { id: 'tournaments', label: 'Tournaments' },
-            { id: 'clips', label: 'Top Clips' },
-            { id: 'following', label: `Following (${streams.filter((s) => s.following).length})` },
+            { id: 'for_you', label: t('forYou', {}, locale) },
+            { id: 'live', label: t('liveStreams', {}, locale) },
+            { id: 'tournaments', label: t('tournaments', {}, locale) },
+            { id: 'clips', label: t('topClips', {}, locale) },
+            { id: 'following', label: `${t('following', {}, locale)} (${streams.filter((s) => s.following).length})` },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${gamingTab === tab.id ? ' active' : ''}`,

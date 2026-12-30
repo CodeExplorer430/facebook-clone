@@ -17,9 +17,17 @@ export async function runV21Checks(page, baseUrl) {
     await page.waitForSelector('#open-composer-trigger');
     assert.ok((await page.textContent('#open-composer-trigger')).includes('Ano ang nasa isip mo'));
 
+    // Secondary views render localized Filipino headings & route announcer updates
+    await page.goto(`${baseUrl}/home.html#/events`, { waitUntil: 'networkidle' });
+    await page.locator('#app-main h1', { hasText: 'Mga Event' }).waitFor({ state: 'visible' });
+    assert.ok((await page.textContent('#route-announcer')).includes('Mga Event'));
+
+    await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
+    await page.locator('#app-main h1', { hasText: 'Mga Chat' }).waitFor({ state: 'visible' });
+
     // Switch language back to English (US) via Settings
     await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
-    await page.click('.view-sidebar button:has-text("General")');
+    await page.click('.view-sidebar button:has-text("Pangkalahatan")');
     await page.waitForSelector('#settings-locale-select');
     await page.selectOption('#settings-locale-select', 'en');
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');

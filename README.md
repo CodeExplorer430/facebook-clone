@@ -11,6 +11,7 @@
 ![Offline PWA](https://img.shields.io/badge/PWA-Offline%20Ready-6d28d9)
 
 ### [Launch Live Demo on GitHub Pages &rarr;](https://codeexplorer430.github.io/facebook-clone/)
+<sub>[Read the Technical Architecture Guide &rarr;](./docs/ARCHITECTURE.md) &nbsp;&middot;&nbsp; [View Changelog](./CHANGELOG.md)</sub>
 
 </div>
 
@@ -177,7 +178,7 @@ npm run verify
 - `js/utils/` — XSS-safe DOM helpers (`dom.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), and inline SVG icon registry (`icons.js`).
 - `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) with JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
 - `js/components/` &amp; `js/views/` — Reusable UI components (`postCard`, `postPoll`, `postComments`, `postComposer`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `messengerMessages`, etc.) and all 15 hash-routed views.
-- `docs/media/` — README demo animation (`demo.gif`) and optimized showcase screenshots (excluded from runtime GitHub Pages `_site/` staging).
+- `docs/` — Technical architecture guide ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)), README demo animation (`demo.gif`), and optimized showcase screenshots (excluded from runtime GitHub Pages `_site/` staging).
 - `scripts/` &amp; `tests/` — Zero-dependency dev server, deterministic verification gates, Node unit tests, and Playwright E2E + Wave 4/PWA suite.
 - `.github/workflows/` — Automated GitHub Actions CI (`ci.yml`) and runtime-only GitHub Pages deployment (`deploy-pages.yml`).
 - `specs/001-facebook-ui-simulation/` &amp; `CHANGELOG.md` — AI-Driven Software Engineering v4.0 specification, plan, tasks, release handoff report, and version history.

@@ -6,6 +6,7 @@
 import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, closeModal, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
@@ -59,6 +60,7 @@ export function openCreatePageModal() {
 
 export function renderPagesView(pageId = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const pages = state.pages || [];
 
     let filtered = pages.filter((p) => {
@@ -73,17 +75,17 @@ export function renderPagesView(pageId = null) {
     }
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Pages navigation' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Pages'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('pagesTitle', {}, locale)),
         el('button', {
             type: 'button',
             className: 'btn btn-primary btn-block',
             style: 'margin-bottom:12px;',
             onClick: () => openCreatePageModal(),
-        }, '+ Create new Page'),
+        }, t('createPage', {}, locale)),
         ...[
-            { id: 'discover', label: 'Discover Pages' },
-            { id: 'following', label: `Following (${pages.filter((p) => p.following).length})` },
-            { id: 'owned', label: `Your Pages (${pages.filter((p) => p.owned).length})` },
+            { id: 'discover', label: t('discoverPages', {}, locale) },
+            { id: 'following', label: `${t('following', {}, locale)} (${pages.filter((p) => p.following).length})` },
+            { id: 'owned', label: `${t('yourPages', {}, locale)} (${pages.filter((p) => p.owned).length})` },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${pagesTab === tab.id ? ' active' : ''}`,
@@ -121,7 +123,7 @@ export function renderPagesView(pageId = null) {
                         store.toggleFollowPage(pg.id);
                         showToast(wasFollowing ? `Unfollowed ${pg.name}.` : `Following ${pg.name}!`);
                     },
-                }, pg.following ? 'Following ✓' : 'Follow Page'),
+                }, pg.following ? `${t('following', {}, locale)} ✓` : t('followPage', {}, locale)),
             ])))
             : el('div', { className: 'card empty-state' }, [
                 el('h3', {}, 'No Pages here yet'),

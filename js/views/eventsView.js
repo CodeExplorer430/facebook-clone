@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { openModal, closeModal, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
@@ -72,6 +73,7 @@ export function openCreateEventModal() {
 
 export function renderEventsView(eventId = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const events = state.events || [];
 
     let filtered = events.filter((ev) => {
@@ -87,18 +89,18 @@ export function renderEventsView(eventId = null) {
     }
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Events navigation' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Events'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('eventsTitle', {}, locale)),
         el('button', {
             type: 'button',
             className: 'btn btn-primary btn-block',
             style: 'margin-bottom:12px;',
             onClick: () => openCreateEventModal(),
-        }, '+ Create new event'),
+        }, t('createEvent', {}, locale)),
         ...[
-            { id: 'discover', label: 'Discover' },
-            { id: 'going', label: `Going (${events.filter((e) => e.rsvp === 'going').length})` },
-            { id: 'interested', label: `Interested (${events.filter((e) => e.rsvp === 'interested').length})` },
-            { id: 'hosting', label: `Hosting (${events.filter((e) => e.hostId === state.currentUserId).length})` },
+            { id: 'discover', label: t('discover', {}, locale) },
+            { id: 'going', label: `${t('going', {}, locale)} (${events.filter((e) => e.rsvp === 'going').length})` },
+            { id: 'interested', label: `${t('interested', {}, locale)} (${events.filter((e) => e.rsvp === 'interested').length})` },
+            { id: 'hosting', label: `${t('hosting', {}, locale)} (${events.filter((e) => e.hostId === state.currentUserId).length})` },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${eventsTab === tab.id ? ' active' : ''}`,
@@ -137,7 +139,7 @@ export function renderEventsView(eventId = null) {
                             store.rsvpEvent(ev.id, 'interested');
                             showToast(`Updated RSVP for "${ev.title}".`);
                         },
-                    }, [iconSvg('star', { size: 15 }), el('span', {}, 'Interested')]),
+                    }, [iconSvg('star', { size: 15 }), el('span', {}, t('interested', {}, locale))]),
                     el('button', {
                         type: 'button',
                         className: `btn ${ev.rsvp === 'going' ? 'btn-primary' : 'btn-secondary'}`,
@@ -146,14 +148,14 @@ export function renderEventsView(eventId = null) {
                             store.rsvpEvent(ev.id, 'going');
                             showToast(`Updated RSVP for "${ev.title}".`);
                         },
-                    }, ev.rsvp === 'going' ? 'Going ✓' : 'Going'),
+                    }, ev.rsvp === 'going' ? `${t('going', {}, locale)} ✓` : t('going', {}, locale)),
                 ]),
             ]),
         ]);
     });
 
     const main = el('section', { className: 'view-content', 'aria-label': 'Events list' }, [
-        el('h2', { className: 'section-heading' }, eventsTab === 'discover' ? 'Upcoming Events Near You' : `Events · ${eventsTab[0].toUpperCase()}${eventsTab.slice(1)}`),
+        el('h2', { className: 'section-heading' }, eventsTab === 'discover' ? t('upcomingEvents', {}, locale) : `${t('eventsTitle', {}, locale)} · ${eventsTab[0].toUpperCase()}${eventsTab.slice(1)}`),
         cards.length
             ? el('div', { className: 'cards-grid' }, cards)
             : el('div', { className: 'card empty-state' }, [

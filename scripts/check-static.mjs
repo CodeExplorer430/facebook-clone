@@ -62,6 +62,12 @@ for (const file of files) {
         }
     }
 
+    if (file.rel === 'sw.js') {
+        for (const match of content.matchAll(/['"](\.\/[^'"]+)['"]/g)) {
+            if (match[1] !== './') referencedAssets.add(match[1]);
+        }
+    }
+
     if (file.rel.startsWith('js/') && ext === '.js') {
         if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
             errors.push(`${file.rel}: eval / new Function forbidden`);

@@ -185,3 +185,32 @@ html.compact-mode .side-item {
 html.compact-mode .feed-column {
     gap: 10px;
 }
+
+/* Clean Print Stylesheet for Profiles & Post Permalinks */
+@media print {
+    .app-header,
+    .mobile-bottom-nav,
+    .feed-sidebar-left,
+    .feed-sidebar-right,
+    .view-sidebar,
+    .chat-dock,
+    .toast-root,
+    .offline-banner,
+    .watch-mini-player,
+    .composer-card,
+    .stories-wrap,
+    .post-action-bar,
+    .comment-form {
+        display: none !important;
+    }
+
+    .app-main {
+        padding-top: 0 !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+        break-inside: avoid;
+    }
+}

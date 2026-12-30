@@ -8,6 +8,7 @@ import { navigateTo } from '../router.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { openModal, closeModal, showToast } from '../components/modals.js';
 import { openCallModal } from '../components/callModal.js';
 import { createMessengerComposer } from '../components/messengerComposer.js';
@@ -81,6 +82,7 @@ function openCreateGroupChatModal() {
 
 export function renderMessagesView(threadParam = null) {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
     const allThreads = Object.values(state.threads)
         .filter((t) => (t.participants || [t.userId]).includes(state.currentUserId))
@@ -119,7 +121,7 @@ export function renderMessagesView(threadParam = null) {
     const leftPane = el('aside', { className: 'messenger-pane-left', 'aria-label': 'Conversations list' }, [
         el('div', { className: 'messenger-left-top' }, [
             el('div', { style: 'display:flex;align-items:center;justify-content:space-between;' }, [
-                el('h1', { style: 'font-size:22px;' }, 'Chats'),
+                el('h1', { style: 'font-size:22px;' }, t('chatsTitle', {}, locale)),
                 el('button', {
                     type: 'button',
                     id: 'new-group-chat-btn',
@@ -134,7 +136,7 @@ export function renderMessagesView(threadParam = null) {
                 className: 'field-input',
                 dataset: { focusKey: 'msg-list-search' },
                 style: 'border-radius:999px;padding:8px 12px;font-size:13.5px;',
-                placeholder: 'Search Messenger',
+                placeholder: t('searchMessenger', {}, locale),
                 value: listSearch,
                 'aria-label': 'Search Messenger conversations',
                 onInput: (e) => { listSearch = e.target.value; requestViewRender(); },

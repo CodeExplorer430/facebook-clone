@@ -46,16 +46,17 @@ function renderManagedUsers(title, userIds, usersMap, emptyMsg, btnLabel, onActi
 
 export function renderSettingsView() {
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
     const cfg = state.settings || {};
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Settings sections' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Settings & Privacy'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('settingsPrivacy', {}, locale)),
         ...[
-            { id: 'general', label: 'General', icon: 'settings' },
-            { id: 'privacy', label: 'Privacy', icon: 'globe' },
-            { id: 'display', label: 'Display & Accessibility', icon: 'moon' },
-            { id: 'activity', label: 'Activity Log', icon: 'clock' },
+            { id: 'general', label: t('general', {}, locale), icon: 'settings' },
+            { id: 'privacy', label: t('privacy', {}, locale), icon: 'globe' },
+            { id: 'display', label: t('displayA11y', {}, locale), icon: 'moon' },
+            { id: 'activity', label: t('activityLog', {}, locale), icon: 'clock' },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${settingsTab === tab.id ? ' active' : ''}`,
@@ -113,7 +114,7 @@ export function renderSettingsView() {
             workInput,
             el('label', { for: 'settings-location', className: 'field-label' }, 'Current City'),
             locInput,
-            el('button', { type: 'submit', className: 'btn btn-primary', style: 'align-self:flex-start;' }, 'Save Changes'),
+            el('button', { type: 'submit', className: 'btn btn-primary', style: 'align-self:flex-start;' }, t('saveChanges', {}, locale)),
             el('div', { className: 'divider' }),
             el('label', { for: 'settings-locale-select', className: 'field-label' }, t('language', {}, state.locale)),
             langSelect,

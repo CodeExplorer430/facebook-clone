@@ -7,6 +7,7 @@ import { navigateTo } from '../router.js';
 import { el } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
+import { t } from '../utils/i18n.js';
 import { renderPostCard } from '../components/postCard.js';
 import { openPostComposerModal } from '../components/postComposer.js';
 import { openModal, closeModal, showToast } from '../components/modals.js';
@@ -53,23 +54,24 @@ export function renderGroupsView(groupId = null) {
     if (groupId) return renderGroupDetailView(groupId);
 
     const state = store.getState();
+    const locale = state.locale || 'en';
     const joinedGroups = state.groups.filter((g) => g.joined);
     const joinedIds = new Set(joinedGroups.map((g) => g.id));
     const groupPosts = state.posts.filter((p) => p.groupId && joinedIds.has(p.groupId) && !state.hiddenPostIds.includes(p.id));
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Groups navigation' }, [
-        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, 'Groups'),
+        el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('groupsTitle', {}, locale)),
         el('button', {
             type: 'button',
             id: 'open-create-group-btn',
             className: 'btn btn-primary btn-block',
             style: 'margin-bottom:12px;',
             onClick: openCreateGroupModal,
-        }, '+ Create new group'),
+        }, `+ ${t('createGroup', {}, locale)}`),
         ...[
-            { id: 'feed', label: 'Your feed' },
-            { id: 'discover', label: 'Discover' },
-            { id: 'yours', label: `Your groups (${joinedGroups.length})` },
+            { id: 'feed', label: t('navHome', {}, locale) },
+            { id: 'discover', label: t('discoverGroups', {}, locale) },
+            { id: 'yours', label: `${t('yourGroups', {}, locale)} (${joinedGroups.length})` },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${groupsTab === tab.id ? ' active' : ''}`,
