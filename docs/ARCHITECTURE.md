@@ -1,6 +1,6 @@
 # Architecture & Engineering Design — Facebook Web UI Simulation
 
-This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.2.0`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
+This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.3.0`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
 
 ---
 
@@ -8,27 +8,28 @@ This document describes the architecture, state model, security posture, offline
 
 ```mermaid
 flowchart TB
-    subgraph Entry["Two-Entry HTML5 Shells"]
-        IDX["index.html<br/>Login + OG Meta + i18n"]
+    subgraph Entry["HTML5 Shells & Fallback"]
+        IDX["index.html<br/>Login + OG Meta + SW + i18n"]
         HOME["home.html<br/>Persistent App Shell + PWA + Route Announcer"]
+        ERR["404.html<br/>Branded Relative Fallback"]
     end
 
     subgraph Runtime["Vanilla ES-Module Runtime"]
-        APP["js/app.js<br/>Router · Shortcuts · SW · Offline Banner"]
+        APP["js/app.js<br/>Router · Title Badge · Shortcuts · SW · Offline Banner"]
         ROUTER["js/router.js<br/>15 Hash Routes + Deep-Link Params"]
         BUS["js/utils/renderBus.js<br/>Focus-Preserving View Re-Render"]
-        STORE["js/state/store.js<br/>Reactive Store · Rollback Commit · Cross-Tab Sync"]
+        STORE["js/state/store.js<br/>Reactive Store · Persona Scoping · Rollback Commit"]
         I18N["js/utils/i18n.js + i18nEnFil/i18nEsFr<br/>EN · FIL · ES · FR (100% Key Parity)"]
     end
 
     subgraph UI["Modular UI Layer"]
         COMP["js/components/*<br/>Header · PostCard · Poll · StoryStudio · Messenger · Palette"]
-        VIEWS["js/views/*<br/>15 Views (Feed · Messenger · Marketplace · Watch · Settings ...)"]
+        VIEWS["js/views/*<br/>16 View Modules Serving 15 Routes"]
     end
 
     subgraph Storage["Browser Primitives"]
         LS["localStorage<br/>Schema v7 + JSON Backup"]
-        SW["sw.js<br/>Offline Cache (fb-clone-v2.2.0)"]
+        SW["sw.js<br/>Full 62-Module Precache (fb-clone-v2.3.0)"]
     end
 
     IDX --> STORE
@@ -48,10 +49,10 @@ flowchart TB
 
 ## 2. Reactive Store & Persistence Model
 
-- **Single Source of Truth (`js/state/store.js`):** All domain mutations run through `commit(mutator)` which snapshots JSON state before running `mutator(state)`. If any error occurs mid-mutation, state rolls back atomically before persisting or notifying subscribers.
-- **Modular Domain Actions:** Actions are split cleanly across `socialActions.js` (posts, polls, reactions, threaded comments/replies, multi-slide stories, friendships), `platformActions.js` (auth, theme, saves, groups, watch, marketplace, gaming), `messengerActions.js` (two-sided 1-on-1 & group threads, voice notes, themes, moderation), and `communityActions.js` (share-to-feed, pin, snooze, events, pages, settings, activity log).
-- **Schema Normalization & Defensive Recovery:** `normalizeState()` validates `SCHEMA_VERSION` (`7`), verifies `currentUserId` integrity, backfills missing optional collections/settings from `createSeedState()`, and sanitizes imported JSON backups via `isSafeImageUrl()` / `isSafeAudioUrl()`.
-- **Live Cross-Tab Sync & Persona Switching:** A `window.addEventListener('storage', ...)` listener syncs mutations live across browser tabs. `switchUser(userId)` switches active persona while dynamically resolving two-sided Messenger participants via `thread.participants`.
+- **Single Source of Truth (`js/state/store.js`):** All domain mutations run through `commit(mutator)` using a cached serialization baseline (single `JSON.stringify` per commit, no-op short-circuit, atomic rollback on error, and graceful quota fallback).
+- **Modular Domain Actions:** Actions are split cleanly across `socialActions.js` (posts, polls, reactions, threaded comments/replies, multi-slide stories, friendships), `platformActions.js` (auth, theme, saves, groups, watch, marketplace, gaming), `messengerActions.js` (dynamic peer resolution via `getThreadPeerId()`, two-sided 1-on-1 & group threads, voice notes, themes, moderation), and `communityActions.js` (share-to-feed, pin, snooze, events, pages, settings, activity log).
+- **Schema Normalization & Defensive Recovery:** `normalizeState()` validates `SCHEMA_VERSION` (`7`), checks `Object.hasOwn(candidate.users, currentUserId)`, backfills missing optional collections/settings from `createSeedState()`, and sanitizes all 12 media/route collections + Story sticker coordinates on `importState()`, `loadInitial()`, and cross-tab `storage` sync.
+- **Live Cross-Tab Sync & Persona Switching:** A `window.addEventListener('storage', ...)` listener syncs sanitized mutations live across browser tabs and increments `resetGeneration`. `switchUser(userId)` switches active persona with per-user scoping for reactions, poll votes, comment/video likes, RSVPs, blocks, and snoozes, plus dynamic two-sided Messenger threads.
 
 ---
 
@@ -81,7 +82,7 @@ Full-view vanilla DOM re-renders normally destroy keyboard focus and caret posit
 ```mermaid
 sequenceDiagram
     participant B as Browser (/facebook-clone/)
-    participant SW as sw.js (fb-clone-v2.2.0)
+    participant SW as sw.js (fb-clone-v2.3.0)
     participant Net as GitHub Pages CDN
     participant Cache as Cache Storage
 
@@ -112,8 +113,7 @@ Every HTML link, ES import, CSS asset, manifest URL, and Service Worker path is 
 | Gate | Command / Pipeline | Enforced Invariants |
 |---|---|---|
 | **Size Budget** | `npm run check:sizes` | Every handwritten `.html`/`.css`/`.js`/`.mjs` file `< 400` lines (zero warnings; hard cap 500; vendor exception: `css/normalize.css`). |
-| **Static Hygiene** | `npm run check:static` | JS syntax (`node --check`), CSP/XSS sinks, relative paths, referenced image assets, `sw.js` precache file existence, `< 2.5 MB` image budget. |
-| **Unit Tests** | `npm run test:unit` | Store recovery, CRUD, reactions, polls, JSON backup sanitization, two-sided Messenger, 100% 4-language `i18n` key & placeholder parity. |
-| **Browser E2E** | `npm run test:e2e` | Headless Chromium under `/facebook-clone/` subpath across `1440px`/`900px`/`390px`/`360px`: real-mouse reactions, native upload, Messenger, Wave 4, i18n, Persona Switcher, Story Studio, Watch CC/PiP, SW scope, `CLS <= 0.05`, a11y, `0` errors. |
-| **Craft Audit** | `impeccable detect --json .` | Zero design-slop or contrast advisories (`[]`). |
-| **CI & Live Smoke** | GitHub Actions + Gate D | Hosted `CI Verification` (`verify` required on protected `main`), runtime-only `Deploy GitHub Pages`, and live HTTP/Playwright/CWV/Offline smoke check. |
+| **Static Hygiene** | `npm run check:static` | JS syntax (`node --check`), CSP/XSS sinks (`innerHTML`/`outerHTML`/`insertAdjacentHTML`), protocol-relative URLs, relative paths, 100% JS module precache coverage in `sw.js`, referenced assets, `< 2.5 MB` image budget. |
+| **Unit Tests** | `npm run test:unit` | Store recovery, CRUD, per-user persona scoping, reactions, polls, 12-collection JSON backup sanitization, two-sided Messenger, codec-aware audio validation, 100% 4-language `i18n` key & placeholder parity. |
+| **Browser E2E** | `npm run test:e2e` | Headless Chromium under `/facebook-clone/` subpath across `1440px`/`900px`/`390px`/`360px`: real-mouse reactions, native upload, Messenger, Wave 4, real offline reload (`setOffline(true)`), child-bounds overflow check, i18n, Persona Switcher, Story Studio, Watch CC/PiP/categories, Marketplace `Max = 0`, SW scope, `CLS <= 0.05`, a11y, `0` errors. |
+| **CI & Live Smoke** | GitHub Actions + Gate D | Hosted `CI Verification` (`verify` required on protected `main`), E2E-gated runtime-only `Deploy GitHub Pages`, and live HTTP/Playwright/404/Offline smoke check. |

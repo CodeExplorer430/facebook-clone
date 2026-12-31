@@ -5,18 +5,19 @@
  */
 
 import { store } from '../state/store.js';
-import { CHAT_THEMES } from '../state/messengerActions.js';
+import { CHAT_THEMES, getThreadPeerId } from '../state/messengerActions.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 
 const QUICK_EMOJIS = ['👍', '❤️', '🔥', '🎉', '☕', '😂', '🚀'];
 
-export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchChange, isOpenMobile = false, onCloseDrawer = null }) {
+export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchChange, isOpenMobile = false, onCloseDrawer = null, onMarkUnread = null }) {
     const state = store.getState();
     const sharedPhotos = (thread.messages || []).filter((m) => m.image && !m.unsent);
     const sharedFiles = (thread.messages || []).filter((m) => m.file && !m.unsent);
-    const isBlocked = !thread.isGroup && (state.blockedUserIds || []).includes(thread.userId);
+    const peerId = thread.isGroup ? null : getThreadPeerId(thread, state.currentUserId);
+    const isBlocked = Boolean(peerId) && (state.blockedUserIds || []).includes(peerId);
     const showActive = state.settings?.showActiveStatus !== false;
 
     const searchInput = el('input', {
@@ -39,7 +40,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
         'aria-label': 'Rename group chat',
     }) : null;
 
-    const nicknameTargetId = thread.isGroup ? null : thread.userId;
+    const nicknameTargetId = thread.isGroup ? null : peerId;
     const nickInput = nicknameTargetId ? el('input', {
         type: 'text',
         className: 'field-input',
@@ -157,7 +158,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                         className: 'media-thumb-btn',
                         'aria-label': `Open shared photo ${idx + 1}`,
                         onClick: () => openLightbox(sharedPhotos.map((p) => p.image), m.text || 'Shared photo', idx),
-                    }, el('img', { src: m.image, alt: 'Shared chat media' }))
+                    }, el('img', { src: m.image, alt: 'Shared chat media', loading: 'lazy', decoding: 'async' }))
                 ))
                 : el('p', { className: 'search-result-meta' }, 'No shared photos yet.'),
         ]),
@@ -176,6 +177,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                 type: 'button',
                 className: 'btn btn-secondary btn-block',
                 onClick: () => {
+                    onMarkUnread?.();
                     store.markThreadUnread(thread.id);
                     showToast('Marked conversation as unread.');
                 },
@@ -189,11 +191,11 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                     showToast(wasArchived ? 'Conversation restored to Inbox.' : 'Conversation archived.');
                 },
             }, [iconSvg('archive', { size: 15 }), thread.archived ? 'Unarchive chat' : 'Archive chat']),
-            !thread.isGroup ? el('button', {
+            !thread.isGroup && peerId ? el('button', {
                 type: 'button',
                 className: 'btn btn-secondary btn-block',
                 onClick: () => {
-                    store.toggleBlockUser(thread.userId);
+                    store.toggleBlockUser(peerId);
                     showToast(isBlocked ? `Unblocked ${peer.name}.` : `Blocked ${peer.name}.`);
                 },
             }, isBlocked ? `Unblock ${peer.name.split(' ')[0]}` : `Block ${peer.name.split(' ')[0]}`) : null,

@@ -16,15 +16,18 @@ import { openEditProfileModal } from '../components/profileEditModal.js';
 
 let activeTab = 'posts';
 let lastProfileId = null;
+let lastResetGen = -1;
 
 function resolveFriendsForUser(userId, state) {
+    const blocked = new Set(state.blockedUserIds || []);
     if (userId === state.currentUserId) {
         return Object.entries(state.friendships)
-            .filter(([, status]) => status === 'friends')
+            .filter(([id, status]) => status === 'friends' && id !== state.currentUserId && !blocked.has(id))
             .map(([id]) => state.users[id])
             .filter(Boolean);
     }
-    const others = Object.values(state.users).filter((u) => u.id !== userId);
+    const others = Object.values(state.users).filter((u) => u.id !== userId && !blocked.has(u.id));
+    if (!others.length) return [];
     const seedOffset = Array.from(userId).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % others.length;
     const rotated = [...others.slice(seedOffset), ...others.slice(0, seedOffset)];
     const list = rotated.filter((u) => u.id !== state.currentUserId).slice(0, 5);
@@ -35,6 +38,12 @@ function resolveFriendsForUser(userId, state) {
 }
 
 export function renderProfileView(targetUserId = null) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        activeTab = 'posts';
+        lastProfileId = null;
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const userId = targetUserId && state.users[targetUserId] ? targetUserId : state.currentUserId;
@@ -44,6 +53,19 @@ export function renderProfileView(targetUserId = null) {
     }
     const user = state.users[userId];
     const isSelf = userId === state.currentUserId;
+    if (!isSelf && (state.blockedUserIds || []).includes(userId)) {
+        return el('div', { className: 'view-content', style: 'max-width:680px;margin:24px auto;' }, [
+            el('div', { className: 'card empty-state' }, [
+                el('h1', { style: 'font-size:20px;' }, `${user.name} is blocked`),
+                el('p', {}, 'Unblock this person to view their profile and posts.'),
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-primary',
+                    onClick: () => { store.toggleBlockUser(userId); showToast(`Unblocked ${user.name}.`); },
+                }, `Unblock ${user.name.split(' ')[0]}`),
+            ]),
+        ]);
+    }
     const relation = state.friendships[userId] || 'none';
     const friendsList = resolveFriendsForUser(userId, state);
 
@@ -92,11 +114,11 @@ export function renderProfileView(targetUserId = null) {
     const headerBand = el('section', { className: 'profile-header-band', 'aria-label': `${user.name} profile header` }, [
         el('div', { className: 'profile-header-inner' }, [
             el('div', { className: 'profile-cover' }, [
-                el('img', { src: user.cover || './images/stories/story2.jpg', alt: `${user.name} cover photo` }),
+                el('img', { src: user.cover || './images/stories/story2.jpg', alt: `${user.name} cover photo`, decoding: 'async' }),
             ]),
             el('div', { className: 'profile-identity-bar' }, [
                 el('div', { className: 'profile-identity-left' }, [
-                    el('span', { className: 'avatar avatar-xl profile-avatar-frame' }, [el('img', { src: user.avatar, alt: user.name })]),
+                    el('span', { className: 'avatar avatar-xl profile-avatar-frame' }, [el('img', { src: user.avatar, alt: user.name, decoding: 'async' })]),
                     el('div', { className: 'profile-name-block' }, [
                         el('h1', {}, user.name),
                         el('div', { className: 'profile-friends-count' }, `${friendsList.length} friends · ${userPosts.length} posts`),

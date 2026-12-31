@@ -22,15 +22,36 @@ const BG_PRESETS = [
 ];
 
 const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'relaxed', 'blessed'];
+const DRAFT_KEY = 'fb_clone_composer_draft_v1';
+
+function readDraft(uid) {
+    try {
+        const raw = window.localStorage?.getItem(DRAFT_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.uid === uid && typeof parsed.text === 'string' ? parsed.text : '';
+    } catch {
+        return '';
+    }
+}
+
+function writeDraft(uid, text) {
+    try {
+        if (!text.trim()) window.localStorage?.removeItem(DRAFT_KEY);
+        else window.localStorage?.setItem(DRAFT_KEY, JSON.stringify({ uid, text: text.slice(0, 500) }));
+    } catch {}
+}
 
 export function openPostComposerModal({ editPost = null, groupId = null, initialTab = '' } = {}) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
     const friends = Object.values(state.users).filter((u) => state.friendships[u.id] === 'friends');
+    const isEditingPoll = Boolean(editPost?.poll);
+    const savedDraft = editPost ? '' : readDraft(state.currentUserId);
 
-    let selectedBg = editPost?.bgPreset || '';
-    const existingImgs = editPost?.images?.length ? editPost.images : (editPost?.image ? [editPost.image] : []);
-    let showUploader = initialTab === 'photo' || existingImgs.length > 0;
+    let selectedBg = isEditingPoll ? '' : (editPost?.bgPreset || '');
+    const existingImgs = isEditingPoll ? [] : (editPost?.images?.length ? editPost.images : (editPost?.image ? [editPost.image] : []));
+    let showUploader = !isEditingPoll && (initialTab === 'photo' || existingImgs.length > 0);
     let showExtras = Boolean(editPost?.location || editPost?.taggedUserIds?.length);
     let showPoll = false;
     const taggedIds = new Set(editPost?.taggedUserIds || []);
@@ -55,6 +76,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         'aria-label': 'Check in location',
     });
 
+    const initialText = editPost ? (editPost.text || '') : savedDraft;
     const textarea = el('textarea', {
         id: 'composer-textarea',
         className: 'field-textarea',
@@ -62,10 +84,28 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         maxlength: '500',
         placeholder: `What's on your mind, ${me.name.split(' ')[0]}?`,
         'aria-label': 'Post text',
-        value: editPost?.text || '',
+        value: initialText,
     });
+    const textareaWrap = el('div', { style: 'position:relative;' }, textarea);
 
-    const charCount = el('div', { style: 'text-align:right;font-size:12px;color:var(--text-muted);' }, `${(editPost?.text || '').length}/500`);
+    const draftNotice = savedDraft ? el('div', {
+        style: 'display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--bg-subtle);color:var(--text-secondary);',
+    }, [
+        el('span', {}, 'Restored saved draft'),
+        el('button', {
+            type: 'button',
+            className: 'btn btn-ghost',
+            style: 'min-height:24px;padding:0 8px;font-size:12px;',
+            onClick: () => {
+                textarea.value = '';
+                writeDraft(state.currentUserId, '');
+                draftNotice.remove();
+                updateSubmitState();
+            },
+        }, 'Discard'),
+    ]) : null;
+
+    const charCount = el('div', { style: 'text-align:right;font-size:12px;color:var(--text-muted);' }, `${initialText.length}/500`);
     const submitBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, editPost ? 'Save Changes' : 'Post');
     const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
 
@@ -131,8 +171,9 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     function updateSubmitState() {
         const hasText = Boolean(textarea.value.trim());
         const hasImg = uploader.getValues().length > 0;
-        submitBtn.disabled = !hasText && !hasImg && !hasValidPoll();
+        submitBtn.disabled = !hasText && !hasImg && !hasValidPoll() && !isEditingPoll;
         charCount.textContent = `${textarea.value.length}/500`;
+        if (!editPost) writeDraft(state.currentUserId, textarea.value);
         applyBgPreview();
     }
 
@@ -228,12 +269,14 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                     errBox.classList.remove('hidden');
                     return;
                 }
+                writeDraft(state.currentUserId, '');
                 closeModal();
                 showToast('Post published to your feed.');
             }
         },
     }, [
         errBox,
+        draftNotice,
         el('div', { className: 'post-author-row' }, [
             avatarEl(me, { size: 'md' }),
             el('div', {}, [
@@ -241,13 +284,13 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                 el('div', { style: 'display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;' }, [privacySelect, feelingSelect]),
             ]),
         ]),
-        textarea,
+        textareaWrap,
         charCount,
-        swatchRow,
+        !isEditingPoll ? swatchRow : null,
         el('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;gap:6px;flex-wrap:wrap;' }, [
             el('span', { style: 'font-size:13.5px;font-weight:600;' }, 'Add to your post'),
             el('div', { style: 'display:flex;gap:4px;' }, [
-                el('button', {
+                !isEditingPoll ? el('button', {
                     type: 'button',
                     className: 'btn btn-ghost',
                     style: 'min-height:32px;padding:0 8px;',
@@ -257,7 +300,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                         uploaderWrap.classList.toggle('hidden', !showUploader);
                         updateSubmitState();
                     },
-                }, [iconSvg('photo', { size: 17, color: '#45bd62' }), el('span', {}, 'Photos')]),
+                }, [iconSvg('photo', { size: 17, color: '#45bd62' }), el('span', {}, 'Photos')]) : null,
                 !editPost ? el('button', {
                     type: 'button',
                     id: 'composer-poll-toggle',

@@ -63,17 +63,25 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
 
             if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
 
+            const cleanSegments = reqPath.split('/').filter(Boolean);
+            const blockedTop = new Set(['scripts', 'tests', 'node_modules', 'specs']);
+            if (cleanSegments.some((seg) => seg.startsWith('.')) || blockedTop.has(cleanSegments[0])) {
+                res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
+                return;
+            }
+
             const resolved = path.resolve(ROOT_DIR, `.${reqPath}`);
             if (resolved !== ROOT_DIR && !resolved.startsWith(ROOT_DIR + path.sep)) {
                 res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-                res.end('Forbidden');
+                res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
                 return;
             }
 
             const stat = await fs.stat(resolved);
             if (!stat.isFile()) {
                 res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-                res.end('Not Found');
+                res.end(req.method === 'HEAD' ? undefined : 'Not Found');
                 return;
             }
 
@@ -81,15 +89,16 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             const content = await fs.readFile(resolved);
             res.writeHead(200, {
                 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+                'Content-Length': String(content.length),
                 'X-Content-Type-Options': 'nosniff',
                 'Referrer-Policy': 'no-referrer',
                 'Content-Security-Policy': CSP_HEADER,
                 'Cache-Control': 'no-store',
             });
-            res.end(content);
+            res.end(req.method === 'HEAD' ? undefined : content);
         } catch {
             res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end('Not Found');
+            res.end(req.method === 'HEAD' ? undefined : 'Not Found');
         }
     });
 

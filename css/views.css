@@ -94,8 +94,8 @@
 }
 
 .profile-tab-btn.active {
-    color: var(--fb-blue);
-    border-bottom-color: var(--fb-blue);
+    color: var(--fb-blue-text);
+    border-bottom-color: var(--fb-blue-text);
 }
 
 .profile-body {
@@ -225,16 +225,18 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 10px 14px;
-    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82));
+    padding: 8px 12px;
+    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
     color: #fff;
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
 }
 
 .video-scrubber {
-    flex: 1;
+    flex: 1 1 100px;
+    min-width: 84px;
     accent-color: var(--fb-blue);
     cursor: pointer;
 }

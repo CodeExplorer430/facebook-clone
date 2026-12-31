@@ -215,7 +215,7 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
             const sharedImg = sharedOrig.images?.[0] || sharedOrig.image;
             sharedEmbed = el('div', { className: 'shared-post-embed' }, [
                 sharedImg && isSafeImageUrl(sharedImg)
-                    ? el('img', { src: sharedImg, alt: `Original post by ${sharedOrigAuthor.name}`, style: 'width:100%;max-height:240px;object-fit:cover;' })
+                    ? el('img', { src: sharedImg, alt: `Original post by ${sharedOrigAuthor.name}`, loading: 'lazy', decoding: 'async', style: 'width:100%;max-height:240px;object-fit:cover;' })
                     : null,
                 el('div', { style: 'padding:10px 12px;' }, [
                     el('div', { className: 'post-author-row', style: 'margin-bottom:6px;' }, [
@@ -258,45 +258,80 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
 
     let openTimer = null;
     let closeTimer = null;
-    const reactionDock = el('div', { className: 'reaction-dock', role: 'toolbar', 'aria-label': 'Choose a reaction' },
-        REACTIONS.map((r) => el('button', {
-            type: 'button',
-            className: 'reaction-choice',
-            dataset: { label: r.label },
-            title: r.label,
-            'aria-label': `React ${r.label}`,
-            onClick: (event) => {
-                event.stopPropagation();
-                clearTimeout(openTimer);
-                clearTimeout(closeTimer);
-                reactionDock.classList.remove('open');
-                store.setReaction(post.id, r.key);
-            },
-        }, r.emoji))
-    );
+    let pressTimer = null;
+    let longPressed = false;
+    const choiceBtns = REACTIONS.map((r) => el('button', {
+        type: 'button',
+        className: 'reaction-choice',
+        tabindex: '-1',
+        dataset: { label: r.label },
+        title: r.label,
+        'aria-label': `React ${r.label}`,
+        onClick: (event) => {
+            event.stopPropagation();
+            clearTimeout(openTimer);
+            clearTimeout(closeTimer);
+            setDockOpen(false);
+            store.setReaction(post.id, r.key);
+        },
+    }, r.emoji));
 
-    const openDockSoon = () => { clearTimeout(closeTimer); clearTimeout(openTimer); openTimer = setTimeout(() => reactionDock.classList.add('open'), 150); };
-    const closeDockSoon = () => { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => reactionDock.classList.remove('open'), 360); };
-    reactionDock.addEventListener('mouseenter', () => { clearTimeout(closeTimer); reactionDock.classList.add('open'); });
+    const reactionDock = el('div', {
+        className: 'reaction-dock',
+        role: 'toolbar',
+        'aria-label': 'Choose a reaction',
+        'aria-hidden': 'true',
+    }, choiceBtns);
+
+    function setDockOpen(open) {
+        reactionDock.classList.toggle('open', open);
+        reactionDock.setAttribute('aria-hidden', String(!open));
+        choiceBtns.forEach((btn) => btn.setAttribute('tabindex', open ? '0' : '-1'));
+    }
+
+    const openDockSoon = () => { clearTimeout(closeTimer); clearTimeout(openTimer); openTimer = setTimeout(() => setDockOpen(true), 150); };
+    const closeDockSoon = () => { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => setDockOpen(false), 360); };
+    reactionDock.addEventListener('mouseenter', () => { clearTimeout(closeTimer); setDockOpen(true); });
     reactionDock.addEventListener('mouseleave', closeDockSoon);
+    reactionDock.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); setDockOpen(false); likeBtn.focus(); }
+    });
 
-    const reactActionItem = el('div', { className: 'post-action-item' }, [
-        reactionDock,
-        el('button', {
-            type: 'button',
-            className: `post-action-btn${activeReaction ? ` reacted-${activeReaction.key}` : ''}`,
-            'aria-pressed': String(Boolean(activeReaction)),
-            onClick: () => {
-                clearTimeout(openTimer);
-                clearTimeout(closeTimer);
-                reactionDock.classList.remove('open');
-                store.setReaction(post.id, activeReaction ? activeReaction.key : 'like');
-            },
-        }, [
-            activeReaction ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji) : iconSvg('thumbsUp', { size: 18 }),
-            el('span', {}, activeReaction ? activeReaction.label : t('like', {}, state.locale)),
-        ]),
+    const likeBtn = el('button', {
+        type: 'button',
+        className: `post-action-btn${activeReaction ? ` reacted-${activeReaction.key}` : ''}`,
+        'aria-pressed': String(Boolean(activeReaction)),
+        'aria-haspopup': 'true',
+        onKeydown: (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ContextMenu') {
+                e.preventDefault();
+                setDockOpen(true);
+                choiceBtns[0]?.focus();
+            }
+        },
+        onPointerdown: (e) => {
+            if (e.pointerType !== 'touch') return;
+            longPressed = false;
+            pressTimer = setTimeout(() => {
+                longPressed = true;
+                setDockOpen(true);
+            }, 380);
+        },
+        onPointerup: () => clearTimeout(pressTimer),
+        onPointercancel: () => clearTimeout(pressTimer),
+        onClick: () => {
+            if (longPressed) { longPressed = false; return; }
+            clearTimeout(openTimer);
+            clearTimeout(closeTimer);
+            setDockOpen(false);
+            store.setReaction(post.id, activeReaction ? activeReaction.key : 'like');
+        },
+    }, [
+        activeReaction ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji) : iconSvg('thumbsUp', { size: 18 }),
+        el('span', {}, activeReaction ? activeReaction.label : t('like', {}, state.locale)),
     ]);
+
+    const reactActionItem = el('div', { className: 'post-action-item' }, [likeBtn, reactionDock]);
     reactActionItem.addEventListener('mouseenter', openDockSoon);
     reactActionItem.addEventListener('mouseleave', closeDockSoon);
 

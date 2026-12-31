@@ -31,6 +31,7 @@ function makeDefaultSlide(idx) {
 export function openCreateStoryModal() {
     const slides = [makeDefaultSlide(0)];
     let activeIdx = 0;
+    let activeDragCleanup = null;
 
     const slideTabsRow = el('div', { className: 'story-slide-tabs' });
     const stagePreview = el('div', { className: 'story-studio-stage' });
@@ -55,8 +56,10 @@ export function openCreateStoryModal() {
         slide.stickers.forEach((st, sIdx) => {
             const chip = el('div', {
                 className: 'story-sticker-badge draggable',
+                tabindex: '0',
                 style: `left:${st.xPct}%;top:${st.yPct}%;`,
-                title: 'Drag to reposition sticker',
+                'aria-label': `Sticker ${st.text}, use arrow keys or drag to move`,
+                title: 'Drag or use Arrow keys to reposition sticker',
             }, [
                 el('span', {}, st.text),
                 el('button', {
@@ -72,8 +75,20 @@ export function openCreateStoryModal() {
                 }, '×'),
             ]);
 
+            chip.addEventListener('keydown', (e) => {
+                const step = e.shiftKey ? 10 : 4;
+                if (e.key === 'ArrowLeft') { e.preventDefault(); st.xPct = Math.max(10, st.xPct - step); }
+                else if (e.key === 'ArrowRight') { e.preventDefault(); st.xPct = Math.min(90, st.xPct + step); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); st.yPct = Math.max(14, st.yPct - step); }
+                else if (e.key === 'ArrowDown') { e.preventDefault(); st.yPct = Math.min(84, st.yPct + step); }
+                else return;
+                chip.style.left = `${st.xPct}%`;
+                chip.style.top = `${st.yPct}%`;
+            });
+
             chip.addEventListener('pointerdown', (downEvent) => {
                 downEvent.preventDefault();
+                if (activeDragCleanup) activeDragCleanup();
                 const rect = stagePreview.getBoundingClientRect();
                 if (!rect.width || !rect.height) return;
                 const move = (ev) => {
@@ -87,9 +102,13 @@ export function openCreateStoryModal() {
                 const up = () => {
                     window.removeEventListener('pointermove', move);
                     window.removeEventListener('pointerup', up);
+                    window.removeEventListener('pointercancel', up);
+                    activeDragCleanup = null;
                 };
+                activeDragCleanup = up;
                 window.addEventListener('pointermove', move);
                 window.addEventListener('pointerup', up);
+                window.addEventListener('pointercancel', up);
             });
 
             stagePreview.appendChild(chip);
@@ -121,7 +140,7 @@ export function openCreateStoryModal() {
             slideTabsRow.appendChild(el('button', {
                 type: 'button',
                 className: 'btn btn-ghost',
-                style: 'min-height:28px;font-size:12px;color:var(--fb-red);',
+                style: 'min-height:28px;font-size:12px;color:var(--fb-red-text, var(--fb-red));',
                 onClick: () => {
                     slides.splice(activeIdx, 1);
                     activeIdx = Math.max(0, activeIdx - 1);
@@ -185,6 +204,13 @@ export function openCreateStoryModal() {
             placeholder: 'Custom sticker text...',
             'aria-label': 'Custom sticker text',
             style: 'flex:1;padding:6px 10px;font-size:13px;',
+            onKeydown: (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addSticker(customStickerInput.value);
+                    customStickerInput.value = '';
+                }
+            },
         });
 
         const addSticker = (text) => {
@@ -246,5 +272,10 @@ export function openCreateStoryModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
     ]);
 
-    openModal({ title: 'Story Studio', body: form, wide: true });
+    openModal({
+        title: 'Story Studio',
+        body: form,
+        wide: true,
+        onClose: () => { if (activeDragCleanup) activeDragCleanup(); },
+    });
 }

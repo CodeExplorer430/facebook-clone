@@ -52,6 +52,10 @@
     font-weight: 700;
 }
 
+.poll-option-btn.leading .poll-option-pct {
+    color: var(--fb-blue-text);
+}
+
 .poll-bar-fill {
     position: absolute;
     left: 0;
@@ -79,7 +83,7 @@
 }
 
 .poll-check {
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
     font-weight: 700;
 }
 
@@ -113,13 +117,8 @@
 /* Rich Text #hashtags & @mentions */
 .hashtag-link,
 .mention-link {
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
     font-weight: 600;
-}
-
-[data-theme="dark"] .hashtag-link,
-[data-theme="dark"] .mention-link {
-    color: #6ab0ff;
 }
 
 .hashtag-link:hover,
@@ -236,6 +235,11 @@
     justify-content: space-between;
     gap: 10px;
     font-size: 13.5px;
+}
+
+.shortcut-desc {
+    color: var(--text-primary);
+    line-height: 1.35;
 }
 
 .shortcut-keys {

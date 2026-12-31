@@ -4,6 +4,7 @@
  */
 
 import { store } from '../state/store.js';
+import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo, parseHash } from '../router.js';
 import { el, clear, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
@@ -21,6 +22,16 @@ import { openCreateListingModal } from '../views/marketplaceView.js';
 let notifFilter = 'all';
 let msgFilter = 'inbox';
 let msgSearch = '';
+let lastResetGen = -1;
+
+function syncPopoverState() {
+    const gen = store.getResetGeneration();
+    if (gen === lastResetGen) return;
+    lastResetGen = gen;
+    notifFilter = 'all';
+    msgFilter = 'inbox';
+    msgSearch = '';
+}
 
 function threadPreview(thread) {
     const last = thread.messages[thread.messages.length - 1];
@@ -33,12 +44,14 @@ function threadPreview(thread) {
 }
 
 export function renderHeaderPopover(activePopover, closePopovers, rerender) {
+    syncPopoverState();
     const root = document.getElementById('popover-root');
     if (!root) return;
     clear(root);
     if (!activePopover) return;
 
     const state = store.getState();
+    const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
     const showActive = state.settings?.showActiveStatus !== false;
     const panel = el('section', {
@@ -104,7 +117,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         ]));
     } else if (activePopover === 'messenger') {
         panel.appendChild(el('div', { className: 'popover-header' }, [
-            el('h2', {}, 'Chats'),
+            el('h2', {}, t('chatsTitle', {}, locale)),
             el('button', {
                 type: 'button',
                 className: 'btn btn-ghost',
@@ -119,14 +132,14 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             className: 'field-input',
             dataset: { focusKey: 'popover-msg-search' },
             style: 'margin-bottom:8px;border-radius:999px;padding:7px 12px;font-size:13.5px;',
-            placeholder: 'Search Messenger...',
+            placeholder: t('searchMessenger', {}, locale),
             value: msgSearch,
             'aria-label': 'Search Messenger popover',
             onInput: (e) => { msgSearch = e.target.value; rerender(); },
         }));
         panel.appendChild(el('div', { className: 'feed-filter-pills', style: 'margin-bottom:8px;' }, [
-            el('button', { type: 'button', className: `pill${msgFilter === 'inbox' ? ' active' : ''}`, onClick: () => { msgFilter = 'inbox'; rerender(); } }, 'Inbox'),
-            el('button', { type: 'button', className: `pill${msgFilter === 'unread' ? ' active' : ''}`, onClick: () => { msgFilter = 'unread'; rerender(); } }, 'Unread'),
+            el('button', { type: 'button', className: `pill${msgFilter === 'inbox' ? ' active' : ''}`, onClick: () => { msgFilter = 'inbox'; rerender(); } }, t('inbox', {}, locale)),
+            el('button', { type: 'button', className: `pill${msgFilter === 'unread' ? ' active' : ''}`, onClick: () => { msgFilter = 'unread'; rerender(); } }, t('unread', {}, locale)),
         ]));
 
         const q = msgSearch.trim().toLowerCase();
@@ -134,7 +147,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             .filter((th) => !th.archived && (th.participants || [th.userId]).includes(state.currentUserId))
             .filter((th) => msgFilter === 'inbox' || th.unread > 0)
             .filter((th) => {
-                const otherId = (th.participants || []).find((id) => id !== state.currentUserId) || th.userId;
+                const otherId = getThreadPeerId(th, state.currentUserId);
                 const label = th.isGroup ? th.name : (state.users[otherId]?.name || '');
                 return !q || label.toLowerCase().includes(q);
             });
@@ -143,7 +156,9 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             panel.appendChild(el('div', { className: 'empty-state', style: 'padding:18px;' }, 'No matching chats.'));
         }
         for (const thread of threads) {
-            const otherId = (thread.participants || []).find((id) => id !== state.currentUserId) || thread.userId;
+            const otherId = thread.isGroup
+                ? thread.participants.find((id) => id !== state.currentUserId)
+                : getThreadPeerId(thread, state.currentUserId);
             const peer = thread.isGroup
                 ? { name: thread.name, avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: true }
                 : (state.users[otherId] || me);
@@ -168,7 +183,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         panel.appendChild(el('button', {
             type: 'button',
             className: 'btn btn-ghost btn-block',
-            style: 'color:var(--fb-blue);',
+            style: 'color:var(--fb-blue-text, var(--fb-blue));',
             onClick: () => {
                 closePopovers();
                 navigateTo('messages');

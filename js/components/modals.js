@@ -156,7 +156,14 @@ export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
 export function showToast(message, durationMs = 3000) {
     const root = document.getElementById('toast-root');
     if (!root) return;
-    const toast = el('div', { className: 'toast-item', role: 'status' }, message);
+    const text = String(message || '').trim();
+    if (!text) return;
+    const existing = Array.from(root.querySelectorAll('.toast-item'));
+    if (existing.length && existing[existing.length - 1].textContent === text) return;
+    while (root.children.length >= 3) {
+        root.firstElementChild?.remove();
+    }
+    const toast = el('div', { className: 'toast-item' }, text);
     root.appendChild(toast);
     setTimeout(() => {
         toast.remove();

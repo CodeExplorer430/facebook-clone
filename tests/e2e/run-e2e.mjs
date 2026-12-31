@@ -58,13 +58,26 @@ async function capture(page, name) {
 }
 
 async function assertNoOverflow(page, label) {
-    const metrics = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-    }));
+    const metrics = await page.evaluate(() => {
+        const vw = window.innerWidth;
+        const culprits = [];
+        for (const el of document.querySelectorAll('#app-header > *, #app-main .card, #app-main .post-card, .messenger-layout')) {
+            const st = window.getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.right > vw + 3) {
+                culprits.push(`${el.className || el.tagName}(${Math.round(r.right)}>${vw})`);
+            }
+        }
+        return {
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+            culprits,
+        };
+    });
     assert.ok(
-        metrics.scrollWidth <= metrics.clientWidth + 1,
-        `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.clientWidth})`
+        metrics.scrollWidth <= metrics.clientWidth + 1 && metrics.culprits.length === 0,
+        `${label}: horizontal overflow (scroll=${metrics.scrollWidth}/${metrics.clientWidth}, clipped=${metrics.culprits.join(', ')})`
     );
 }
 
@@ -326,10 +339,10 @@ try {
         assert.ok((await page.locator('#app-main').textContent()).includes(heading));
     }
 
-    // 12b. Wave 4 features (Polls, #hashtags, @mentions, Ctrl+K, ?, JSON backup) + Service Worker + CLS
-    await runWave4Checks(page, baseUrl);
+    // 12b. Wave 4 features (Polls, #hashtags, @mentions, Ctrl+K, ?, JSON backup) + Service Worker + Real Offline Reload + CLS
+    await runWave4Checks(page, baseUrl, context);
 
-    // 12c. v2.1.0 features (i18n, Persona Switcher, Story Studio stickers, Watch CC & PiP)
+    // 12c. v2.1–v2.3 features (i18n, Persona Switcher + Messenger, Story Studio, Watch CC/PiP/Categories, Marketplace Max=0)
     await runV21Checks(page, baseUrl);
 
     // 13. Responsive Tablet & Mobile (360px & 390px, including Mobile Messenger)

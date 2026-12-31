@@ -80,12 +80,16 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 if (!Array.isArray(s.snoozedAuthorIds)) s.snoozedAuthorIds = [];
                 if (!s.snoozedAuthorIds.includes(authorId)) s.snoozedAuthorIds.push(authorId);
+                if (!s.snoozedByUser) s.snoozedByUser = {};
+                s.snoozedByUser[s.currentUserId] = [...s.snoozedAuthorIds];
             });
         },
 
         unsnoozeAuthor(authorId) {
             commit((s) => {
                 s.snoozedAuthorIds = (s.snoozedAuthorIds || []).filter((id) => id !== authorId);
+                if (!s.snoozedByUser) s.snoozedByUser = {};
+                s.snoozedByUser[s.currentUserId] = [...s.snoozedAuthorIds];
             });
         },
 
@@ -222,13 +226,16 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 const ev = (s.events || []).find((e) => e.id === eventId);
                 if (!ev) return;
-                const prev = ev.rsvp || 'none';
+                if (!ev.rsvpsByUser) ev.rsvpsByUser = {};
+                const prev = ev.rsvpsByUser[s.currentUserId] ?? ev.rsvp ?? 'none';
                 const next = prev === status ? 'none' : status;
                 if (prev === 'going') ev.goingCount = Math.max(0, (ev.goingCount || 0) - 1);
                 if (prev === 'interested') ev.interestedCount = Math.max(0, (ev.interestedCount || 0) - 1);
                 if (next === 'going') ev.goingCount = (ev.goingCount || 0) + 1;
                 if (next === 'interested') ev.interestedCount = (ev.interestedCount || 0) + 1;
                 ev.rsvp = next;
+                if (next === 'none') delete ev.rsvpsByUser[s.currentUserId];
+                else ev.rsvpsByUser[s.currentUserId] = next;
                 pushActivity(s, `Marked "${ev.title}" as ${ev.rsvp}.`);
             });
         },

@@ -68,8 +68,9 @@ function buildCommands(state) {
         { label: 'Keyboard Shortcuts Cheat Sheet', meta: 'Help · ?', icon: 'info', run: () => openShortcutsModal() },
     ];
 
+    const blocked = new Set(state.blockedUserIds || []);
     const people = Object.values(state.users)
-        .filter((u) => u.id !== state.currentUserId)
+        .filter((u) => u.id !== state.currentUserId && !blocked.has(u.id))
         .map((u) => ({
             label: u.name,
             meta: 'Profile',

@@ -13,6 +13,8 @@ import { openModal, closeModal, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
 
 let eventsTab = 'discover';
+let lastEventParam = null;
+let lastResetGen = -1;
 
 function formatEventDatePicker(isoLocal) {
     const dt = new Date(isoLocal);
@@ -72,12 +74,21 @@ export function openCreateEventModal() {
 }
 
 export function renderEventsView(eventId = null) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        eventsTab = 'discover';
+        lastEventParam = null;
+    }
+    if (eventId !== lastEventParam) {
+        lastEventParam = eventId;
+        if (eventId) eventsTab = 'discover';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const events = state.events || [];
 
     let filtered = events.filter((ev) => {
-        if (eventId && ev.id === eventId) return true;
         if (eventsTab === 'going') return ev.rsvp === 'going';
         if (eventsTab === 'interested') return ev.rsvp === 'interested';
         if (eventsTab === 'hosting') return ev.hostId === state.currentUserId;
@@ -155,7 +166,7 @@ export function renderEventsView(eventId = null) {
     });
 
     const main = el('section', { className: 'view-content', 'aria-label': 'Events list' }, [
-        el('h2', { className: 'section-heading' }, eventsTab === 'discover' ? t('upcomingEvents', {}, locale) : `${t('eventsTitle', {}, locale)} · ${eventsTab[0].toUpperCase()}${eventsTab.slice(1)}`),
+        el('h2', { className: 'section-heading' }, eventsTab === 'discover' ? t('upcomingEvents', {}, locale) : `${t('eventsTitle', {}, locale)} · ${t(eventsTab, {}, locale)}`),
         cards.length
             ? el('div', { className: 'cards-grid' }, cards)
             : el('div', { className: 'card empty-state' }, [

@@ -36,16 +36,18 @@ function formatClock(ts) {
 
 function openForwardModal(fromThreadId, messageId, resolveThreadDisplay) {
     const state = store.getState();
-    const threads = Object.values(state.threads).filter((t) => t.id !== fromThreadId && !t.archived);
+    const threads = Object.values(state.threads).filter((th) =>
+        th.id !== fromThreadId && !th.archived && (th.participants || [th.userId]).includes(state.currentUserId)
+    );
     const body = threads.length
-        ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, threads.map((t) => {
-            const peer = resolveThreadDisplay(t, state);
+        ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, threads.map((th) => {
+            const peer = resolveThreadDisplay(th, state);
             return el('button', {
                 type: 'button',
                 className: 'popover-item',
                 onClick: () => {
-                    const res = store.forwardMessage(fromThreadId, messageId, t.id);
                     closeModal();
+                    const res = store.forwardMessage(fromThreadId, messageId, th.id);
                     showToast(res.ok ? `Forwarded to ${peer.name}.` : 'Could not forward this message.');
                 },
             }, [
@@ -64,13 +66,14 @@ function openEditMsgModal(threadId, msg) {
         className: 'login-form',
         onSubmit: (e) => {
             e.preventDefault();
-            const res = store.editMessage(threadId, msg.id, input.value);
-            if (!res.ok) {
-                errBox.textContent = res.error || 'Message text cannot be empty.';
+            const nextVal = input.value.trim();
+            if (!nextVal) {
+                errBox.textContent = 'Message text cannot be empty.';
                 errBox.classList.remove('hidden');
                 return;
             }
             closeModal();
+            store.editMessage(threadId, msg.id, nextVal);
             showToast('Message edited.');
         },
     }, [errBox, input, el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save Edit')]);
@@ -107,7 +110,7 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                     className: 'media-thumb-btn',
                     'aria-label': 'View chat photo full screen',
                     onClick: () => openLightbox(msg.image, msg.text || 'Chat photo'),
-                }, el('img', { src: msg.image, alt: 'Chat attachment', className: 'msg-photo-img' })));
+                }, el('img', { src: msg.image, alt: 'Chat attachment', className: 'msg-photo-img', loading: 'lazy', decoding: 'async' })));
             }
             if (msg.file) {
                 contentNodes.push(el('div', { className: 'msg-file-card' }, [

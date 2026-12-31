@@ -23,7 +23,7 @@ body {
 }
 
 a {
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
     text-decoration: none;
 }
 
@@ -253,7 +253,7 @@ img {
 
 .icon-btn.active {
     background: var(--fb-blue-soft);
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
 }
 
 .icon-btn-sm {
@@ -307,7 +307,7 @@ img {
 
 .pill.active {
     background: var(--fb-blue-soft);
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
 }
 
 /* Form Controls */
@@ -345,7 +345,7 @@ img {
 }
 
 .field-error {
-    color: var(--fb-red);
+    color: var(--fb-red-text);
     font-size: 13px;
     margin-top: 6px;
 }

@@ -4,11 +4,15 @@
  * reply quote banner, custom quick emoji, and leak-proof cleanup hook.
  */
 
+import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
 import { compressImageFile } from './imageUploader.js';
 import { showToast } from './modals.js';
+
+const draftTextByThread = new Map();
+let lastResetGen = -1;
 
 function blobToDataUrl(blob) {
     return new Promise((resolve) => {
@@ -26,6 +30,11 @@ export function createMessengerComposer({
     onClearReply = null,
     onSend,
 }) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        draftTextByThread.clear();
+    }
     const wrap = el('div');
     let disposed = false;
     let recording = false;
@@ -103,8 +112,10 @@ export function createMessengerComposer({
     const textInput = el('input', {
         type: 'text',
         dataset: { focusKey: `msg-composer-${thread.id}` },
+        value: draftTextByThread.get(thread.id) || '',
         placeholder: 'Aa',
         'aria-label': 'Type a message',
+        onInput: (e) => draftTextByThread.set(thread.id, e.target.value),
     });
 
     const voiceBtn = el('button', {
@@ -136,7 +147,8 @@ export function createMessengerComposer({
             rec.onstop = async () => {
                 let audioUrl = '';
                 if (sendIt && !disposed && recChunks.length) {
-                    const blob = new Blob(recChunks, { type: 'audio/webm' });
+                    const mime = rec.mimeType || 'audio/webm';
+                    const blob = new Blob(recChunks, { type: mime });
                     audioUrl = await blobToDataUrl(blob);
                 }
                 releaseStream();
@@ -194,6 +206,7 @@ export function createMessengerComposer({
             event.preventDefault();
             if (!textInput.value.trim()) return;
             const val = textInput.value;
+            draftTextByThread.delete(thread.id);
             textInput.value = '';
             onSend({ text: val, replyToId: replyTarget?.id || null });
         },
@@ -224,6 +237,7 @@ export function createMessengerComposer({
                 else {
                     emojiNode = createEmojiPopover((em) => {
                         textInput.value += em;
+                        draftTextByThread.set(thread.id, textInput.value);
                         textInput.focus();
                     });
                     bar.appendChild(emojiNode);

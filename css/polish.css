@@ -188,6 +188,20 @@ html.compact-mode .feed-column {
 
 /* Clean Print Stylesheet for Profiles & Post Permalinks */
 @media print {
+    :root,
+    [data-theme="dark"] {
+        --bg-canvas: #ffffff;
+        --bg-surface: #ffffff;
+        --text-primary: #000000;
+        --text-secondary: #333333;
+        --border-subtle: #cccccc;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
     .app-header,
     .mobile-bottom-nav,
     .feed-sidebar-left,
@@ -206,6 +220,12 @@ html.compact-mode .feed-column {
 
     .app-main {
         padding-top: 0 !important;
+    }
+
+    .two-col-layout,
+    .three-col-layout {
+        display: block !important;
+        padding: 0 !important;
     }
 
     .card {

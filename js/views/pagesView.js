@@ -12,6 +12,8 @@ import { openModal, closeModal, showToast } from '../components/modals.js';
 import { createImageUploader } from '../components/imageUploader.js';
 
 let pagesTab = 'discover';
+let lastPageParam = null;
+let lastResetGen = -1;
 
 export function openCreatePageModal() {
     const nameInput = el('input', { id: 'page-name-input', type: 'text', className: 'field-input', placeholder: 'Page name (e.g., Studio Sol)', required: true });
@@ -59,12 +61,21 @@ export function openCreatePageModal() {
 }
 
 export function renderPagesView(pageId = null) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        pagesTab = 'discover';
+        lastPageParam = null;
+    }
+    if (pageId !== lastPageParam) {
+        lastPageParam = pageId;
+        if (pageId) pagesTab = 'discover';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const pages = state.pages || [];
 
     let filtered = pages.filter((p) => {
-        if (pageId && p.id === pageId) return true;
         if (pagesTab === 'following') return p.following;
         if (pagesTab === 'owned') return p.owned;
         return true;
@@ -107,7 +118,7 @@ export function renderPagesView(pageId = null) {
                 style: 'padding:16px;display:flex;flex-direction:column;gap:10px;',
             }, [
                 el('div', { style: 'display:flex;gap:12px;align-items:center;' }, [
-                    el('img', { src: pg.avatar, alt: pg.name, style: 'width:60px;height:60px;border-radius:50%;object-fit:cover;', loading: 'lazy' }),
+                    el('img', { src: pg.avatar, alt: pg.name, style: 'width:60px;height:60px;border-radius:50%;object-fit:cover;', loading: 'lazy', decoding: 'async' }),
                     el('div', { style: 'min-width:0;' }, [
                         el('h3', { style: 'font-size:16px;' }, pg.name),
                         el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, pg.category),

@@ -85,16 +85,19 @@ export function createSocialActions(getState, commit) {
                 if (!poll || !Array.isArray(poll.options)) return;
                 const target = poll.options.find((o) => o.id === optionId);
                 if (!target) return;
-                const prevId = poll.userVoteId;
+                if (!poll.votesByUser) poll.votesByUser = {};
+                const prevId = poll.votesByUser[s.currentUserId] ?? poll.userVoteId;
                 if (prevId) {
                     const prevOpt = poll.options.find((o) => o.id === prevId);
                     if (prevOpt) prevOpt.votes = Math.max(0, (prevOpt.votes || 0) - 1);
                 }
                 if (prevId === optionId) {
                     poll.userVoteId = null;
+                    delete poll.votesByUser[s.currentUserId];
                 } else {
                     target.votes = (target.votes || 0) + 1;
                     poll.userVoteId = optionId;
+                    poll.votesByUser[s.currentUserId] = optionId;
                 }
             });
         },
@@ -103,18 +106,19 @@ export function createSocialActions(getState, commit) {
             const existing = getState().posts.find((p) => p.id === postId && p.authorId === getState().currentUserId);
             if (!existing) return { ok: false, error: 'Post not found.' };
 
+            const hasPoll = Boolean(existing.poll);
             const trimmed = text !== undefined ? String(text).trim() : existing.text;
-            let nextImages = existing.images || [];
-            let nextImage = existing.image || '';
-            if (Array.isArray(images)) {
+            let nextImages = hasPoll ? [] : (existing.images || []);
+            let nextImage = hasPoll ? '' : (existing.image || '');
+            if (!hasPoll && Array.isArray(images)) {
                 const safeList = images.filter((u) => isSafeImageUrl(u)).map((u) => u.trim()).slice(0, 4);
                 nextImage = safeList[0] || '';
                 nextImages = safeList.length > 1 ? safeList : [];
-            } else if (image !== undefined) {
+            } else if (!hasPoll && image !== undefined) {
                 nextImage = isSafeImageUrl(image) ? image.trim() : '';
                 nextImages = [];
             }
-            if (!trimmed && !nextImage) return { ok: false, error: 'Write something or attach a photo.' };
+            if (!trimmed && !nextImage && !hasPoll) return { ok: false, error: 'Write something or attach a photo.' };
 
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId && p.authorId === s.currentUserId);
@@ -129,7 +133,7 @@ export function createSocialActions(getState, commit) {
                     post.taggedUserIds = taggedUserIds.filter((id) => Boolean(s.users[id]) && id !== s.currentUserId).slice(0, 6);
                 }
                 if (bgPreset !== undefined) {
-                    post.bgPreset = nextImage ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
+                    post.bgPreset = (nextImage || hasPoll) ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
                 }
             });
             return { ok: true };
@@ -154,16 +158,19 @@ export function createSocialActions(getState, commit) {
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId);
                 if (!post) return;
-                const prev = post.userReaction;
+                if (!post.userReactions) post.userReactions = {};
+                const prev = post.userReactions[s.currentUserId] ?? post.userReaction;
                 if (prev) {
                     post.reactions[prev] = Math.max(0, (post.reactions[prev] || 1) - 1);
                     if (post.reactions[prev] === 0) delete post.reactions[prev];
                 }
                 if (prev === key) {
                     post.userReaction = null;
+                    delete post.userReactions[s.currentUserId];
                 } else {
                     post.reactions[key] = (post.reactions[key] || 0) + 1;
                     post.userReaction = key;
+                    post.userReactions[s.currentUserId] = key;
                 }
             });
         },
@@ -211,7 +218,10 @@ export function createSocialActions(getState, commit) {
                 const post = s.posts.find((p) => p.id === postId);
                 const comment = post?.comments.find((c) => c.id === commentId);
                 if (!comment) return;
+                if (!comment.likedByUsers) comment.likedByUsers = {};
                 comment.likedByMe = !comment.likedByMe;
+                if (comment.likedByMe) comment.likedByUsers[s.currentUserId] = true;
+                else delete comment.likedByUsers[s.currentUserId];
                 comment.likes = Math.max(0, comment.likes + (comment.likedByMe ? 1 : -1));
             });
         },
@@ -221,7 +231,10 @@ export function createSocialActions(getState, commit) {
                 const comment = s.posts.find((p) => p.id === postId)?.comments.find((c) => c.id === commentId);
                 const reply = comment?.replies?.find((r) => r.id === replyId);
                 if (!reply) return;
+                if (!reply.likedByUsers) reply.likedByUsers = {};
                 reply.likedByMe = !reply.likedByMe;
+                if (reply.likedByMe) reply.likedByUsers[s.currentUserId] = true;
+                else delete reply.likedByUsers[s.currentUserId];
                 reply.likes = Math.max(0, (reply.likes || 0) + (reply.likedByMe ? 1 : -1));
             });
         },

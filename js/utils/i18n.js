@@ -28,8 +28,10 @@ export function mapLangLabelToLocale(label) {
 }
 
 export function t(key, vars = {}, locale = 'en') {
-    const dict = MESSAGES[locale] || MESSAGES.en;
-    let str = dict[key] ?? MESSAGES.en[key] ?? key;
+    const dict = isValidLocale(locale) ? MESSAGES[locale] : MESSAGES.en;
+    const hasLocal = Object.prototype.hasOwnProperty.call(dict, key);
+    const hasEn = Object.prototype.hasOwnProperty.call(MESSAGES.en, key);
+    let str = hasLocal ? dict[key] : (hasEn ? MESSAGES.en[key] : String(key));
     for (const [k, v] of Object.entries(vars || {})) {
         str = str.replaceAll(`{${k}}`, String(v));
     }

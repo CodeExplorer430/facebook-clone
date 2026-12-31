@@ -1,18 +1,18 @@
 # Specification — 001: Facebook Web UI Vanilla Simulation
 
 - **Spec ID:** `001-facebook-ui-simulation`
-- **Status:** `VERIFIED (Gate B1 Local)`
+- **Status:** `VERIFIED (Gates A → D Complete — v2.3.0)`
 - **Owner:** `CodeExplorer430`
 
 ## Actors
 
 1. **Visitor (Unauthenticated Demo User):** Lands on `index.html`, signs in, registers a local demo profile, or uses Demo Account quick-login.
-2. **Active User (Default: John Doe):** Browses `home.html` across all 8 views, interacts with posts/stories/friends/marketplace/groups/watch/gaming/saved/Messenger, toggles theme, and resets demo data.
+2. **Active User (Default: John Doe; Switchable Personas):** Browses `home.html` across all 15 hash routes (16 view modules), switches personas, interacts with posts/polls/stories/friends/marketplace/groups/watch/gaming/events/memories/pages/search/saved/settings/Messenger, toggles theme & language, and exports/imports or resets demo data.
 
 ## Functional Requirements
 
-- **FR-001 (Login & Sign-Up):** `index.html` validates non-empty credentials with inline errors, supports password show/hide, Demo Account quick-login, Forgot Password modal, and Create New Account modal persisting a new active profile into `store` before navigating to `./home.html#/feed`.
-- **FR-002 (Persistent Shell & Hash Router):** `home.html` renders a fixed 56px header, responsive mobile bottom nav, persistent floating Messenger dock, and hash routes `#/feed`, `#/profile`, `#/profile/:userId`, `#/friends`, `#/watch`, `#/marketplace`, `#/groups`, `#/gaming`, `#/saved` with safe fallback to `#/feed`.
+- **FR-001 (Login & Sign-Up):** `index.html` validates non-empty credentials with inline errors, supports password show/hide, `autocomplete="off"`, Demo Account quick-login, Forgot Password modal, and Create New Account modal persisting a new active profile into `store` before navigating to `./home.html#/feed`.
+- **FR-002 (Persistent Shell & Hash Router):** `home.html` renders a fixed 56px header, dynamic `<title>` unread badge, responsive mobile bottom nav, persistent floating Messenger dock, and 15 hash routes (`#/feed`, `#/post/:id`, `#/messages/:id`, `#/profile/:id`, `#/friends`, `#/watch/:id`, `#/marketplace/:id`, `#/groups/:id`, `#/gaming`, `#/events/:id`, `#/memories`, `#/pages/:id`, `#/search/:query`, `#/saved`, `#/settings`) with safe fallback to `#/feed` and branded `404.html` for subpath misses.
 - **FR-003 (Global Search):** Search bar expands and shows live typeahead across people, posts, groups, and marketplace listings; selecting a result navigates to the target view/profile.
 - **FR-004 (Header Popovers & Theme):** 9-dot Menu, Messenger inbox (with unread count), Notifications (with numeric unread badge, All/Unread filter, Mark All Read), and Account menu (Profile shortcut, Light/Dark Mode toggle persisted to `localStorage`, Reset Demo Data with confirmation, Log Out).
 - **FR-005 (Stories Rail & Viewer):** Interactive Stories rail + Create Story modal + full-screen Story Viewer with segmented progress bar, prev/next, pause/resume, keyboard arrows/Escape, quick emoji react, and Messenger reply.
@@ -23,7 +23,7 @@
 - **FR-010 (Watch / Video):** Category filters and interactive vanilla Canvas-animated video cards with play/pause, scrubber, mute, and react/comment/save/share.
 - **FR-011 (Marketplace):** Category/search/price filters, listing detail modal, "Message Seller" wired to Messenger dock, Save listing, and Create Listing modal.
 - **FR-012 (Groups):** Your Feed, Discover, Your Groups tabs, Join/Leave state toggles, and compose post into a joined group.
-- **FR-013 (Gaming):** Featured banner, category filters, and playable vanilla JS Memory Match mini-game modal persisting best move score.
+- **FR-013 (Gaming):** Featured live banner, game/category/search filters, live channels, tournaments, clips, Following tab, and interactive live stream viewer modal with Send Stars and live chat.
 - **FR-014 (Saved):** Aggregated saved posts, videos, and marketplace listings with category filter and Unsave action.
 - **FR-015 (Floating Messenger Chat Dock):** Persistent bottom-right chat windows (up to 3 desktop / 1 mobile), minimize to avatar bubble, send text or thumbs-up, typing indicator, and contextual simulated friend reply.
 

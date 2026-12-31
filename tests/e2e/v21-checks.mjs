@@ -42,6 +42,15 @@ export async function runV21Checks(page, baseUrl) {
     await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.messenger-layout');
     assert.ok((await page.locator('.messenger-pane-left').textContent()).includes('John Doe'), 'Sarah must see John Doe in two-sided Messenger');
+    // Sarah sends a real message to John on seeded thread 'user2' and verifies Profile excludes self from Friends
+    const sarahInput = page.locator('.messenger-composer-bar input[type="text"]');
+    await sarahInput.fill('Hey John from Sarah!');
+    await sarahInput.press('Enter');
+    await page.locator('.messenger-messages-scroll', { hasText: 'Hey John from Sarah!' }).waitFor({ state: 'visible' });
+
+    await page.goto(`${baseUrl}/home.html#/profile`, { waitUntil: 'networkidle' });
+    await page.click('.profile-tabs button[role="tab"]:has-text("Friends")');
+    assert.ok(!(await page.locator('.profile-body').textContent()).includes('Sarah Johnson'), 'Profile Friends tab must never list self');
 
     // Switch back to John Doe
     await page.click('#account-menu-btn');
@@ -60,8 +69,8 @@ export async function runV21Checks(page, baseUrl) {
     await page.waitForSelector('.story-viewer-stage .story-sticker-badge');
     await page.keyboard.press('Escape');
 
-    // 4. Watch Closed Captions (CC) & Floating Mini-Player (PiP)
-    await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
+    // 4. Watch Deep-Link Category Switching + Closed Captions (CC) + Live Mini-Player (PiP)
+    await page.goto(`${baseUrl}/home.html#/watch/vid-1`, { waitUntil: 'networkidle' });
     await page.waitForSelector('button[aria-label="Toggle closed captions"]');
     await page.locator('button[aria-label="Toggle closed captions"]').first().click();
     assert.equal(await page.locator('.video-caption-bar').first().isVisible(), true, 'CC toggle must reveal caption bar');
@@ -69,4 +78,13 @@ export async function runV21Checks(page, baseUrl) {
     await page.waitForSelector('#watch-mini-player');
     await page.click('#watch-mini-player button[aria-label="Close mini-player"]');
     assert.equal(await page.locator('#watch-mini-player').count(), 0);
+    await page.click('.view-sidebar button:has-text("Reels")');
+    await page.waitForSelector('.reel-card');
+
+    // 5. Marketplace Max ($) = 0 free-item filter + Dynamic <title>
+    await page.goto(`${baseUrl}/home.html#/marketplace`, { waitUntil: 'networkidle' });
+    assert.ok((await page.title()).includes('Marketplace'), 'Document title must reflect active route');
+    await page.fill('[data-focus-key="mkt-max-price"]', '0');
+    assert.equal(await page.locator('.listing-card').count(), 0, 'Max=0 must exclude paid listings');
+    await page.fill('[data-focus-key="mkt-max-price"]', '');
 }

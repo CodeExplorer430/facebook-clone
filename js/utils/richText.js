@@ -5,7 +5,7 @@
 
 import { el } from './dom.js';
 
-const TOKEN_RE = /(#(?=[A-Za-z0-9_]{2,32}\b)[A-Za-z0-9_]*[A-Za-z][A-Za-z0-9_]*)|(@[A-Za-z][A-Za-z0-9_.-]{1,30})/g;
+const TOKEN_RE = /(#(?=[\p{L}\p{N}_]{2,32}(?![\p{L}\p{N}_]))[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)|(@\p{L}(?:[\p{L}\p{N}_.-]{0,29}[\p{L}\p{N}_]))/gu;
 
 function findMentionedUser(handle, usersMap) {
     if (!usersMap || typeof usersMap !== 'object') return null;
@@ -30,9 +30,12 @@ export function renderRichText(rawText, usersMap = {}, { onColoredBg = false } =
         const idx = match.index ?? 0;
         const token = match[0];
 
-        // Avoid splitting email addresses like user@domain.com
+        // Avoid splitting email addresses like user@domain.com or URL #fragments
         const prevChar = idx > 0 ? text[idx - 1] : '';
-        if (token.startsWith('@') && /[A-Za-z0-9._%+-]/.test(prevChar)) {
+        if (token.startsWith('@') && /[\p{L}\p{N}._%+-]/u.test(prevChar)) {
+            continue;
+        }
+        if (token.startsWith('#') && idx > 0 && !/[\s([{"'—–-]/.test(prevChar)) {
             continue;
         }
 
@@ -73,7 +76,10 @@ export function extractTrendingTags(posts = [], limit = 6) {
     for (const post of posts) {
         const text = String(post?.text || '');
         const seenInPost = new Set();
-        for (const match of text.matchAll(/#((?=[A-Za-z0-9_]{2,32}\b)[A-Za-z0-9_]*[A-Za-z][A-Za-z0-9_]*)/g)) {
+        for (const match of text.matchAll(/#((?=[\p{L}\p{N}_]{2,32}(?![\p{L}\p{N}_]))[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu)) {
+            const idx = match.index ?? 0;
+            const prevChar = idx > 0 ? text[idx - 1] : '';
+            if (idx > 0 && !/[\s([{"'—–-]/.test(prevChar)) continue;
             const tag = match[1];
             const key = tag.toLowerCase();
             if (seenInPost.has(key)) continue;

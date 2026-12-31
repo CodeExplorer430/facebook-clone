@@ -71,7 +71,7 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     assert.equal(t.muted, true);
     assert.equal(t.archived, true);
 
-    // Group chat creation, rename & leave
+    // Group chat creation, rename & participant-only leave
     assert.equal(s.createGroupChat({ name: 'Solo', memberIds: ['user2'] }).ok, false);
     const gc = s.createGroupChat({ name: 'Baguio Roadtrip', memberIds: ['user2', 'user3'] });
     assert.equal(gc.ok, true);
@@ -79,7 +79,8 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     assert.equal(s.renameGroupChat(gc.threadId, 'Sagada Roadtrip').ok, true);
     assert.equal(s.getState().threads[gc.threadId].name, 'Sagada Roadtrip');
     s.leaveGroupChat(gc.threadId);
-    assert.equal(s.getState().threads[gc.threadId], undefined);
+    assert.ok(s.getState().threads[gc.threadId], 'Group chat should persist for remaining 2 participants');
+    assert.equal(s.getState().threads[gc.threadId].participants.includes('user1'), false);
 });
 
 test('community completeness: share post, pin, snooze/unhide, edit comment, story react/delete, profile, watch, market, groups, events, pages, settings', () => {

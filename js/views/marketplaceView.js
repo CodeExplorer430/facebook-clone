@@ -23,6 +23,21 @@ let maxPriceFilter = '';
 let conditionFilter = 'All';
 let sortMode = 'newest';
 let lastOpenedListingId = null;
+let lastResetGen = -1;
+
+function syncMarketReset() {
+    const gen = store.getResetGeneration();
+    if (gen === lastResetGen) return;
+    lastResetGen = gen;
+    marketTab = 'browse';
+    selectedCategory = 'All';
+    marketSearch = '';
+    minPriceFilter = '';
+    maxPriceFilter = '';
+    conditionFilter = 'All';
+    sortMode = 'newest';
+    lastOpenedListingId = null;
+}
 
 function openListingDetailModal(item) {
     const state = store.getState();
@@ -68,9 +83,9 @@ function openListingDetailModal(item) {
                     return;
                 }
                 const cleanAmt = Math.round(offerAmt);
+                closeModal();
                 store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?` });
                 store.openChat(seller.id);
-                closeModal();
                 showToast(`Sent $${cleanAmt} offer to ${seller.name}.`);
             },
         }, [
@@ -83,9 +98,9 @@ function openListingDetailModal(item) {
                 className: 'btn btn-primary',
                 style: 'flex:1;',
                 onClick: () => {
+                    closeModal();
                     store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, is "${item.title}" ($${item.price}) still available?` });
                     store.openChat(seller.id);
-                    closeModal();
                 },
             }, [iconSvg('messenger', { size: 16, color: '#fff' }), 'Message Seller']) : null,
             isOwn ? el('button', {
@@ -94,8 +109,8 @@ function openListingDetailModal(item) {
                 style: 'flex:1;',
                 onClick: () => {
                     const wasSold = Boolean(item.sold);
-                    store.toggleListingSold(item.id);
                     closeModal();
+                    store.toggleListingSold(item.id);
                     showToast(wasSold ? 'Marked as Available.' : 'Marked as Sold!');
                 },
             }, item.sold ? 'Mark as Available' : 'Mark as Sold') : null,
@@ -114,9 +129,9 @@ function openListingDetailModal(item) {
                 type: 'button',
                 className: 'btn btn-secondary',
                 onClick: () => {
+                    closeModal();
                     const saved = store.toggleSave('marketplace', item.id);
                     showToast(saved ? 'Listing saved.' : 'Listing removed from Saved.');
-                    closeModal();
                 },
             }, [iconSvg('saved', { size: 16, filled: isSaved }), isSaved ? 'Saved' : 'Save']),
         ]),
@@ -189,6 +204,7 @@ export function openCreateListingModal() {
 }
 
 export function renderMarketplaceView(listingId = null) {
+    syncMarketReset();
     const state = store.getState();
     const locale = state.locale || 'en';
     const savedIds = new Set(state.savedItems.filter((i) => i.type === 'marketplace').map((i) => i.refId));
@@ -207,13 +223,13 @@ export function renderMarketplaceView(listingId = null) {
     const maxVal = maxPriceFilter !== '' && Number.isFinite(Number(maxPriceFilter)) ? Number(maxPriceFilter) : null;
 
     let filtered = state.marketplace.filter((item) => {
-        if (marketTab === 'buying') return savedIds.has(item.id);
-        if (marketTab === 'selling') return item.sellerId === state.currentUserId;
-        if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+        if (marketTab === 'buying' && !savedIds.has(item.id)) return false;
+        if (marketTab === 'selling' && item.sellerId !== state.currentUserId) return false;
+        if (marketTab === 'browse' && selectedCategory !== 'All' && item.category !== selectedCategory) return false;
         if (conditionFilter !== 'All' && item.condition !== conditionFilter) return false;
         if (marketSearch.trim() && !item.title.toLowerCase().includes(marketSearch.trim().toLowerCase())) return false;
-        if (minVal !== null && minVal > 0 && item.price < minVal) return false;
-        if (maxVal !== null && maxVal > 0 && item.price > maxVal) return false;
+        if (minVal !== null && minVal >= 0 && item.price < minVal) return false;
+        if (maxVal !== null && maxVal >= 0 && item.price > maxVal) return false;
         return true;
     });
 
@@ -299,7 +315,7 @@ export function renderMarketplaceView(listingId = null) {
             className: `card listing-card${listingId === item.id ? ' highlight-card' : ''}`,
             onClick: () => openListingDetailModal(item),
         }, [
-            el('img', { src: item.image, alt: item.title, className: 'listing-card-img', loading: 'lazy' }),
+            el('img', { src: item.image, alt: item.title, className: 'listing-card-img', loading: 'lazy', decoding: 'async' }),
             el('div', { className: 'listing-card-body' }, [
                 el('div', { className: 'listing-price' }, [`$${item.price}`, item.sold ? el('span', { className: 'sold-tag' }, 'SOLD') : null]),
                 el('div', { className: 'listing-title' }, item.title),

@@ -19,13 +19,26 @@ let feedFilter = 'all';
 let feedSort = 'recent';
 let showMoreSidebar = false;
 let contactSearch = '';
+let lastResetGen = -1;
 const wishedBirthdayIds = new Set();
+
+function syncFeedReset() {
+    const gen = store.getResetGeneration();
+    if (gen === lastResetGen) return;
+    lastResetGen = gen;
+    feedFilter = 'all';
+    feedSort = 'recent';
+    showMoreSidebar = false;
+    contactSearch = '';
+    wishedBirthdayIds.clear();
+}
 
 function reactionTotal(p) {
     return Object.values(p.reactions || {}).reduce((s, n) => s + Number(n || 0), 0);
 }
 
 export function renderFeedView() {
+    syncFeedReset();
     const state = store.getState();
     const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
@@ -86,6 +99,7 @@ export function renderFeedView() {
                 alt: grp.name,
                 style: 'width:36px;height:36px;border-radius:8px;object-fit:cover;',
                 loading: 'lazy',
+                decoding: 'async',
             }),
             el('span', {}, grp.name),
         ])),
@@ -164,7 +178,9 @@ export function renderFeedView() {
         .filter((u) => u.id !== state.currentUserId && !blocked.has(u.id))
         .filter((u) => u.name.toLowerCase().includes(contactSearch.trim().toLowerCase()));
 
-    const groupChats = Object.values(state.threads).filter((t) => t.isGroup && !t.archived);
+    const groupChats = Object.values(state.threads).filter((th) =>
+        th.isGroup && !th.archived && (th.participants || []).includes(state.currentUserId)
+    );
 
     const contactSearchInput = el('input', {
         type: 'search',
@@ -180,7 +196,10 @@ export function renderFeedView() {
         },
     });
 
-    const birthdayUser = state.users[state.birthdays[0]];
+    const rawBdayUser = state.users[state.birthdays[0]];
+    const birthdayUser = rawBdayUser && rawBdayUser.id !== state.currentUserId && !blocked.has(rawBdayUser.id)
+        ? rawBdayUser
+        : null;
     const alreadyWished = birthdayUser && wishedBirthdayIds.has(birthdayUser.id);
     const trendingTags = extractTrendingTags(visiblePosts, 6);
 

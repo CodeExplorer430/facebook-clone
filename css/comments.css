@@ -89,7 +89,7 @@
 }
 
 .comment-meta button.liked {
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
 }
 
 .comment-replies {

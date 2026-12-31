@@ -10,8 +10,9 @@ import { clear, el } from './utils/dom.js';
 import { t } from './utils/i18n.js';
 import { captureFocusState, restoreFocusState, subscribeViewRender } from './utils/renderBus.js';
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
-import { renderChatDock } from './components/chatDock.js';
+import { renderChatDock, saveChatDockDrafts } from './components/chatDock.js';
 import { closeModal, showToast } from './components/modals.js';
+import { closeWatchMiniPlayer } from './components/watchExtras.js';
 import { openPostComposerModal } from './components/postComposer.js';
 import { openShortcutsModal } from './components/shortcutsModal.js';
 import { openCommandPalette } from './components/commandPalette.js';
@@ -65,12 +66,13 @@ let activeViewCleanup = null;
 let focusedPostIdx = -1;
 let pendingGoChord = false;
 let chordTimer = null;
+let lastAppResetGen = store.getResetGeneration();
 
 const ROUTE_TITLE_KEYS = {
     feed: 'navHome',
     post: 'postTitle',
     messages: 'messenger',
-    profile: 'posts',
+    profile: 'profileTitle',
     friends: 'friendsTitle',
     watch: 'videoTitle',
     marketplace: 'marketplace',
@@ -83,6 +85,19 @@ const ROUTE_TITLE_KEYS = {
     search: 'searchResults',
     settings: 'settingsPrivacy',
 };
+
+function updateDocumentTitle(routeName) {
+    const state = store.getState();
+    const locale = state.locale || 'en';
+    const label = t(ROUTE_TITLE_KEYS[routeName] || 'navHome', {}, locale);
+    const unreadNotifs = (state.notifications || []).filter((n) => !n.read).length;
+    const unreadMsgs = Object.values(state.threads || {})
+        .filter((th) => !th.archived && (th.participants || [th.userId]).includes(state.currentUserId))
+        .reduce((sum, th) => sum + Number(th.unread || 0), 0);
+    const totalUnread = unreadNotifs + unreadMsgs;
+    const prefix = totalUnread > 0 ? `(${totalUnread}) ` : '';
+    document.title = `${prefix}${label} · Facebook UI Clone`;
+}
 
 function announceRoute(routeName) {
     const announcer = document.getElementById('route-announcer');
@@ -99,6 +114,8 @@ function applyDisplayPreferences() {
     root.lang = state.locale || 'en';
     root.classList.toggle('compact-mode', Boolean(state.settings?.compactMode));
     root.classList.toggle('reduced-motion', Boolean(state.settings?.reducedMotion));
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', state.theme === 'dark' ? '#242526' : '#0866ff');
 }
 
 function renderActiveView() {
@@ -120,12 +137,19 @@ function renderActiveView() {
 }
 
 function renderAll() {
+    const gen = store.getResetGeneration();
+    if (gen !== lastAppResetGen) {
+        lastAppResetGen = gen;
+        closeWatchMiniPlayer();
+    }
     const focusSnap = captureFocusState();
     applyDisplayPreferences();
+    updateDocumentTitle(currentRoute.name);
     renderHeader(currentRoute.name);
     renderActiveView();
     const dock = document.getElementById('chat-dock');
     if (currentRoute.name === 'messages') {
+        saveChatDockDrafts();
         if (dock) clear(dock);
     } else {
         renderChatDock();
@@ -159,6 +183,7 @@ function bindOfflineBanner() {
     const sync = () => {
         const offline = navigator.onLine === false;
         banner.classList.toggle('hidden', !offline);
+        document.body.classList.toggle('has-offline-banner', offline);
     };
     window.addEventListener('online', () => { sync(); showToast('Back online.'); });
     window.addEventListener('offline', () => { sync(); showToast('Offline mode active.'); });
@@ -211,13 +236,15 @@ function init() {
             || active.isContentEditable
         );
         const modalOpen = Boolean(document.querySelector('#modal-root [aria-modal="true"]'));
-        if (isTyping || modalOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+        const popoverOpen = Boolean(document.querySelector('#popover-root .popover-panel'));
+        if (isTyping || modalOpen || popoverOpen || event.ctrlKey || event.metaKey || event.altKey) return;
 
         const key = event.key;
+        const lowerKey = key.toLowerCase();
         if (pendingGoChord) {
             pendingGoChord = false;
             clearTimeout(chordTimer);
-            const targetRoute = CHORD_ROUTES[key.toLowerCase()];
+            const targetRoute = CHORD_ROUTES[lowerKey];
             if (targetRoute) {
                 event.preventDefault();
                 navigateTo(targetRoute);
@@ -225,7 +252,7 @@ function init() {
             }
         }
 
-        if (key === 'g') {
+        if (lowerKey === 'g') {
             pendingGoChord = true;
             clearTimeout(chordTimer);
             chordTimer = setTimeout(() => { pendingGoChord = false; }, 800);
@@ -235,27 +262,27 @@ function init() {
         } else if (key === '?') {
             event.preventDefault();
             openShortcutsModal();
-        } else if (key === 'd') {
+        } else if (lowerKey === 'd') {
             event.preventDefault();
             const next = store.toggleTheme();
             showToast(`Switched to ${next === 'dark' ? 'Dark' : 'Light'} Mode.`);
-        } else if (key === 'n') {
+        } else if (lowerKey === 'n') {
             event.preventDefault();
             openPostComposerModal();
-        } else if (key === 'j' && currentRoute.name === 'feed') {
+        } else if (lowerKey === 'j' && currentRoute.name === 'feed') {
             event.preventDefault();
             moveFocusedPost(1);
-        } else if (key === 'k' && currentRoute.name === 'feed') {
+        } else if (lowerKey === 'k' && currentRoute.name === 'feed') {
             event.preventDefault();
             moveFocusedPost(-1);
-        } else if (key === 'l' && currentRoute.name === 'feed') {
+        } else if (lowerKey === 'l' && currentRoute.name === 'feed') {
             const card = getFocusedPostCard();
             const postId = card?.dataset?.postId;
             if (postId) {
                 event.preventDefault();
                 store.setReaction(postId, 'like');
             }
-        } else if (key === 'c' && currentRoute.name === 'feed') {
+        } else if (lowerKey === 'c' && currentRoute.name === 'feed') {
             const card = getFocusedPostCard();
             const input = card?.querySelector('.comment-input-box input');
             if (input) { event.preventDefault(); input.focus(); }

@@ -25,7 +25,7 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
 
 <div align="center">
   <a href="https://codeexplorer430.github.io/facebook-clone/">
-    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation v2.0.0 showing Login, Feed, Polls, Command Palette, Dark Mode, 3-Pane Messenger, Video Call modal, Marketplace, and Events" width="900">
+    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation v2.3.0 showing Login, Feed, Polls, Command Palette, Dark Mode, 3-Pane Messenger, Video Call modal, Marketplace, and Events" width="900">
   </a>
 </div>
 
@@ -125,20 +125,20 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
 
 ## Key Features
 
-- **Persistent Facebook App Shell (`home.html`):** Fixed 56px header, focus-preserving live search (`renderBus.js`) with Recent Searches, 2-column 9-dot Menu, Messenger &amp; Notifications popovers, and Account Menu with **Settings &amp; Privacy**, **Quick Jump (`Ctrl+K`)**, **Keyboard Shortcuts (`?`)**, **Light/Dark Mode**, **Compact Mode**, and **Reset Demo Data**.
+- **Persistent Facebook App Shell (`home.html`):** Fixed 56px header, dynamic `<title>` unread badge + dark-mode `theme-color` sync, focus-preserving live search (`renderBus.js`) with Recent Searches, 2-column 9-dot Menu, Messenger &amp; Notifications popovers, and Account Menu with **Settings &amp; Privacy**, **Quick Jump (`Ctrl+K`)**, **Keyboard Shortcuts (`?`)**, **Light/Dark Mode**, **Compact Mode**, and **Reset Demo Data**.
 - **Power-User Productivity &amp; Rich Interactions:**
-  - **Multi-User Persona Switcher & 4-Language i18n:** Switch active persona live (`John Doe`, `Sarah Johnson`, `Michael Chen`, `Bianca Reyes`) to test two-sided Messenger chats, and translate the UI live across **English (US)**, **Filipino**, **Español**, and **Français**.
-  - **Multi-Slide Story Studio & Watch Upgrades:** Build 1–4 mixed photo/text slides with draggable emoji/text stickers, plus Watch Closed Captions (`CC`), optional Web Audio ambient sound, and floating Mini-Player (`PiP`).
-  - **Interactive Feed Polls:** Create 2–4 choice polls right inside the composer and vote/switch/undo with live percentage bars.
-  - **Multi-Photo Composer &amp; Multi-Photo Lightbox:** Upload up to 4 photos per post (PNG/WebP alpha &amp; GIF preservation) and browse full-screen with `Prev`/`Next` &amp; arrow keys.
-  - **Rich `#hashtags` &amp; `@mentions`:** XSS-safe clickable `#hashtag` links, Trending Topics sidebar, and keyboard-navigable `@mention` autocomplete in composer &amp; comments.
+  - **Multi-User Persona Switcher & 4-Language i18n:** Switch active persona live (`John Doe`, `Sarah Johnson`, `Michael Chen`, `Bianca Reyes`) with per-user reaction/poll/RSVP/block scoping and two-sided Messenger chats; translate navigation, headings, and primary controls live across **English (US)**, **Filipino**, **Español**, and **Français**.
+  - **Multi-Slide Story Studio & Watch Upgrades:** Build 1–4 mixed photo/text slides with pointer-draggable and Arrow-key-nudgeable stickers, plus Watch Closed Captions (`CC`), Web Audio ambient sound, playback persistence across store mutations, and live Picture-in-Picture Mini-Player (`PiP`).
+  - **Interactive Feed Polls &amp; Draft Auto-Save:** Create 2–4 choice polls right inside the composer, vote/switch/undo with live percentage bars, and auto-save/restore unfinished composer drafts in `localStorage`.
+  - **Touch &amp; Keyboard 7-Reaction Picker + Multi-Photo Lightbox:** Hover, long-press (touch), or press `ArrowUp` on `Like` to choose any of 7 reactions; upload up to 4 photos per post (PNG/WebP alpha &amp; GIF preservation) and browse full-screen with `Prev`/`Next` &amp; arrow keys.
+  - **Rich `#hashtags` &amp; `@mentions`:** XSS-safe clickable `#hashtag` links (Unicode &amp; alphanumeric, ignoring URL fragments), Trending Topics sidebar, and keyboard-navigable `@mention` autocomplete in composer &amp; comments.
   - **`Ctrl+K` Quick-Jump Command Palette &amp; `?` Keyboard Shortcuts:** Instant navigation (`j`/`k`/`l`/`c`/`n`/`d`/`/`/`g f`/`g m`/`g p`/`g w`/`g k`/`g e`/`g s`).
-  - **JSON Session Export/Import &amp; Cross-Tab Sync:** Download/restore local sessions with strict schema &amp; URL validation, plus real-time `localStorage` sync across tabs.
-- **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, leave), photo/file/persistent base64 voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG-checked Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
-- **15 Hash-Routed Views &amp; Deep Links:**
+  - **JSON Session Export/Import &amp; Cross-Tab Sync:** Download/restore local sessions with strict 12-collection URL sanitization, numeric sticker clamping, prototype guards, and real-time `localStorage` sync across tabs.
+- **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, participant-only leave), photo/file/persistent codec-aware voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG-checked Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
+- **15 Hash-Routed Views &amp; Deep Links (16 View Modules):**
   - `Feed` (`#/feed`) · `Post Permalink` (`#/post/:id`) · `Messenger` (`#/messages/:id`) · `Profile` (`#/profile/:id`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch/:id`) · `Marketplace` (`#/marketplace/:id`) · `Groups & Detail` (`#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events/:id`) · `Memories` (`#/memories`) · `Pages` (`#/pages/:id`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
-- **Offline-Capable Vanilla PWA:** Subpath-safe `manifest.webmanifest` + zero-dependency `sw.js` Service Worker (network-first HTML, stale-while-revalidate assets) and live online/offline banner.
-- **Self-Hosted Free-Licensed Media:** 65 verified runtime assets (`1,378 KB` image footprint including `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
+- **Offline-Capable Vanilla PWA &amp; Branded `404.html`:** Subpath-safe `manifest.webmanifest` (SVG + `192px`/`512px` PNG icons), zero-dependency `sw.js` precaching all 62 ES modules + core CSS/HTML/icons (`fb-clone-v2.3.0`, verified offline reload), live online/offline banner, and relative `404.html`.
+- **Self-Hosted Free-Licensed Media:** 130 verified local runtime assets (`1,422 KB` image footprint including `192px`/`512px` PWA icons and `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
 
 ## Keyboard Shortcuts
 
@@ -173,11 +173,11 @@ npm run verify
 
 ## Architecture
 
-- `index.html`, `home.html`, `manifest.webmanifest`, `sw.js` — Semantic two-entry HTML shells, PWA manifest, and subpath-safe offline Service Worker with strict CSP (`script-src 'self'`, `worker-src 'self'`, strictly relative paths).
-- `css/` — Modular design tokens (`tokens.css`), base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, polish, wave4, and responsive stylesheets.
-- `js/utils/` — XSS-safe DOM helpers (`dom.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), and inline SVG icon registry (`icons.js`).
-- `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) with JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
-- `js/components/` &amp; `js/views/` — Reusable UI components (`postCard`, `postPoll`, `postComments`, `postComposer`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `messengerMessages`, etc.) and all 15 hash-routed views.
+- `index.html`, `home.html`, `404.html`, `manifest.webmanifest`, `sw.js` — Semantic two-entry HTML shells, branded 404 fallback, PWA manifest (`192px`/`512px` PNG + SVG icons), and subpath-safe offline Service Worker precaching all 62 ES modules with strict CSP (`script-src 'self'`, `worker-src 'self'`, strictly relative paths).
+- `css/` — Modular design tokens (`tokens.css`), base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, polish, wave4, v21, and responsive stylesheets.
+- `js/utils/` — XSS-safe DOM helpers (`dom.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), 4-language i18n (`i18n.js`, `i18nEnFil.js`, `i18nEsFr.js`), Web Audio ambient player (`watchAudio.js`), and inline SVG icon registry (`icons.js`).
+- `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) with per-user persona scoping, JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
+- `js/components/` &amp; `js/views/` — Reusable UI components (`postCard`, `postPoll`, `postComments`, `postComposer`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `storyStudio`, `watchExtras`, `emojiPicker`, `messengerMessages`, etc.) and 16 view modules serving all 15 hash routes.
 - `docs/` — Technical architecture guide ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)), README demo animation (`demo.gif`), and optimized showcase screenshots (excluded from runtime GitHub Pages `_site/` staging).
 - `scripts/` &amp; `tests/` — Zero-dependency dev server, deterministic verification gates, Node unit tests, and Playwright E2E + Wave 4/PWA suite.
 - `.github/workflows/` — Automated GitHub Actions CI (`ci.yml`) and runtime-only GitHub Pages deployment (`deploy-pages.yml`).

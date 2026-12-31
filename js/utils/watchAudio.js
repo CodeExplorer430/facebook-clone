@@ -16,8 +16,17 @@ export function createAmbientPlayer() {
         if (!AudioCtx) return;
         try {
             ctx = new AudioCtx();
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                ctx.resume().catch(() => {});
+            }
             gainNode = ctx.createGain();
-            gainNode.gain.value = muted ? 0 : 0.025;
+            const targetGain = muted ? 0 : 0.025;
+            if (gainNode.gain.setTargetAtTime) {
+                gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.04);
+            } else {
+                gainNode.gain.value = targetGain;
+            }
 
             oscA = ctx.createOscillator();
             oscB = ctx.createOscillator();
@@ -40,7 +49,12 @@ export function createAmbientPlayer() {
     function setMuted(muted) {
         if (!gainNode) return;
         try {
-            gainNode.gain.value = muted ? 0 : 0.025;
+            const targetGain = muted ? 0 : 0.025;
+            if (ctx && gainNode.gain.setTargetAtTime) {
+                gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.03);
+            } else {
+                gainNode.gain.value = targetGain;
+            }
         } catch {
             // Ignore audio gain errors.
         }
@@ -48,13 +62,16 @@ export function createAmbientPlayer() {
 
     function stop() {
         running = false;
-        try { oscA?.stop(); } catch {}
-        try { oscB?.stop(); } catch {}
-        try { ctx?.close(); } catch {}
+        const activeCtx = ctx;
+        const activeA = oscA;
+        const activeB = oscB;
         oscA = null;
         oscB = null;
         gainNode = null;
         ctx = null;
+        try { activeA?.stop(); } catch {}
+        try { activeB?.stop(); } catch {}
+        try { activeCtx?.close?.()?.catch?.(() => {}); } catch {}
     }
 
     return { start, setMuted, stop };

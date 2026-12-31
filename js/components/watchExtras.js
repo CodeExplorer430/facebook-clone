@@ -4,27 +4,72 @@
 
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
-import { el, avatarEl } from '../utils/dom.js';
+import { el, avatarEl, formatDuration } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
+import { createAmbientPlayer } from '../utils/watchAudio.js';
 import { showToast } from './modals.js';
 
 let reelIndex = 0;
+let lastResetGen = -1;
+const reelCommentDrafts = new Map();
+let miniCleanup = null;
 
-export function openWatchMiniPlayer(vid) {
+export function closeWatchMiniPlayer() {
+    if (miniCleanup) {
+        const fn = miniCleanup;
+        miniCleanup = null;
+        fn();
+    }
     document.getElementById('watch-mini-player')?.remove();
+}
+
+export function openWatchMiniPlayer(vid, startSec = 0) {
+    closeWatchMiniPlayer();
     const locale = store.getState().locale || 'en';
     let playing = true;
+    let sec = Math.max(0, Number(startSec) || 0);
+    const total = Math.max(1, Number(vid.durationSec) || 120);
+    const audio = createAmbientPlayer();
+
+    const progressFill = el('div', {
+        style: `height:3px;background:var(--fb-blue);border-radius:2px;width:${Math.min(100, (sec / total) * 100)}%;transition:width 0.3s linear;`,
+    });
+    const clockEl = el('span', { style: 'font-size:11.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums;' }, `${formatDuration(sec)} / ${formatDuration(total)}`);
+
+    let timer = null;
+    function startTick() {
+        if (timer) clearInterval(timer);
+        audio.start(false);
+        timer = setInterval(() => {
+            sec = (sec + 1) % total;
+            clockEl.textContent = `${formatDuration(sec)} / ${formatDuration(total)}`;
+            progressFill.style.width = `${Math.min(100, (sec / total) * 100)}%`;
+        }, 1000);
+    }
+
+    function stopTick() {
+        if (timer) { clearInterval(timer); timer = null; }
+        audio.stop();
+    }
+
+    miniCleanup = stopTick;
+    startTick();
+
     const toggleBtn = el('button', {
         type: 'button',
         className: 'icon-btn icon-btn-sm',
         'aria-label': 'Pause mini-player',
+        'aria-pressed': 'true',
         onClick: () => {
             playing = !playing;
+            if (playing) startTick();
+            else stopTick();
             while (toggleBtn.firstChild) toggleBtn.removeChild(toggleBtn.firstChild);
             toggleBtn.appendChild(iconSvg(playing ? 'pause' : 'play', { size: 14 }));
             toggleBtn.setAttribute('aria-label', playing ? 'Pause mini-player' : 'Play mini-player');
+            toggleBtn.setAttribute('aria-pressed', String(playing));
         },
     }, iconSvg('pause', { size: 14 }));
 
@@ -33,23 +78,27 @@ export function openWatchMiniPlayer(vid) {
         className: 'watch-mini-player card',
         'aria-label': `Mini player: ${vid.title}`,
     }, [
-        el('img', { src: vid.thumbnail, alt: vid.title, className: 'watch-mini-thumb' }),
+        el('img', { src: vid.thumbnail, alt: vid.title, className: 'watch-mini-thumb', decoding: 'async' }),
         el('div', { className: 'watch-mini-body' }, [
             el('div', { className: 'watch-mini-title' }, vid.title),
-            el('div', { style: 'display:flex;gap:6px;align-items:center;' }, [
-                toggleBtn,
-                el('button', {
-                    type: 'button',
-                    className: 'btn btn-secondary',
-                    style: 'min-height:28px;padding:0 10px;font-size:12px;',
-                    onClick: () => { mini.remove(); navigateTo('watch', vid.id); },
-                }, t('open', {}, locale)),
-                el('button', {
-                    type: 'button',
-                    className: 'icon-btn icon-btn-sm',
-                    'aria-label': 'Close mini-player',
-                    onClick: () => mini.remove(),
-                }, iconSvg('close', { size: 14 })),
+            el('div', { style: 'height:3px;background:var(--bg-subtle);border-radius:2px;overflow:hidden;' }, progressFill),
+            el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between;' }, [
+                clockEl,
+                el('div', { style: 'display:flex;gap:4px;align-items:center;' }, [
+                    toggleBtn,
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-secondary',
+                        style: 'min-height:28px;padding:0 10px;font-size:12px;',
+                        onClick: () => { closeWatchMiniPlayer(); navigateTo('watch', vid.id); },
+                    }, t('open', {}, locale)),
+                    el('button', {
+                        type: 'button',
+                        className: 'icon-btn icon-btn-sm',
+                        'aria-label': 'Close mini-player',
+                        onClick: closeWatchMiniPlayer,
+                    }, iconSvg('close', { size: 14 })),
+                ]),
             ]),
         ]),
     ]);
@@ -57,13 +106,26 @@ export function openWatchMiniPlayer(vid) {
 }
 
 export function renderReelsMode(state) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        reelIndex = 0;
+        reelCommentDrafts.clear();
+    }
     const locale = state.locale || 'en';
     const videos = state.videos || [];
     const current = videos[reelIndex % videos.length];
     if (!current) return el('div', { className: 'card empty-state' }, 'No reels available.');
     const author = state.users[current.authorId] || state.users[state.currentUserId];
     const isSaved = state.savedItems.some((i) => i.type === 'video' && i.refId === current.id);
-    const commentInput = el('input', { type: 'text', placeholder: 'Add a Reel comment...', 'aria-label': 'Add a Reel comment' });
+    const commentInput = el('input', {
+        type: 'text',
+        dataset: { focusKey: `reel-comment-${current.id}` },
+        value: reelCommentDrafts.get(current.id) || '',
+        placeholder: 'Add a Reel comment...',
+        'aria-label': 'Add a Reel comment',
+        onInput: (e) => reelCommentDrafts.set(current.id, e.target.value),
+    });
     const comments = current.comments || [];
 
     return el('div', { className: 'reels-shell' }, [
@@ -107,6 +169,7 @@ export function renderReelsMode(state) {
                 onSubmit: (e) => {
                     e.preventDefault();
                     if (!commentInput.value.trim()) return;
+                    reelCommentDrafts.delete(current.id);
                     store.addVideoComment(current.id, commentInput.value);
                     commentInput.value = '';
                     showToast('Reel comment posted!');

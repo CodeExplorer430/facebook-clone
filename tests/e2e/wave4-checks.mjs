@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 
-export async function runWave4Checks(page, baseUrl) {
+export async function runWave4Checks(page, baseUrl, context = null) {
     await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.poll-card');
 
@@ -60,7 +60,7 @@ export async function runWave4Checks(page, baseUrl) {
     await page.keyboard.press('j');
     assert.equal(await page.locator('.post-card.post-card-focused').count(), 1, 'j key must focus a feed post');
 
-    // 6. Settings JSON Backup Export button & Invalid Import guard
+    // 6. Settings JSON Backup Export button, Invalid Import guard & Valid Round-Trip Import
     await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
     await page.click('.view-sidebar button:has-text("Display & Accessibility")');
     await page.waitForSelector('#export-backup-btn');
@@ -71,7 +71,16 @@ export async function runWave4Checks(page, baseUrl) {
     });
     await page.locator('#app-main .login-error-box', { hasText: 'Invalid JSON' }).waitFor({ state: 'visible' });
 
-    // 7. Service Worker registration & low CLS verification
+    const validJson = await page.evaluate(() => window.localStorage.getItem('fb_clone_state_v1'));
+    assert.ok(validJson, 'Expected persisted localStorage state for valid JSON round-trip test');
+    await page.setInputFiles('#import-backup-input', {
+        name: 'valid-backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(validJson),
+    });
+    await page.locator('#toast-root', { hasText: /restored|imported/i }).waitFor({ state: 'visible' });
+
+    // 7. Service Worker registration, Real Offline Reload & low CLS verification
     const pwaMetrics = await page.evaluate(async () => {
         let swScope = '';
         if ('serviceWorker' in navigator) {
@@ -86,4 +95,17 @@ export async function runWave4Checks(page, baseUrl) {
     });
     assert.ok(pwaMetrics.swScope.includes('/facebook-clone/'), `SW must register under /facebook-clone/, got: ${pwaMetrics.swScope}`);
     assert.ok(pwaMetrics.cls <= 0.05, `CLS exceeded 0.05 budget: ${pwaMetrics.cls}`);
+
+    if (context) {
+        // Ensure SW controls the page, then test genuine offline reload from precache
+        await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+        await context.setOffline(true);
+        try {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('.post-card');
+            assert.equal(await page.locator('#offline-banner').isVisible(), true, 'Offline banner must show when offline');
+        } finally {
+            await context.setOffline(false);
+        }
+    }
 }

@@ -3,7 +3,7 @@
  */
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
-const SAFE_DATA_AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_DATA_AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav)(?:;\s*codecs=[A-Za-z0-9.,_+-]+)?;base64,[A-Za-z0-9+/=]+$/i;
 const MAX_DATA_URL_LENGTH = 750_000;
 const MAX_AUDIO_URL_LENGTH = 360_000;
 const UNSAFE_NAV_PROTO_RE = /^(?:javascript|vbscript|data):/i;
@@ -63,7 +63,8 @@ export function el(tag, attrs = {}, children = []) {
             node.checked = Boolean(value);
         } else if (['href', 'action', 'formaction'].includes(key.toLowerCase())) {
             const cleaned = String(value).trim();
-            if (!UNSAFE_NAV_PROTO_RE.test(cleaned)) {
+            const protoCheck = cleaned.replace(/[\u0000-\u0020]+/g, '');
+            if (!UNSAFE_NAV_PROTO_RE.test(protoCheck)) {
                 node.setAttribute(key, cleaned);
             }
         } else if (value === true) {
@@ -198,6 +199,9 @@ export function trapFocus(container, onEscape) {
         document.removeEventListener('keydown', onKeyDown, true);
         if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
             previous.focus();
+        } else {
+            const main = document.getElementById('app-main');
+            if (main && typeof main.focus === 'function') main.focus();
         }
     };
 }

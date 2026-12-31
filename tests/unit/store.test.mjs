@@ -215,31 +215,54 @@ test('feed polls validate options and vote/switch/undo accurately, and JSON back
     assert.equal(s.getState().posts[0].poll.userVoteId, null);
     assert.equal(s.getState().posts[0].poll.options[1].votes, 0);
 
-    // Export & Import JSON backup (valid round-trip + unsafe URL sanitization + rejection of corrupt payloads)
+    // Export & Import JSON backup (valid round-trip + full 12-collection URL sanitization + sticker clamp + prototype-key guard)
     const exported = s.exportState();
     const tampered = JSON.parse(exported);
     tampered.posts[0].image = 'javascript:alert(1)';
+    tampered.marketplace[0].image = 'javascript:alert(1)';
+    tampered.events[0].cover = 'javascript:alert(1)';
+    tampered.notifications[0].route = 'javascript:alert(1)';
+    tampered.stories[0].slides[0].stickers = [{ text: 'Bad', xPct: '999;background:red', yPct: -50 }];
     s.resetDemoData();
     assert.equal(s.importState('{bad-json').ok, false);
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 1 })).ok, false);
+    assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'constructor', users: {}, posts: [] })).ok, false);
     assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
     assert.equal(s.getState().posts[0].id, pollPostId);
     assert.equal(s.getState().posts[0].image, '');
+    assert.equal(s.getState().marketplace[0].image, './images/marketplace/jacket.jpg');
+    assert.equal(s.getState().events[0].cover, './images/stories/story1.jpg');
+    assert.equal(s.getState().notifications[0].route, '#/feed');
+    assert.equal(s.getState().stories[0].slides[0].stickers[0].xPct, 50);
+    assert.equal(s.getState().stories[0].slides[0].stickers[0].yPct, 12);
+
+    // Poll-only post remains editable with empty text
+    const pollEdit = s.editPost(pollPostId, { text: '', privacy: 'friends' });
+    assert.equal(pollEdit.ok, true);
+    assert.equal(s.getState().posts[0].privacy, 'friends');
 });
 
-test('persona switching enables two-sided Messenger, locale persists, and multi-slide story clamps stickers', () => {
+test('persona switching enables two-sided Messenger, per-user scoping, locale persistence, and multi-slide story clamping', () => {
     const s = createStore(createMemoryStorage());
 
-    // Switch persona to Sarah Johnson (user2) and reply back to John Doe (user1) on shared thread
+    // React and vote as user1, then switch to user2 and verify isolated per-user reaction/vote state
+    s.setReaction('post-1', 'love');
+    assert.equal(s.getState().posts.find((p) => p.id === 'post-1').userReaction, 'love');
+
     assert.equal(s.switchUser('nonexistent').ok, false);
     assert.equal(s.switchUser('user2').ok, true);
     assert.equal(s.getState().currentUserId, 'user2');
+    assert.equal(s.getState().posts.find((p) => p.id === 'post-1').userReaction, null);
 
+    // Sarah (user2) can send via thread ID 'user2' OR peer ID 'user1', and simulated reply comes from John ('user1')
     const beforeLen = s.getState().threads.user2.messages.length;
-    const reply = s.sendMessage('user1', { text: 'Replying as Sarah!' });
-    assert.equal(reply.ok, true);
+    const replyByThread = s.sendMessage('user2', { text: 'Replying via seeded thread id!' });
+    assert.equal(replyByThread.ok, true);
     assert.equal(s.getState().threads.user2.messages.length, beforeLen + 1);
     assert.equal(s.getState().threads.user2.messages.at(-1).from, 'user2');
+
+    s.receiveSimulatedReply('user2');
+    assert.equal(s.getState().threads.user2.messages.at(-1).from, 'user1');
 
     // Locale switch & validation
     assert.equal(s.setLocale('invalid').ok, false);

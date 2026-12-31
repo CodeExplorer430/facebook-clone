@@ -5,8 +5,9 @@
  */
 
 import { store } from '../state/store.js';
+import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo } from '../router.js';
-import { el, clear, avatarEl } from '../utils/dom.js';
+import { el, clear, avatarEl, debounce } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
 import { compressImageFile } from './imageUploader.js';
@@ -14,16 +15,18 @@ import { openLightbox, showToast } from './modals.js';
 
 const typingThreads = new Set();
 const draftByThread = new Map();
+let lastResetGen = -1;
+let resizeBound = false;
 
 function sendWithReply(threadId, payload) {
     const gen = store.getResetGeneration();
+    typingThreads.add(threadId);
     const res = store.sendMessage(threadId, payload);
     if (!res.ok) {
+        typingThreads.delete(threadId);
         if (res.error) showToast(res.error);
         return;
     }
-    typingThreads.add(threadId);
-    renderChatDock();
     setTimeout(() => {
         typingThreads.delete(threadId);
         store.receiveSimulatedReply(threadId, gen);
@@ -36,22 +39,42 @@ function peerForThread(threadId, state) {
         const firstOther = thread.participants.find((id) => id !== state.currentUserId);
         return { id: threadId, name: thread.name || 'Group Chat', avatar: state.users[firstOther]?.avatar || './images/avatars/user2.jpg', online: true };
     }
-    const otherId = (thread?.participants || []).find((id) => id !== state.currentUserId) || thread?.userId || threadId;
-    const u = state.users[otherId];
+    const otherId = getThreadPeerId(thread, state.currentUserId) || (threadId !== state.currentUserId ? threadId : null);
+    const u = otherId ? state.users[otherId] : null;
     if (!u) return null;
     return { id: u.id, name: thread?.nicknames?.[u.id] || u.name, avatar: u.avatar, online: u.online };
+}
+
+export function saveChatDockDrafts() {
+    const dock = document.getElementById('chat-dock');
+    if (!dock) return;
+    dock.querySelectorAll('.chat-window').forEach((win) => {
+        const tid = win.dataset.chatUser;
+        const inp = win.querySelector('.chat-input-bar input[type="text"]');
+        if (tid && inp) draftByThread.set(tid, inp.value);
+    });
 }
 
 export function renderChatDock() {
     const dock = document.getElementById('chat-dock');
     if (!dock) return;
 
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        draftByThread.clear();
+        typingThreads.clear();
+    }
+
+    if (!resizeBound && typeof window !== 'undefined') {
+        resizeBound = true;
+        window.addEventListener('resize', debounce(() => {
+            if (store.getState().openChats.length > 0) renderChatDock();
+        }, 180));
+    }
+
     // Save any active draft values before rebuilding
-    dock.querySelectorAll('.chat-window').forEach((win) => {
-        const tid = win.dataset.chatUser;
-        const inp = win.querySelector('.chat-input-bar input[type="text"]');
-        if (tid && inp) draftByThread.set(tid, inp.value);
-    });
+    saveChatDockDrafts();
 
     clear(dock);
 
@@ -83,6 +106,8 @@ export function renderChatDock() {
                 }, el('img', {
                     src: msg.image,
                     alt: 'Shared chat photo',
+                    loading: 'lazy',
+                    decoding: 'async',
                     style: 'max-width:170px;border-radius:10px;margin-bottom:4px;',
                 })) : null,
                 msg.voice ? `🎤 Voice note (0:${String(msg.voice.durationSec).padStart(2, '0')})` : null,

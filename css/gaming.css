@@ -93,7 +93,7 @@
     padding: 2px 8px;
     border-radius: var(--radius-pill);
     background: var(--fb-blue-soft);
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
     font-size: 12px;
     font-weight: 600;
 }

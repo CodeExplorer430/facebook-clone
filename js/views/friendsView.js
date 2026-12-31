@@ -12,6 +12,7 @@ import { confirmDialog, showToast } from '../components/modals.js';
 
 let friendsTab = 'home';
 let friendsSearch = '';
+let lastResetGen = -1;
 
 function mutualFriendsFor(person, myFriends) {
     const pool = myFriends.filter((f) => f.id !== person.id);
@@ -48,7 +49,7 @@ function personCard(person, status, mutuals) {
     }
 
     return el('article', { className: 'card person-card' }, [
-        el('a', { href: `#/profile/${person.id}` }, [el('img', { src: person.avatar, alt: person.name, className: 'person-card-photo', loading: 'lazy' })]),
+        el('a', { href: `#/profile/${person.id}` }, [el('img', { src: person.avatar, alt: person.name, className: 'person-card-photo', loading: 'lazy', decoding: 'async' })]),
         el('div', { className: 'person-card-body' }, [
             el('a', { href: `#/profile/${person.id}`, className: 'person-card-name' }, person.name),
             mutuals.length ? el('div', { className: 'mutual-row' }, [
@@ -61,6 +62,12 @@ function personCard(person, status, mutuals) {
 }
 
 export function renderFriendsView() {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        friendsTab = 'home';
+        friendsSearch = '';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
@@ -107,7 +114,10 @@ export function renderFriendsView() {
 
     const sections = [];
     if (friendsTab === 'birthdays') {
-        const bdayUsers = (state.birthdays || []).map((id) => state.users[id]).filter(Boolean);
+        const bdayUsers = (state.birthdays || [])
+            .filter((id) => id !== state.currentUserId && !blocked.has(id))
+            .map((id) => state.users[id])
+            .filter(Boolean);
         sections.push(el('section', { className: 'card', style: 'padding:20px;max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:16px;' }, [
             el('h2', { style: 'font-size:20px;' }, 'Today\'s Birthdays'),
             bdayUsers.length ? bdayUsers.map((bdayUser) => {

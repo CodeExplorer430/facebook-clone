@@ -119,12 +119,14 @@ export function openStoryViewer(startStoryIndex) {
         mediaNode.addEventListener('pointerup', () => { holdingPause = false; });
         mediaNode.addEventListener('pointerleave', () => { holdingPause = false; });
 
-        const stickerNodes = (slide.stickers || []).map((st) =>
-            el('div', {
+        const stickerNodes = (slide.stickers || []).map((st) => {
+            const x = Math.max(8, Math.min(92, Math.round(Number(st.xPct) || 50)));
+            const y = Math.max(12, Math.min(86, Math.round(Number(st.yPct) || 45)));
+            return el('div', {
                 className: 'story-sticker-badge',
-                style: `left:${st.xPct}%;top:${st.yPct}%;`,
-            }, st.text)
-        );
+                style: `left:${x}%;top:${y}%;`,
+            }, st.text);
+        });
 
         const stage = el('div', {
             className: 'story-viewer-stage',
@@ -206,7 +208,7 @@ export function renderStoriesRail() {
 
     const rail = el('div', { className: 'stories-rail', 'aria-label': 'Stories' }, [
         el('button', { type: 'button', className: 'story-tile create-story-tile', onClick: openCreateStoryModal }, [
-            el('img', { src: me.avatar, alt: me.name, className: 'story-bg' }),
+            el('img', { src: me.avatar, alt: me.name, className: 'story-bg', decoding: 'async' }),
             el('div', { className: 'create-story-bottom' }, [
                 el('span', { className: 'create-story-plus' }, iconSvg('plus', { size: 18, color: '#fff' })),
                 el('span', {}, 'Create story'),

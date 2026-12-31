@@ -81,7 +81,10 @@ export function createPlatformActions(getState, commit) {
             commit((s) => {
                 const vid = s.videos.find((v) => v.id === videoId);
                 if (!vid) return;
+                if (!vid.likedByUsers) vid.likedByUsers = {};
                 vid.likedByMe = !vid.likedByMe;
+                if (vid.likedByMe) vid.likedByUsers[s.currentUserId] = true;
+                else delete vid.likedByUsers[s.currentUserId];
                 vid.likes = Math.max(0, vid.likes + (vid.likedByMe ? 1 : -1));
             });
         },

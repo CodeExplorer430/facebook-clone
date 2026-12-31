@@ -31,11 +31,7 @@
 .persona-chip.active {
     background: var(--fb-blue-soft);
     border-color: var(--fb-blue);
-    color: var(--fb-blue);
-}
-
-[data-theme="dark"] .persona-chip.active {
-    color: #6ab0ff;
+    color: var(--fb-blue-text);
 }
 
 /* Multi-Slide Story Studio & Draggable Stickers */
@@ -122,6 +118,7 @@
 
 .story-sticker-badge.draggable {
     cursor: grab;
+    touch-action: none;
 }
 
 .story-sticker-badge.draggable:active {
@@ -161,8 +158,8 @@
 
 .watch-mini-player {
     position: fixed;
-    left: 16px;
-    bottom: 16px;
+    right: 16px;
+    top: calc(var(--header-height) + 12px);
     z-index: var(--z-chat);
     width: min(320px, calc(100vw - 32px));
     padding: 10px;
@@ -200,6 +197,7 @@
 
 @media (max-width: 700px) {
     .watch-mini-player {
-        bottom: 66px;
+        right: 10px;
+        top: calc(var(--header-height) + 8px);
     }
 }

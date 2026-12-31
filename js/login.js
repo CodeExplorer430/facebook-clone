@@ -10,7 +10,16 @@ import { t, mapLangLabelToLocale } from './utils/i18n.js';
 import { openModal, closeModal, showToast } from './components/modals.js';
 
 function applyTheme() {
-    document.documentElement.dataset.theme = store.getState().theme;
+    const theme = store.getState().theme;
+    document.documentElement.dataset.theme = theme;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#242526' : '#0866ff');
+}
+
+function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!['http:', 'https:'].includes(window.location.protocol)) return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
 }
 
 function applyLocale() {
@@ -153,6 +162,7 @@ function openForgotModal() {
 function init() {
     applyTheme();
     applyLocale();
+    registerServiceWorker();
     const form = document.getElementById('login-form');
     const idInput = document.getElementById('login-identifier');
     const passInput = document.getElementById('login-password');
@@ -214,6 +224,8 @@ function init() {
             applyLocale();
             showToast(t('languageUpdated', { lang: link.dataset.lang }, code));
         } else {
+            store.setLocale('en');
+            applyLocale();
             showToast(`Display language set to ${link.dataset.lang} (preview uses English fallback).`);
         }
     });

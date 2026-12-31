@@ -4,6 +4,7 @@
  */
 
 import { store } from '../state/store.js';
+import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
@@ -22,7 +23,29 @@ let showInfoDrawer = null;
 let lastViewportCompact = null;
 let activeReplyMsg = null;
 let lastThreadId = null;
+let lastResetGen = -1;
+let lastScrolledThread = null;
+let lastScrolledCount = -1;
 const typingMessengerThreads = new Set();
+const manualUnreadThreads = new Set();
+const activeReplyTimers = new Map();
+
+function syncResetGeneration() {
+    const gen = store.getResetGeneration();
+    if (gen === lastResetGen) return;
+    lastResetGen = gen;
+    listFilter = 'inbox';
+    listSearch = '';
+    inChatSearch = '';
+    activeReplyMsg = null;
+    lastThreadId = null;
+    lastScrolledThread = null;
+    lastScrolledCount = -1;
+    typingMessengerThreads.clear();
+    manualUnreadThreads.clear();
+    for (const timer of activeReplyTimers.values()) clearTimeout(timer);
+    activeReplyTimers.clear();
+}
 
 function resolveThreadDisplay(thread, state) {
     if (thread.isGroup) {
@@ -30,8 +53,8 @@ function resolveThreadDisplay(thread, state) {
         const avatar = state.users[firstOther]?.avatar || './images/avatars/user2.jpg';
         return { id: thread.id, name: thread.name || 'Group Chat', avatar, online: true };
     }
-    const otherId = (thread.participants || []).find((id) => id !== state.currentUserId) || thread.userId;
-    const u = state.users[otherId] || state.users[state.currentUserId];
+    const otherId = getThreadPeerId(thread, state.currentUserId);
+    const u = (otherId && state.users[otherId]) || state.users[state.currentUserId];
     const nick = thread.nicknames?.[u.id];
     return { id: u.id, name: nick || u.name, avatar: u.avatar, online: u.online };
 }
@@ -81,31 +104,33 @@ function openCreateGroupChatModal() {
 }
 
 export function renderMessagesView(threadParam = null) {
+    syncResetGeneration();
     const state = store.getState();
     const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
     const allThreads = Object.values(state.threads)
-        .filter((t) => (t.participants || [t.userId]).includes(state.currentUserId))
+        .filter((th) => (th.participants || [th.userId]).includes(state.currentUserId))
         .sort((a, b) => {
             const aTs = a.messages[a.messages.length - 1]?.createdAt || 0;
             const bTs = b.messages[b.messages.length - 1]?.createdAt || 0;
             return bTs - aTs;
         });
 
-    const filteredThreads = allThreads.filter((t) => {
-        if (listFilter === 'archived') return Boolean(t.archived);
-        if (t.archived) return false;
-        if (listFilter === 'unread') return t.unread > 0;
-        if (listFilter === 'groups') return Boolean(t.isGroup);
+    const filteredThreads = allThreads.filter((th) => {
+        if (listFilter === 'archived') return Boolean(th.archived);
+        if (th.archived) return false;
+        if (listFilter === 'unread') return th.unread > 0;
+        if (listFilter === 'groups') return Boolean(th.isGroup);
         return true;
-    }).filter((t) => {
+    }).filter((th) => {
         const q = listSearch.trim().toLowerCase();
         if (!q) return true;
-        const peer = resolveThreadDisplay(t, state);
-        return peer.name.toLowerCase().includes(q) || t.messages.some((m) => (m.text || '').toLowerCase().includes(q));
+        const peer = resolveThreadDisplay(th, state);
+        return peer.name.toLowerCase().includes(q) || th.messages.some((m) => (m.text || '').toLowerCase().includes(q));
     });
 
-    const activeThread = (threadParam && state.threads[threadParam]) || filteredThreads[0] || allThreads[0] || null;
+    const requestedThread = threadParam && allThreads.find((th) => th.id === threadParam);
+    const activeThread = requestedThread || filteredThreads[0] || allThreads[0] || null;
     const activeId = activeThread?.id || null;
     if (activeId !== lastThreadId) {
         lastThreadId = activeId;
@@ -114,7 +139,7 @@ export function renderMessagesView(threadParam = null) {
     }
     store.setActiveMessengerThread(activeId);
 
-    if (activeThread && activeThread.unread > 0) {
+    if (activeThread && activeThread.unread > 0 && !manualUnreadThreads.has(activeThread.id)) {
         setTimeout(() => store.markThreadRead(activeThread.id), 0);
     }
 
@@ -142,10 +167,10 @@ export function renderMessagesView(threadParam = null) {
                 onInput: (e) => { listSearch = e.target.value; requestViewRender(); },
             }),
             el('div', { className: 'feed-filter-pills' }, [
-                { id: 'inbox', label: 'Inbox' },
-                { id: 'unread', label: 'Unread' },
-                { id: 'groups', label: 'Groups' },
-                { id: 'archived', label: 'Archived' },
+                { id: 'inbox', label: t('inbox', {}, locale) },
+                { id: 'unread', label: t('unread', {}, locale) },
+                { id: 'groups', label: t('groups', {}, locale) },
+                { id: 'archived', label: t('archived', {}, locale) },
             ].map((tab) => el('button', {
                 type: 'button',
                 className: `pill${listFilter === tab.id ? ' active' : ''}`,
@@ -154,9 +179,9 @@ export function renderMessagesView(threadParam = null) {
             }, tab.label))),
         ]),
         el('div', { className: 'messenger-thread-list' }, filteredThreads.length
-            ? filteredThreads.map((t) => {
-                const peer = resolveThreadDisplay(t, state);
-                const last = t.messages[t.messages.length - 1];
+            ? filteredThreads.map((th) => {
+                const peer = resolveThreadDisplay(th, state);
+                const last = th.messages[th.messages.length - 1];
                 const preview = !last ? 'No messages yet'
                     : last.unsent ? 'Message unsent'
                         : last.image ? 'Sent a photo'
@@ -164,13 +189,14 @@ export function renderMessagesView(threadParam = null) {
                                 : last.file ? `Sent ${last.file.name}` : last.text;
                 return el('button', {
                     type: 'button',
-                    className: `thread-row${activeThread?.id === t.id ? ' active' : ''}${t.unread ? ' unread' : ''}`,
+                    className: `thread-row${activeThread?.id === th.id ? ' active' : ''}${th.unread ? ' unread' : ''}`,
                     onClick: () => {
                         activeReplyMsg = null;
-                        navigateTo('messages', t.id);
+                        manualUnreadThreads.delete(th.id);
+                        navigateTo('messages', th.id);
                     },
                 }, [
-                    avatarEl(peer, { size: 'md', showOnline: showActive && !t.isGroup && peer.online }),
+                    avatarEl(peer, { size: 'md', showOnline: showActive && !th.isGroup && peer.online }),
                     el('div', { className: 'thread-row-body' }, [
                         el('div', { className: 'thread-row-title' }, [
                             el('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, peer.name),
@@ -178,7 +204,7 @@ export function renderMessagesView(threadParam = null) {
                         ]),
                         el('div', { className: 'thread-row-preview' }, preview),
                     ]),
-                    t.unread ? el('span', { className: 'unread-dot', 'aria-label': 'Unread' }) : null,
+                    th.unread ? el('span', { className: 'unread-dot', 'aria-label': 'Unread' }) : null,
                 ]);
             })
             : el('p', { className: 'empty-state', style: 'padding:20px;' }, 'No conversations match this filter.')
@@ -196,8 +222,9 @@ export function renderMessagesView(threadParam = null) {
     }
 
     const peer = resolveThreadDisplay(activeThread, state);
+    const peerId = getThreadPeerId(activeThread, state.currentUserId);
     const searchQ = inChatSearch.trim().toLowerCase();
-    const isBlocked = !activeThread.isGroup && (state.blockedUserIds || []).includes(activeThread.userId);
+    const isBlocked = !activeThread.isGroup && Boolean(peerId) && (state.blockedUserIds || []).includes(peerId);
     const msgNodes = renderMessageList({
         thread: activeThread,
         peer,
@@ -207,13 +234,17 @@ export function renderMessagesView(threadParam = null) {
         resolveThreadDisplay,
     });
 
+    const seenOthers = (activeThread.seenBy || [])
+        .filter((id) => id !== state.currentUserId)
+        .map((id) => state.users[id]?.name?.split(' ')[0])
+        .filter(Boolean);
+
     const msgScroll = el('div', { className: 'messenger-messages-scroll' }, [
         ...msgNodes,
         typingMessengerThreads.has(activeThread.id) ? el('div', { className: 'chat-typing' }, `${peer.name.split(' ')[0]} is typing...`) : null,
-        activeThread.seenBy?.length ? el('div', { className: 'msg-seen-row' }, `Seen by ${activeThread.seenBy.map((id) => state.users[id]?.name?.split(' ')[0]).filter(Boolean).join(', ')}`) : null,
+        seenOthers.length ? el('div', { className: 'msg-seen-row' }, `Seen by ${seenOthers.join(', ')}`) : null,
     ]);
 
-    const replyTimers = [];
     const composer = isBlocked
         ? {
             node: el('div', { className: 'messenger-reply-banner', style: 'justify-content:center;padding:12px;' }, `You blocked ${peer.name}. Unblock in Chat Info to message again.`),
@@ -225,16 +256,23 @@ export function renderMessagesView(threadParam = null) {
             onClearReply: () => { activeReplyMsg = null; requestViewRender(); },
             onSend: (payload) => {
                 const gen = store.getResetGeneration();
-                const res = store.sendMessage(activeThread.id, payload);
-                if (!res.ok) { if (res.error) showToast(res.error); return; }
+                manualUnreadThreads.delete(activeThread.id);
                 activeReplyMsg = null;
                 typingMessengerThreads.add(activeThread.id);
-                requestViewRender();
-                const t = setTimeout(() => {
+                const res = store.sendMessage(activeThread.id, payload);
+                if (!res.ok) {
+                    typingMessengerThreads.delete(activeThread.id);
+                    if (res.error) showToast(res.error);
+                    return;
+                }
+                const prevTimer = activeReplyTimers.get(activeThread.id);
+                if (prevTimer) clearTimeout(prevTimer);
+                const timer = setTimeout(() => {
+                    activeReplyTimers.delete(activeThread.id);
                     typingMessengerThreads.delete(activeThread.id);
                     store.receiveSimulatedReply(activeThread.id, gen);
                 }, 700);
-                replyTimers.push(t);
+                activeReplyTimers.set(activeThread.id, timer);
             },
         });
 
@@ -286,7 +324,12 @@ export function renderMessagesView(threadParam = null) {
         composer.node,
     ]);
 
-    setTimeout(() => { msgScroll.scrollTop = msgScroll.scrollHeight; }, 0);
+    const msgCount = activeThread.messages.length;
+    if (lastScrolledThread !== activeThread.id || lastScrolledCount !== msgCount) {
+        lastScrolledThread = activeThread.id;
+        lastScrolledCount = msgCount;
+        setTimeout(() => { msgScroll.scrollTop = msgScroll.scrollHeight; }, 0);
+    }
 
     return {
         node: el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}` }, [
@@ -299,12 +342,12 @@ export function renderMessagesView(threadParam = null) {
                 isOpenMobile: showInfoDrawer,
                 onCloseDrawer: () => { showInfoDrawer = false; requestViewRender(); },
                 onSearchChange: (val) => { inChatSearch = val; requestViewRender(); },
+                onMarkUnread: () => { manualUnreadThreads.add(activeThread.id); },
             }) : null,
         ]),
         cleanup: () => {
             composer.cleanup();
             stopActiveVoicePlayback();
-            for (const t of replyTimers) clearTimeout(t);
         },
     };
 }

@@ -54,7 +54,12 @@ export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
                             if (fresh) {
                                 fresh.classList.remove('hidden');
                                 fresh.closest('.search-shell')?.classList.add('expanded');
-                                renderSearchDropdown(fresh, '', onDismiss);
+                                const dismissFresh = () => {
+                                    fresh.classList.add('hidden');
+                                    fresh.closest('.search-shell')?.classList.remove('expanded');
+                                    document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'false');
+                                };
+                                renderSearchDropdown(fresh, '', dismissFresh);
                             }
                         },
                     }, iconSvg('close', { size: 14 })),
@@ -86,7 +91,8 @@ export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
         return;
     }
 
-    const people = Object.values(state.users).filter((u) => u.name.toLowerCase().includes(q));
+    const blocked = new Set(state.blockedUserIds || []);
+    const people = Object.values(state.users).filter((u) => !blocked.has(u.id) && u.name.toLowerCase().includes(q));
     const groups = state.groups.filter((g) => g.name.toLowerCase().includes(q));
     const listings = state.marketplace.filter((m) => m.title.toLowerCase().includes(q));
     const events = (state.events || []).filter((e) => e.title.toLowerCase().includes(q));
@@ -183,14 +189,14 @@ export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
         type: 'button',
         role: 'option',
         className: 'search-result-item',
-        style: 'color:var(--fb-blue);font-weight:600;',
+        style: 'color:var(--fb-blue-text, var(--fb-blue));font-weight:600;',
         onClick: () => {
             store.addRecentSearch(raw);
             close();
             navigateTo('search', raw);
         },
     }, [
-        el('span', { className: 'side-icon-circle' }, iconSvg('search', { size: 17, color: 'var(--fb-blue)' })),
+        el('span', { className: 'side-icon-circle' }, iconSvg('search', { size: 17, color: 'var(--fb-blue-text, var(--fb-blue))' })),
         el('span', {}, `Search all Facebook for "${raw}"`),
     ]));
 }

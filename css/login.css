@@ -107,7 +107,7 @@
     border-radius: var(--radius-sm);
     background: rgba(228, 30, 63, 0.1);
     border: 1px solid rgba(228, 30, 63, 0.35);
-    color: var(--fb-red);
+    color: var(--fb-red-text);
     font-size: 13px;
     text-align: left;
 }
@@ -126,7 +126,7 @@
 .login-forgot {
     text-align: center;
     font-size: 14px;
-    color: var(--fb-blue);
+    color: var(--fb-blue-text);
     padding: 4px 0;
 }
 

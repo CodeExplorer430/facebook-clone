@@ -12,6 +12,7 @@ import { requestViewRender } from '../utils/renderBus.js';
 import { renderPostCard } from '../components/postCard.js';
 
 let searchCategory = 'all';
+let lastResetGen = -1;
 
 const SEARCH_CATS = [
     { id: 'all', label: 'All', icon: 'search' },
@@ -25,6 +26,11 @@ const SEARCH_CATS = [
 ];
 
 export function renderSearchView(queryParam = '') {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        searchCategory = 'all';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const showActive = state.settings?.showActiveStatus !== false;
@@ -34,7 +40,7 @@ export function renderSearchView(queryParam = '') {
     const q = rawQuery.toLowerCase();
 
     const matches = (str) => !q || String(str || '').toLowerCase().includes(q);
-    const people = Object.values(state.users).filter((u) => matches(u.name) || matches(u.work) || matches(u.location));
+    const people = Object.values(state.users).filter((u) => !blocked.has(u.id) && (matches(u.name) || matches(u.work) || matches(u.location)));
     const posts = state.posts.filter((p) => (
         !state.hiddenPostIds.includes(p.id)
         && !blocked.has(p.authorId)
@@ -50,6 +56,7 @@ export function renderSearchView(queryParam = '') {
     const queryInput = el('input', {
         type: 'search',
         className: 'field-input',
+        dataset: { focusKey: 'search-page-input' },
         value: rawQuery,
         placeholder: 'Search posts, people, groups, items...',
         'aria-label': 'Refine search query',
@@ -79,12 +86,13 @@ export function renderSearchView(queryParam = '') {
     ]);
 
     const show = (cat) => searchCategory === 'all' || searchCategory === cat;
+    const sliceFor = (arr, cap) => (searchCategory === 'all' ? arr.slice(0, cap) : arr);
     const sections = [];
 
     if (show('people') && people.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `People (${people.length})`),
-            ...people.slice(0, 6).map((person) => el('div', { className: 'search-entity-row' }, [
+            ...sliceFor(people, 6).map((person) => el('div', { className: 'search-entity-row' }, [
                 avatarEl(person, { size: 'md', showOnline: showActive }),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { style: 'font-weight:700;' }, person.name),
@@ -98,8 +106,8 @@ export function renderSearchView(queryParam = '') {
     if (show('groups') && groups.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `Groups (${groups.length})`),
-            ...groups.slice(0, 4).map((grp) => el('div', { className: 'search-entity-row' }, [
-                el('img', { src: grp.avatar, alt: grp.name, style: 'width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;' }),
+            ...sliceFor(groups, 4).map((grp) => el('div', { className: 'search-entity-row' }, [
+                el('img', { src: grp.avatar, alt: grp.name, loading: 'lazy', decoding: 'async', style: 'width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;' }),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { style: 'font-weight:700;' }, grp.name),
                     el('div', { style: 'font-size:13px;color:var(--text-secondary);' }, `${grp.members} · ${grp.category}`),
@@ -112,13 +120,13 @@ export function renderSearchView(queryParam = '') {
     if (show('marketplace') && listings.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `Marketplace (${listings.length})`),
-            el('div', { className: 'cards-grid' }, listings.slice(0, 4).map((item) => el('button', {
+            el('div', { className: 'cards-grid' }, sliceFor(listings, 4).map((item) => el('button', {
                 type: 'button',
                 className: 'card listing-card',
                 style: 'text-align:left;',
                 onClick: () => navigateTo('marketplace', item.id),
             }, [
-                el('img', { src: item.image, alt: item.title, className: 'listing-card-img', loading: 'lazy' }),
+                el('img', { src: item.image, alt: item.title, className: 'listing-card-img', loading: 'lazy', decoding: 'async' }),
                 el('div', { className: 'listing-card-body' }, [
                     el('div', { className: 'listing-price' }, `$${item.price}`),
                     el('div', { className: 'listing-title' }, item.title),
@@ -130,8 +138,8 @@ export function renderSearchView(queryParam = '') {
     if (show('events') && events.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `Events (${events.length})`),
-            ...events.slice(0, 4).map((ev) => el('div', { className: 'search-entity-row' }, [
-                el('img', { src: ev.cover, alt: ev.title, style: 'width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;' }),
+            ...sliceFor(events, 4).map((ev) => el('div', { className: 'search-entity-row' }, [
+                el('img', { src: ev.cover, alt: ev.title, loading: 'lazy', decoding: 'async', style: 'width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;' }),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { className: 'event-date-tag' }, ev.dateLabel),
                     el('div', { style: 'font-weight:700;' }, ev.title),
@@ -144,8 +152,8 @@ export function renderSearchView(queryParam = '') {
     if (show('pages') && pages.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `Pages (${pages.length})`),
-            ...pages.slice(0, 4).map((pg) => el('div', { className: 'search-entity-row' }, [
-                el('img', { src: pg.avatar, alt: pg.name, style: 'width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;' }),
+            ...sliceFor(pages, 4).map((pg) => el('div', { className: 'search-entity-row' }, [
+                el('img', { src: pg.avatar, alt: pg.name, loading: 'lazy', decoding: 'async', style: 'width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;' }),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { style: 'font-weight:700;' }, pg.name),
                     el('div', { style: 'font-size:13px;color:var(--text-secondary);' }, pg.category),
@@ -158,8 +166,8 @@ export function renderSearchView(queryParam = '') {
     if (show('videos') && videos.length) {
         sections.push(el('div', { className: 'card', style: 'padding:16px;margin-bottom:16px;' }, [
             el('h2', { style: 'font-size:18px;margin-bottom:12px;' }, `Videos (${videos.length})`),
-            ...videos.slice(0, 4).map((v) => el('div', { className: 'search-entity-row' }, [
-                el('img', { src: v.thumbnail, alt: v.title, style: 'width:76px;height:48px;border-radius:8px;object-fit:cover;flex-shrink:0;' }),
+            ...sliceFor(videos, 4).map((v) => el('div', { className: 'search-entity-row' }, [
+                el('img', { src: v.thumbnail, alt: v.title, loading: 'lazy', decoding: 'async', style: 'width:76px;height:48px;border-radius:8px;object-fit:cover;flex-shrink:0;' }),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { style: 'font-weight:700;' }, v.title),
                     el('div', { style: 'font-size:13px;color:var(--text-secondary);' }, `${v.views} · ${formatDuration(v.durationSec)}`),
@@ -172,7 +180,7 @@ export function renderSearchView(queryParam = '') {
     if (show('posts') && posts.length) {
         sections.push(el('div', { style: 'display:flex;flex-direction:column;gap:14px;' }, [
             el('h2', { className: 'section-heading', style: 'margin-bottom:0;' }, `Posts (${posts.length})`),
-            ...posts.slice(0, 8).map((p) => renderPostCard(p)),
+            ...sliceFor(posts, 8).map((p) => renderPostCard(p)),
         ]));
     }
 

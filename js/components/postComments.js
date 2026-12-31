@@ -16,6 +16,21 @@ const showAllCommentsPosts = new Set();
 const activeReplyBoxes = new Set();
 const editingCommentKeys = new Set();
 const commentSortMap = new Map();
+const commentDrafts = new Map();
+const replyDrafts = new Map();
+let lastResetGen = -1;
+
+function syncCommentsReset() {
+    const gen = store.getResetGeneration();
+    if (gen === lastResetGen) return;
+    lastResetGen = gen;
+    showAllCommentsPosts.clear();
+    activeReplyBoxes.clear();
+    editingCommentKeys.clear();
+    commentSortMap.clear();
+    commentDrafts.clear();
+    replyDrafts.clear();
+}
 
 export function expandCommentsForPost(postId) {
     showAllCommentsPosts.add(postId);
@@ -30,7 +45,7 @@ function buildCommentNode(post, comment, state) {
     const author = state.users[comment.authorId] || state.users[state.currentUserId];
     const isOwn = comment.authorId === state.currentUserId;
     const key = `${post.id}:${comment.id}`;
-    const isEditing = editingCommentKeys.has(key);
+    const isEditing = isOwn && editingCommentKeys.has(key);
 
     const repliesNode = el('div', { className: 'comment-replies' }, [
         ...(comment.replies || []).map((reply) => {
@@ -65,14 +80,17 @@ function buildCommentNode(post, comment, state) {
         const replyInput = el('input', {
             type: 'text',
             dataset: { focusKey: `reply-${key}` },
+            value: replyDrafts.get(key) || '',
             placeholder: `Reply to ${author.name}...`,
             'aria-label': `Reply to ${author.name}`,
+            onInput: (e) => replyDrafts.set(key, e.target.value),
         });
         repliesNode.appendChild(el('form', {
             className: 'comment-form',
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!replyInput.value.trim()) return;
+                replyDrafts.delete(key);
                 store.addReply(post.id, comment.id, replyInput.value);
                 activeReplyBoxes.delete(key);
             },
@@ -106,9 +124,9 @@ function buildCommentNode(post, comment, state) {
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!editInput.value.trim()) return;
-                store.editComment(post.id, comment.id, editInput.value);
+                const res = store.editComment(post.id, comment.id, editInput.value);
                 editingCommentKeys.delete(key);
-                showToast('Comment updated.');
+                if (res.ok) showToast('Comment updated.');
             },
         }, [
             editInput,
@@ -161,6 +179,7 @@ function buildCommentNode(post, comment, state) {
 }
 
 export function renderPostCommentsSection(post, state, commentInput, { expandAll = false } = {}) {
+    syncCommentsReset();
     const me = state.users[state.currentUserId];
     const sortMode = commentSortMap.get(post.id) || 'relevant';
     const sortedComments = [...(post.comments || [])];
@@ -173,6 +192,8 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
     const showingAll = expandAll || showAllCommentsPosts.has(post.id) || sortedComments.length <= 2;
     const visibleComments = showingAll ? sortedComments : sortedComments.slice(0, 2);
 
+    if (commentDrafts.has(post.id)) commentInput.value = commentDrafts.get(post.id);
+    commentInput.addEventListener('input', () => commentDrafts.set(post.id, commentInput.value));
     attachMentionAutocomplete(commentInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
 
     return el('div', { className: 'comments-section' }, [
@@ -200,6 +221,7 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!commentInput.value.trim()) return;
+                commentDrafts.delete(post.id);
                 store.addComment(post.id, commentInput.value);
                 showAllCommentsPosts.add(post.id);
             },

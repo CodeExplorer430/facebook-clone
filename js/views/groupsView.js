@@ -15,6 +15,7 @@ import { createImageUploader } from '../components/imageUploader.js';
 import { renderGroupDetailView } from './groupDetailView.js';
 
 let groupsTab = 'feed';
+let lastResetGen = -1;
 
 export function openCreateGroupModal() {
     const nameInput = el('input', { type: 'text', className: 'field-input', placeholder: 'Group name', required: true, 'aria-label': 'Group name' });
@@ -53,11 +54,25 @@ export function openCreateGroupModal() {
 export function renderGroupsView(groupId = null) {
     if (groupId) return renderGroupDetailView(groupId);
 
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        groupsTab = 'feed';
+    }
+
     const state = store.getState();
     const locale = state.locale || 'en';
+    const blocked = new Set(state.blockedUserIds || []);
+    const snoozed = new Set(state.snoozedAuthorIds || []);
     const joinedGroups = state.groups.filter((g) => g.joined);
     const joinedIds = new Set(joinedGroups.map((g) => g.id));
-    const groupPosts = state.posts.filter((p) => p.groupId && joinedIds.has(p.groupId) && !state.hiddenPostIds.includes(p.id));
+    const groupPosts = state.posts.filter((p) => (
+        p.groupId
+        && joinedIds.has(p.groupId)
+        && !state.hiddenPostIds.includes(p.id)
+        && !blocked.has(p.authorId)
+        && !snoozed.has(p.authorId)
+    ));
 
     const sidebar = el('aside', { className: 'view-sidebar', 'aria-label': 'Groups navigation' }, [
         el('h1', { style: 'font-size:24px;margin-bottom:12px;padding:0 8px;' }, t('groupsTitle', {}, locale)),
@@ -80,7 +95,7 @@ export function renderGroupsView(groupId = null) {
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Groups you\'ve joined'),
         ...joinedGroups.map((grp) => el('a', { href: `#/groups/${grp.id}`, className: 'side-item' }, [
-            el('img', { src: grp.avatar, alt: grp.name, style: 'width:36px;height:36px;border-radius:8px;object-fit:cover;' }),
+            el('img', { src: grp.avatar, alt: grp.name, loading: 'lazy', decoding: 'async', style: 'width:36px;height:36px;border-radius:8px;object-fit:cover;' }),
             el('div', { style: 'min-width:0;' }, [
                 el('div', { style: 'font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, grp.name),
                 el('div', { className: 'search-result-meta' }, grp.members),
@@ -102,7 +117,7 @@ export function renderGroupsView(groupId = null) {
         content = el('div', { style: 'max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:14px;' }, [
             el('h2', { style: 'font-size:20px;' }, groupsTab === 'yours' ? 'Your Groups' : 'Discover Communities'),
             ...list.map((grp) => el('article', { className: 'card group-card' }, [
-                el('a', { href: `#/groups/${grp.id}` }, el('img', { src: grp.avatar, alt: grp.name, className: 'group-cover-thumb', loading: 'lazy' })),
+                el('a', { href: `#/groups/${grp.id}` }, el('img', { src: grp.avatar, alt: grp.name, className: 'group-cover-thumb', loading: 'lazy', decoding: 'async' })),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('a', { href: `#/groups/${grp.id}`, style: 'font-size:16px;font-weight:700;color:var(--text-primary);' }, grp.name),
                     el('p', { className: 'search-result-meta' }, `${grp.category} · ${grp.members} · ${grp.postsPerDay}`),
@@ -118,7 +133,7 @@ export function renderGroupsView(groupId = null) {
                             store.toggleJoinGroup(grp.id);
                             showToast(wasJoined ? `Left ${grp.name}.` : `Joined ${grp.name}!`);
                         },
-                    }, grp.joined ? 'Joined' : 'Join group'),
+                    }, grp.joined ? t('joined', {}, locale) : t('joinGroup', {}, locale)),
                 ]),
             ])),
         ]);

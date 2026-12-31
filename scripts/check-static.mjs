@@ -26,6 +26,8 @@ async function walk(dir, relBase = '') {
 const files = await walk(ROOT_DIR);
 const errors = [];
 const referencedAssets = new Set();
+const swAssets = new Set();
+const allJsModules = [];
 
 for (const file of files) {
     const ext = path.extname(file.rel).toLowerCase();
@@ -48,8 +50,8 @@ for (const file of files) {
         if (/\son[a-z]+\s*=/i.test(content)) {
             errors.push(`${file.rel}: inline on* event handler forbidden`);
         }
-        if (/<(?:script|link|img|iframe|video|audio|source)\b[^>]*\b(?:href|src)\s*=\s*["']https?:\/\//i.test(content)) {
-            errors.push(`${file.rel}: external CDN resource href/src forbidden`);
+        if (/<(?:script|link|img|iframe|video|audio|source)\b[^>]*\b(?:href|src)\s*=\s*["'](?:https?:)?\/\//i.test(content)) {
+            errors.push(`${file.rel}: external CDN or protocol-relative resource href/src forbidden`);
         }
         if (/autocomplete\s*=\s*["'](?:username|current-password|new-password)["']/i.test(content)) {
             errors.push(`${file.rel}: browser credential autofill attributes forbidden in demo shell`);
@@ -64,16 +66,20 @@ for (const file of files) {
 
     if (file.rel === 'sw.js') {
         for (const match of content.matchAll(/['"](\.\/[^'"]+)['"]/g)) {
-            if (match[1] !== './') referencedAssets.add(match[1]);
+            if (match[1] !== './') {
+                referencedAssets.add(match[1]);
+                swAssets.add(match[1]);
+            }
         }
     }
 
     if (file.rel.startsWith('js/') && ext === '.js') {
+        allJsModules.push(`./${file.rel}`);
         if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
             errors.push(`${file.rel}: eval / new Function forbidden`);
         }
-        if (/\.innerHTML\b|document\.write\s*\(/.test(content)) {
-            errors.push(`${file.rel}: unsafe innerHTML / document.write forbidden`);
+        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
+            errors.push(`${file.rel}: unsafe innerHTML / outerHTML / insertAdjacentHTML / document.write forbidden`);
         }
         for (const match of content.matchAll(/['"](\.\/images\/[^'"]+)['"]/g)) {
             referencedAssets.add(match[1]);
@@ -87,6 +93,12 @@ for (const file of files) {
         if (/Font Awesome/i.test(content)) {
             errors.push(`${file.rel}: legacy Font Awesome reference found`);
         }
+    }
+}
+
+for (const jsMod of allJsModules) {
+    if (!swAssets.has(jsMod)) {
+        errors.push(`sw.js: JS module missing from CORE_ASSETS offline precache: ${jsMod}`);
     }
 }
 

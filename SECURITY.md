@@ -6,9 +6,9 @@ This project is a client-only static UI simulation with synthetic demo data stor
 
 ## Controls Enforced
 
-- Strict Content Security Policy (`script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`).
-- Zero inline `<script>` blocks, zero inline `on*` event handlers, and zero external runtime CDN dependencies.
-- XSS-safe DOM rendering (`textContent` for user input) and strict image URL scheme validation.
+- Strict Content Security Policy (`script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`).
+- Zero inline `<script>` blocks, zero inline `on*` event handlers, zero unsafe HTML sinks (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`), and zero external runtime CDN dependencies.
+- XSS-safe DOM rendering (`textContent` for user input), ASCII control-char stripped URL protocol validation, strict image & codec-aware audio URL validation (`isSafeImageUrl()`, `isSafeAudioUrl()`), full 12-collection JSON backup sanitization, numeric Story sticker clamping, and `Object.hasOwn` prototype guards.
 
 ## Reporting a Vulnerability
 

@@ -39,6 +39,8 @@ test('isSafeImageUrl and isSafeAudioUrl enforce HTTPS-only, safe data URIs, and 
 
     assert.equal(isSafeAudioUrl('blob:https://example.com/123'), true);
     assert.equal(isSafeAudioUrl('data:audio/webm;base64,AAAA'), true);
+    assert.equal(isSafeAudioUrl('data:audio/webm;codecs=opus;base64,AAAA'), true);
+    assert.equal(isSafeAudioUrl('data:audio/ogg;codecs=opus;base64,AAAA'), true);
     assert.equal(isSafeAudioUrl('javascript:alert(1)'), false);
     assert.equal(isSafeAudioUrl('data:text/html;base64,AAAA'), false);
 });
@@ -57,13 +59,14 @@ test('formatRelativeTime and formatDuration format timestamps and seconds determ
     assert.equal(formatDuration(-5), '0:00');
 });
 
-test('extractTrendingTags counts hashtags per post without double-counting duplicates', () => {
+test('extractTrendingTags counts hashtags per post, ignores URL fragments, and supports Unicode', () => {
     const tags = extractTrendingTags([
-        { text: 'Morning brew #CoffeeWalk #coffeewalk #MetroManila' },
-        { text: 'Weekend meetup #CoffeeWalk #35mmFilm' },
+        { text: 'Morning brew #CoffeeWalk #coffeewalk #MetroManila https://example.com/#ignoredFragment' },
+        { text: 'Weekend meetup #CoffeeWalk #35mmFilm #CaféManila' },
     ], 5);
     assert.deepEqual(tags[0], { tag: 'CoffeeWalk', count: 2 });
-    assert.equal(tags.length, 3);
+    assert.equal(tags.some((x) => x.tag === 'ignoredFragment'), false);
+    assert.equal(tags.some((x) => x.tag === 'CaféManila'), true);
 });
 
 test('i18n translates across en/fil/es/fr with interpolation and safe fallback', () => {
