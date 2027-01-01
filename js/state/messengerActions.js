@@ -93,7 +93,27 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 audioUrl: isSafeAudioUrl(rawAudio) ? rawAudio.trim() : '',
             }
             : null;
-        if (!text && !image && !file && !voice) return { ok: false };
+        const rawOffer = normalized.offer && typeof normalized.offer === 'object' ? normalized.offer : null;
+        let offer = null;
+        if (rawOffer) {
+            const amt = Number(rawOffer.amount);
+            const ask = Number(rawOffer.askPrice);
+            const sellerId = hasUser(current.users, rawOffer.sellerId) ? rawOffer.sellerId : peerId;
+            if (Number.isFinite(amt) && amt >= 1 && amt <= 999999 && hasUser(current.users, sellerId)) {
+                offer = {
+                    listingId: String(rawOffer.listingId || '').slice(0, 60),
+                    title: String(rawOffer.title || 'Marketplace Listing').trim().slice(0, 80),
+                    image: isSafeImageUrl(rawOffer.image) ? rawOffer.image.trim() : './images/marketplace/jacket.jpg',
+                    askPrice: Number.isFinite(ask) && ask >= 0 ? Math.min(999999, Math.round(ask)) : Math.round(amt),
+                    amount: Math.round(amt),
+                    sellerId,
+                    buyerId: current.currentUserId,
+                    proposedBy: current.currentUserId,
+                    status: 'pending',
+                };
+            }
+        }
+        if (!text && !image && !file && !voice && !offer) return { ok: false };
 
         const msg = {
             id: uid('msg'),
@@ -102,6 +122,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
             image,
             file,
             voice,
+            offer,
             replyToId: normalized.replyToId || null,
             reactions: {},
             edited: false,
@@ -217,6 +238,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 msg.image = '';
                 msg.file = null;
                 msg.voice = null;
+                msg.offer = null;
                 msg.reactions = {};
             });
             pruneUnusedMedia(getState()).catch(() => {});
@@ -229,12 +251,62 @@ export function createMessengerActions(getState, commit, meta = {}) {
             if (!isThreadParticipant(fromThread, current.currentUserId)) return { ok: false };
             const src = fromThread.messages.find((m) => m.id === messageId);
             if (!src || src.unsent) return { ok: false };
+            const offerSummary = src.offer ? `Marketplace Offer ($${src.offer.amount} for "${src.offer.title}")` : '';
             return sendMessageInternal(targetThreadId, {
-                text: src.text ? `Forwarded: ${src.text}` : '',
-                image: src.image || '',
+                text: src.text ? `Forwarded: ${src.text}` : (offerSummary ? `Forwarded: ${offerSummary}` : ''),
+                image: src.image || src.offer?.image || '',
                 file: src.file || null,
                 voice: src.voice ? { ...src.voice } : null,
             });
+        },
+
+        respondToOffer(threadId, messageId, action, counterAmount = null) {
+            if (!['accept', 'decline', 'counter'].includes(action)) {
+                return { ok: false, error: 'Invalid offer response.' };
+            }
+            const current = getState();
+            const key = resolveThreadKey(current, threadId);
+            const thread = key ? current.threads[key] : null;
+            if (!isThreadParticipant(thread, current.currentUserId)) {
+                return { ok: false, error: 'Not authorized for this conversation.' };
+            }
+            const targetMsg = thread.messages.find((m) => m.id === messageId && !m.unsent && m.offer);
+            if (!targetMsg) return { ok: false, error: 'Offer not found.' };
+            const offer = targetMsg.offer;
+            if (!['pending', 'countered'].includes(offer.status)) {
+                return { ok: false, error: 'This offer has already been finalized.' };
+            }
+            if (offer.proposedBy === current.currentUserId) {
+                return { ok: false, error: 'Waiting for the other person to respond.' };
+            }
+            let cleanCounter = null;
+            if (action === 'counter') {
+                const parsed = Number(counterAmount);
+                if (!Number.isFinite(parsed) || parsed < 1 || parsed > 999999) {
+                    return { ok: false, error: 'Enter a valid counter amount greater than $0.' };
+                }
+                cleanCounter = Math.round(parsed);
+            }
+            commit((s) => {
+                const t = ensureAuthorizedThread(s, key, { createIfMissing: false });
+                const m = t?.messages.find((x) => x.id === messageId && x.offer);
+                if (!m || !m.offer) return;
+                if (action === 'accept') {
+                    m.offer.status = 'accepted';
+                    m.offer.finalAmount = m.offer.amount;
+                    const listing = (s.marketplace || []).find((item) => item.id === m.offer.listingId);
+                    if (listing && listing.sellerId === m.offer.sellerId) {
+                        listing.sold = true;
+                    }
+                } else if (action === 'decline') {
+                    m.offer.status = 'declined';
+                } else {
+                    m.offer.status = 'countered';
+                    m.offer.amount = cleanCounter;
+                    m.offer.proposedBy = s.currentUserId;
+                }
+            });
+            return { ok: true };
         },
 
         ...createMessengerModerationActions(getState, commit, meta, {

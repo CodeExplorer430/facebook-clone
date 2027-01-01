@@ -29,8 +29,15 @@ function makeDefaultSlide(idx) {
     };
 }
 
-export function openCreateStoryModal() {
-    const slides = [makeDefaultSlide(0)];
+export function openCreateStoryModal(opts = {}) {
+    const appendToStory = opts && opts.appendToStory && Array.isArray(opts.appendToStory.slides) ? opts.appendToStory : null;
+    const existingCount = appendToStory ? appendToStory.slides.length : 0;
+    const maxNewSlides = appendToStory ? Math.max(0, 4 - existingCount) : 4;
+    if (appendToStory && maxNewSlides === 0) {
+        showToast('This story already has the maximum of 4 slides.');
+        return;
+    }
+    const slides = [makeDefaultSlide(existingCount)];
     let activeIdx = 0;
     let activeDragCleanup = null;
 
@@ -126,15 +133,15 @@ export function openCreateStoryModal() {
                 className: `pill${idx === activeIdx ? ' active' : ''}`,
                 'aria-pressed': String(idx === activeIdx),
                 onClick: () => { if (activeDragCleanup) activeDragCleanup(); activeIdx = idx; renderAllStudio(); },
-            }, `Slide ${idx + 1}`));
+            }, `Slide ${existingCount + idx + 1}`));
         });
-        if (slides.length < 4) {
+        if (slides.length < maxNewSlides) {
             slideTabsRow.appendChild(el('button', {
                 type: 'button',
                 id: 'story-add-slide-btn',
                 className: 'pill',
                 onClick: () => {
-                    slides.push(makeDefaultSlide(slides.length));
+                    slides.push(makeDefaultSlide(existingCount + slides.length));
                     activeIdx = slides.length - 1;
                     renderAllStudio();
                 },
@@ -270,18 +277,26 @@ export function openCreateStoryModal() {
         className: 'login-form',
         onSubmit: (event) => {
             event.preventDefault();
-            store.addStory({ slides });
-            closeModal();
-            showToast(`Published ${slides.length}-slide story for 24 hours!`);
+            if (appendToStory) {
+                const res = store.appendStorySlides(appendToStory.id, slides);
+                if (!res.ok) { showToast(res.error || 'Could not append slides.'); return; }
+                closeModal();
+                showToast(`Added ${res.addedCount} ${res.addedCount === 1 ? 'slide' : 'slides'} (now ${res.totalSlides} total)!`);
+            } else {
+                store.addStory({ slides });
+                closeModal();
+                showToast(`Published ${slides.length}-slide story for 24 hours!`);
+            }
         },
     }, [
+        appendToStory ? el('div', { className: 'search-result-meta' }, `Appending to your ${existingCount}-slide story (up to ${maxNewSlides} more ${maxNewSlides === 1 ? 'slide' : 'slides'}).`) : null,
         slideTabsRow,
         el('div', { className: 'story-studio-layout' }, [stagePreview, controlsWrap]),
-        el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Share to Story'),
+        el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, appendToStory ? 'Add to Story' : 'Share to Story'),
     ]);
 
     openModal({
-        title: 'Story Studio',
+        title: appendToStory ? 'Add to Your Story' : 'Story Studio',
         body: form,
         wide: true,
         onClose: () => {

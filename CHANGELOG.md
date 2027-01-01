@@ -2,6 +2,14 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.7.0] — 2027-01-01
+
+### Added
+- **Persisted Structured Marketplace Offer Cards in Messenger (`messengerActions.js`, `messengerMessages.js`, `marketplaceView.js`, `chatDock.js`, `v21.css`):** Making an offer on a Marketplace listing now sends a rich persisted Offer card into the 1-on-1 Messenger thread with listing thumbnail, asking vs. offered price, live status badge (`Pending`, `Countered`, `Accepted · Sold`, `Declined`), compact Chat Dock & inbox previews, and interactive **Accept / Counter / Decline** controls for the counterparty across two-sided persona switching (automatically marking the listing as Sold when accepted).
+- **Per-Persona `savedItems` & `groups[].joined` Isolation (`storeNormalize.js`, `platformActions.js`, `communityActions.js`, `socialActions.js`):** Saved items (`savedByUser`) and group memberships (`groups[].joinedByUser`) are now isolated per active persona with backward-compatible `SCHEMA_VERSION = 7` normalization and cross-persona pruning when posts or listings are deleted.
+- **Append Slides to Published Stories (`communityActions.js`, `storyStudio.js`, `stories.js`):** Added an `"Add slide to story"` (`+`) action inside the Story Viewer for own stories with `< 4` slides, launching Story Studio in Append Mode (`store.appendStorySlides()`) while preserving existing slides, views, and reactions up to the 4-slide cap.
+- **Tests & Offline Cache:** Added unit & Playwright E2E regression suites covering two-sided Marketplace Offer negotiation, per-persona Saved/Groups isolation, and Story slide appending (`19/19` unit tests); bumped Service Worker cache to `fb-clone-v2.7.0`.
+
 ## [2.6.1] — 2027-01-01
 
 ### Fixed

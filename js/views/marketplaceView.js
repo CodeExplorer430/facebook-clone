@@ -85,7 +85,17 @@ function openListingDetailModal(item) {
                     return;
                 }
                 const cleanAmt = Math.round(offerAmt);
-                const res = store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?` });
+                const res = store.sendMessage(seller.id, {
+                    text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?`,
+                    offer: {
+                        listingId: item.id,
+                        title: item.title,
+                        image: item.image,
+                        askPrice: item.price,
+                        amount: cleanAmt,
+                        sellerId: seller.id,
+                    },
+                });
                 if (!res.ok) {
                     showToast(res.error || 'Could not send offer to this seller.');
                     return;

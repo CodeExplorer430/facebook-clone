@@ -39,6 +39,7 @@ function threadPreview(thread) {
     if (last.unsent) return 'Message unsent';
     if (last.image) return '📷 Photo';
     if (last.voice) return '🎤 Voice message';
+    if (last.offer) return `🏷️ Offer: $${last.offer.amount} (${last.offer.status})`;
     if (last.file) return `📎 ${last.file.name || 'Attachment'}`;
     return last.text || 'Message';
 }

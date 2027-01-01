@@ -71,6 +71,8 @@ export function createPlatformActions(getState, commit, meta = {}) {
                     s.savedItems.unshift({ id: uid('save'), type, refId, savedAt: Date.now() });
                     saved = true;
                 }
+                if (!s.savedByUser || typeof s.savedByUser !== 'object') s.savedByUser = {};
+                s.savedByUser[s.currentUserId] = [...s.savedItems];
             });
             return saved;
         },
@@ -78,7 +80,11 @@ export function createPlatformActions(getState, commit, meta = {}) {
         toggleJoinGroup(groupId) {
             commit((s) => {
                 const grp = s.groups.find((g) => g.id === groupId);
-                if (grp) grp.joined = !grp.joined;
+                if (!grp) return;
+                grp.joined = !grp.joined;
+                if (!grp.joinedByUser || typeof grp.joinedByUser !== 'object') grp.joinedByUser = {};
+                if (grp.joined) grp.joinedByUser[s.currentUserId] = true;
+                else delete grp.joinedByUser[s.currentUserId];
             });
         },
 

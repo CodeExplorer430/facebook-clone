@@ -198,7 +198,8 @@ export function renderMessagesView(threadParam = null) {
                     : last.unsent ? 'Message unsent'
                         : last.image ? 'Sent a photo'
                             : last.voice ? 'Sent a voice note'
-                                : last.file ? `Sent ${last.file.name}` : last.text;
+                                : last.offer ? `Offer $${last.offer.amount} (${last.offer.status})`
+                                    : last.file ? `Sent ${last.file.name}` : last.text;
                 return el('button', {
                     type: 'button',
                     className: `thread-row${activeThread?.id === th.id ? ' active' : ''}${th.unread ? ' unread' : ''}`,

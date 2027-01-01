@@ -9,13 +9,8 @@ import { isSafeImageUrl } from '../utils/dom.js';
 import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { uid } from './socialActions.js';
 
-const ALLOWED_SETTINGS_KEYS = new Set([
-    'defaultPrivacy',
-    'showActiveStatus',
-    'compactMode',
-    'reducedMotion',
-    'emailNotifications',
-]);
+const ALLOWED_SETTINGS_KEYS = new Set(['defaultPrivacy', 'showActiveStatus', 'compactMode', 'reducedMotion', 'emailNotifications']);
+const STORY_BG_PRESETS = new Set(['bg-preset-blue', 'bg-preset-sunset', 'bg-preset-violet', 'bg-preset-emerald', 'bg-preset-midnight', 'bg-preset-gold']);
 
 function pushActivity(s, text) {
     if (!Array.isArray(s.activityLog)) s.activityLog = [];
@@ -133,6 +128,36 @@ export function createCommunityActions(getState, commit) {
             pruneUnusedMedia(getState()).catch(() => {});
         },
 
+        appendStorySlides(storyId, rawSlides) {
+            const current = getState();
+            const existing = (current.stories || []).find((item) => item.id === storyId && item.authorId === current.currentUserId);
+            if (!existing) return { ok: false, error: 'Story not found or not owned by you.' };
+            const currentLen = Array.isArray(existing.slides) ? existing.slides.length : 0;
+            const remaining = Math.max(0, 4 - currentLen);
+            if (remaining === 0) return { ok: false, error: 'Stories can have up to 4 slides.' };
+            const cleanSlides = (Array.isArray(rawSlides) ? rawSlides.slice(0, remaining) : []).map((raw) => {
+                const isText = raw?.mode === 'text' || Boolean(raw?.bgPreset && !raw?.image);
+                const safeImg = !isText && isSafeImageUrl(raw?.image) ? raw.image.trim() : (!isText ? './images/stories/story1.jpg' : '');
+                const text = String(raw?.caption || '').trim().slice(0, 160);
+                const stickers = (Array.isArray(raw?.stickers) ? raw.stickers : []).slice(0, 6).map((st) => ({
+                    text: String(st?.text || '').trim().slice(0, 32),
+                    xPct: Math.max(8, Math.min(92, Math.round(Number(st?.xPct) || 50))),
+                    yPct: Math.max(12, Math.min(86, Math.round(Number(st?.yPct) || 45))),
+                })).filter((st) => st.text);
+                return { image: safeImg, bgPreset: isText && STORY_BG_PRESETS.has(raw?.bgPreset) ? raw.bgPreset : (isText ? 'bg-preset-blue' : ''), caption: text || (isText ? 'Sharing a quick moment!' : ''), stickers };
+            });
+            if (!cleanSlides.length) return { ok: false, error: 'Add at least one slide.' };
+            commit((s) => {
+                const story = (s.stories || []).find((item) => item.id === storyId && item.authorId === s.currentUserId);
+                if (!story) return;
+                if (!Array.isArray(story.slides)) story.slides = [];
+                story.slides.push(...cleanSlides);
+                story.updatedAt = Date.now();
+                pushActivity(s, `Added ${cleanSlides.length} ${cleanSlides.length === 1 ? 'slide' : 'slides'} to your story.`);
+            });
+            return { ok: true, addedCount: cleanSlides.length, totalSlides: currentLen + cleanSlides.length };
+        },
+
         updateFullProfile({ name, bio, work, education, location, relationship, hobbies, avatar, cover }) {
             if (name !== undefined && String(name).trim().length < 2) {
                 return { ok: false, error: 'Name must be at least 2 characters.' };
@@ -202,6 +227,13 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 s.marketplace = s.marketplace.filter((m) => !(m.id === listingId && m.sellerId === s.currentUserId));
                 s.savedItems = s.savedItems.filter((i) => !(i.type === 'marketplace' && i.refId === listingId));
+                if (s.savedByUser && typeof s.savedByUser === 'object') {
+                    for (const uidKey of Object.keys(s.savedByUser)) {
+                        if (Array.isArray(s.savedByUser[uidKey])) {
+                            s.savedByUser[uidKey] = s.savedByUser[uidKey].filter((i) => !(i.type === 'marketplace' && i.refId === listingId));
+                        }
+                    }
+                }
             });
             pruneUnusedMedia(getState()).catch(() => {});
         },
@@ -220,6 +252,7 @@ export function createCommunityActions(getState, commit) {
                     postsPerDay: 'New group',
                     avatar: isSafeImageUrl(avatar) ? avatar.trim() : './images/posts/golden-wall.jpg',
                     joined: true,
+                    joinedByUser: { [s.currentUserId]: true },
                     ownerId: s.currentUserId,
                     description: String(description || 'Welcome to our new Facebook group!').trim().slice(0, 260),
                 });

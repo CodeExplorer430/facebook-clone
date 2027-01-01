@@ -158,6 +158,11 @@ export function createSocialActions(getState, commit) {
             commit((s) => {
                 s.posts = s.posts.filter((p) => !(p.id === postId && p.authorId === s.currentUserId));
                 s.savedItems = s.savedItems.filter((item) => !(item.type === 'post' && item.refId === postId));
+                if (s.savedByUser && typeof s.savedByUser === 'object') {
+                    for (const k of Object.keys(s.savedByUser)) {
+                        if (Array.isArray(s.savedByUser[k])) s.savedByUser[k] = s.savedByUser[k].filter((i) => !(i.type === 'post' && i.refId === postId));
+                    }
+                }
                 s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
             });
             pruneUnusedMedia(getState()).catch(() => {});

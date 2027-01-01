@@ -245,3 +245,135 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
         opacity: 0.85;
     }
 }
+
+/* v2.7.0 Structured Marketplace Offer Cards in Messenger & Chat Dock */
+.msg-offer-card {
+    width: min(296px, 78vw);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+
+.msg-offer-header {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    align-items: center;
+    color: inherit;
+    text-decoration: none;
+}
+
+.msg-offer-header:hover {
+    background: var(--bg-hover);
+    text-decoration: none;
+}
+
+.msg-offer-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.msg-offer-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--fb-blue-text);
+}
+
+.msg-offer-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.msg-offer-prices {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 15px;
+    margin-top: 2px;
+}
+
+.msg-offer-ask {
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: line-through;
+}
+
+.msg-offer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+}
+
+.msg-offer-status {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+}
+
+.msg-offer-status.status-pending,
+.msg-offer-status.status-countered {
+    background: var(--fb-blue-soft);
+    color: var(--fb-blue-text);
+}
+
+.msg-offer-status.status-accepted {
+    background: #1f6814;
+    color: #ffffff;
+}
+
+.msg-offer-status.status-declined {
+    background: var(--fb-red);
+    color: #ffffff;
+}
+
+.msg-offer-actions {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.msg-offer-counter-form {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+}
+
+.chat-offer-chip {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.16);
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.chat-msg.incoming .chat-offer-chip {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+}

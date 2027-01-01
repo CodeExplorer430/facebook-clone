@@ -90,6 +90,85 @@ function openEditMsgModal(threadId, msg) {
     input.focus();
 }
 
+function renderOfferCard(threadId, msg, currentUserId) {
+    const o = msg.offer;
+    if (!o) return null;
+    const statusLabels = {
+        pending: 'Pending Offer',
+        countered: 'Counter Offer',
+        accepted: 'Accepted · Sold',
+        declined: 'Declined',
+    };
+    const canRespond = (o.status === 'pending' || o.status === 'countered') && o.proposedBy !== currentUserId;
+    const counterInput = canRespond ? el('input', {
+        type: 'number',
+        min: '1',
+        max: '999999',
+        className: 'field-input',
+        style: 'width:92px;padding:4px 8px;font-size:12.5px;',
+        value: String(Math.max(1, Math.round((o.amount + o.askPrice) / 2))),
+        'aria-label': `Counter offer amount for ${o.title}`,
+    }) : null;
+    const counterForm = canRespond ? el('form', {
+        className: 'msg-offer-counter-form hidden',
+        onSubmit: (e) => {
+            e.preventDefault();
+            const res = store.respondToOffer(threadId, msg.id, 'counter', Number(counterInput.value));
+            if (!res.ok) { showToast(res.error || 'Invalid counter offer.'); return; }
+            showToast(`Sent counter offer of $${Math.round(Number(counterInput.value))}.`);
+        },
+    }, [
+        counterInput,
+        el('button', { type: 'submit', className: 'btn btn-primary', style: 'min-height:28px;padding:0 10px;font-size:12px;' }, 'Send'),
+    ]) : null;
+
+    return el('div', { className: 'msg-offer-card', dataset: { offerStatus: o.status } }, [
+        el('a', { href: o.listingId ? `#/marketplace/${o.listingId}` : '#/marketplace', className: 'msg-offer-header' }, [
+            o.image && isSafeImageUrl(o.image)
+                ? el('img', { src: o.image, alt: o.title, className: 'msg-offer-thumb', loading: 'lazy', decoding: 'async' })
+                : null,
+            el('div', { style: 'min-width:0;flex:1;' }, [
+                el('div', { className: 'msg-offer-kicker' }, 'Marketplace Offer'),
+                el('div', { className: 'msg-offer-title' }, o.title),
+                el('div', { className: 'msg-offer-prices' }, [
+                    el('strong', {}, `$${o.amount}`),
+                    o.askPrice ? el('span', { className: 'msg-offer-ask' }, `Listed $${o.askPrice}`) : null,
+                ]),
+            ]),
+        ]),
+        el('div', { className: 'msg-offer-footer' }, [
+            el('span', { className: `msg-offer-status status-${o.status}` }, statusLabels[o.status] || 'Pending Offer'),
+            canRespond ? el('div', { className: 'msg-offer-actions' }, [
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-primary',
+                    style: 'min-height:28px;padding:0 10px;font-size:12px;',
+                    onClick: () => {
+                        const res = store.respondToOffer(threadId, msg.id, 'accept');
+                        showToast(res.ok ? `Offer accepted ($${o.amount})!` : (res.error || 'Could not accept offer.'));
+                    },
+                }, 'Accept'),
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-secondary',
+                    style: 'min-height:28px;padding:0 10px;font-size:12px;',
+                    onClick: () => { counterForm.classList.toggle('hidden'); if (!counterForm.classList.contains('hidden')) counterInput.focus(); },
+                }, 'Counter'),
+                el('button', {
+                    type: 'button',
+                    className: 'btn btn-ghost',
+                    style: 'min-height:28px;padding:0 8px;font-size:12px;',
+                    onClick: () => {
+                        const res = store.respondToOffer(threadId, msg.id, 'decline');
+                        showToast(res.ok ? 'Offer declined.' : (res.error || 'Could not decline offer.'));
+                    },
+                }, 'Decline'),
+            ]) : null,
+        ]),
+        counterForm,
+    ]);
+}
+
 export function renderMessageList({ thread, peer, state, searchQ, onReply, resolveThreadDisplay }) {
     const nodes = [];
     let lastDay = '';
@@ -164,6 +243,9 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                     },
                 }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · ${formatDuration(dur)}`]);
                 contentNodes.push(voicePill);
+            }
+            if (msg.offer) {
+                contentNodes.push(renderOfferCard(thread.id, msg, state.currentUserId));
             }
             if (msg.text) {
                 contentNodes.push(el('div', { className: `msg-bubble${matchesSearch ? ' highlight-match' : ''}`, title: formatRelativeTime(msg.createdAt) }, [

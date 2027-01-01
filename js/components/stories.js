@@ -161,6 +161,13 @@ function openStoryViewer(startStoryIdOrIdx) {
                         ]),
                     ]),
                     el('div', { style: 'display:flex;gap:6px;' }, [
+                        isOwn && story.slides.length < 4 ? el('button', {
+                            type: 'button',
+                            className: 'icon-btn icon-btn-sm',
+                            'aria-label': 'Add slide to story',
+                            title: 'Add slide to story',
+                            onClick: () => { stopViewer(); openCreateStoryModal({ appendToStory: story }); },
+                        }, iconSvg('plus', { size: 15 })) : null,
                         isOwn ? el('button', {
                             type: 'button',
                             className: 'icon-btn icon-btn-sm',

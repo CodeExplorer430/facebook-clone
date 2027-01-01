@@ -126,6 +126,11 @@ export function renderChatDock() {
                 })) : null,
                 msg.voice ? `🎤 Voice note (${formatDuration(msg.voice.durationSec)})` : null,
                 msg.file ? `📎 ${msg.file.name}` : null,
+                msg.offer ? el('button', {
+                    type: 'button',
+                    className: 'chat-offer-chip',
+                    onClick: () => { store.closeChat(threadId); navigateTo('messages', threadId); },
+                }, `🏷️ Offer $${msg.offer.amount} · ${msg.offer.title} (${msg.offer.status})`) : null,
                 msg.text || '',
             ]);
         }));

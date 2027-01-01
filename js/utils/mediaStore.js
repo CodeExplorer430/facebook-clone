@@ -170,6 +170,7 @@ export function collectMediaRefs(state) {
         for (const m of th?.messages || []) {
             visit(m?.image);
             visit(m?.voice?.audioUrl);
+            visit(m?.offer?.image);
         }
     }
     for (const m of state?.marketplace || []) visit(m?.image);
@@ -301,6 +302,7 @@ async function transformMediaFields(clone, transformer) {
         for (const m of th?.messages || []) {
             if (m?.image) m.image = await transformer(m.image, 'msg');
             if (m?.voice?.audioUrl) m.voice.audioUrl = await transformer(m.voice.audioUrl, 'voice');
+            if (m?.offer?.image) m.offer.image = await transformer(m.offer.image, 'mkt');
         }
     }
     for (const m of clone.marketplace || []) {

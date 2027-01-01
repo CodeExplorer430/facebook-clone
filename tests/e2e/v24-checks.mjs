@@ -32,8 +32,10 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     assert.equal(focusedLabel, 'React Love', 'ArrowRight in reaction dock must move focus to next reaction');
     await page.keyboard.press('Escape');
     assert.equal(await firstDock.getAttribute('aria-hidden'), 'true', 'Escape must hide reaction dock');
-    const dockOpacity = await firstDock.evaluate((n) => Number(getComputedStyle(n).opacity));
-    assert.equal(dockOpacity, 0, 'Reaction dock must remain visually hidden after Escape');
+    await page.waitForFunction(() => {
+        const dock = document.querySelector('.post-card .reaction-dock');
+        return dock && Number(getComputedStyle(dock).opacity) === 0;
+    }, { timeout: 2000 });
 
     // 3b. WAI-ARIA tablist ArrowRight keyboard navigation on Feed filter tabs
     const allTab = page.locator('.feed-filter-pills[role="tablist"] [role="tab"]').first();
@@ -179,4 +181,38 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.click('#watch-mini-player button[aria-label="Mute mini-player"]');
     await page.click('#watch-mini-player button:has-text("Open")');
     assert.equal(await page.locator('#watch-mini-player').count(), 0);
+
+    // 9. v2.7.0 Structured Marketplace Offer card -> seller persona Accept -> status Accepted · Sold
+    await page.goto(`${baseUrl}/home.html#/marketplace/mkt-2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.modal-dialog button:has-text("Make Offer")');
+    await page.click('.modal-dialog button:has-text("Make Offer")');
+    await page.waitForSelector('.chat-offer-chip');
+
+    // Switch persona to seller (Sarah Johnson = user2 owns mkt-2) and accept offer in Messenger
+    await page.click('#account-menu-btn');
+    await page.click('.persona-chip[data-persona-id="user2"]');
+    await page.goto(`${baseUrl}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.msg-offer-card button:has-text("Accept")');
+    await page.click('.msg-offer-card button:has-text("Accept")');
+    await page.locator('.msg-offer-status.status-accepted', { hasText: 'Accepted' }).waitFor({ state: 'visible' });
+
+    // Switch back to John Doe (user1) and append a slide to own published story
+    await page.click('#account-menu-btn');
+    await page.click('.persona-chip[data-persona-id="user1"]');
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.locator('.story-tile.create-story-tile').click();
+    await page.waitForSelector('.modal-dialog button:has-text("Text Slide")');
+    await page.click('.modal-dialog button:has-text("Text Slide")');
+    await page.fill('input[aria-label="Story slide caption"]', 'First slide v27');
+    await page.click('.modal-dialog button:has-text("Share to Story")');
+    await page.locator('.story-tile[aria-label="View John Doe\'s story"]').first().click();
+    await page.waitForSelector('button[aria-label="Add slide to story"]');
+    await page.click('button[aria-label="Add slide to story"]');
+    await page.waitForSelector('.modal-dialog button:has-text("Add to Story")');
+    await page.fill('input[aria-label="Story slide caption"]', 'Appended slide 2');
+    await page.click('.modal-dialog button:has-text("Add to Story")');
+    await page.locator('.story-tile[aria-label="View John Doe\'s story"]').first().click();
+    await page.waitForSelector('.story-progress-track');
+    assert.equal(await page.locator('.story-progress-track').count(), 2, 'Appended story must display 2 progress tracks');
+    await page.keyboard.press('Escape');
 }
