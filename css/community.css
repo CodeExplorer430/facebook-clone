@@ -328,11 +328,7 @@
     margin-top: 14px;
 }
 
-/* Accessibility & Density Preferences */
-html.compact-mode body {
-    font-size: 14px;
-}
-
+/* Accessibility & Motion Preferences */
 html.reduced-motion *,
 html.reduced-motion *::before,
 html.reduced-motion *::after {

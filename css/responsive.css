@@ -238,7 +238,7 @@
         grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
     }
 
-    .icon-btn {
+    .icon-btn:not(.icon-btn-sm) {
         width: 36px;
         height: 36px;
     }

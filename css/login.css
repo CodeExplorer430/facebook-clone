@@ -218,7 +218,7 @@
 }
 
 .footer-list a.active {
-    color: var(--text-secondary);
+    color: var(--text-primary);
     font-weight: 600;
 }
 

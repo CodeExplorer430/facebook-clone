@@ -376,6 +376,8 @@ try {
 
     await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Messenger Mobile 390px');
+    const smIconWidth = await page.locator('#new-group-chat-btn').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    assert.equal(smIconWidth, 32, 'Mobile <=480px must keep .icon-btn-sm at 32px');
     await capture(page, '13-messenger-mobile');
 
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);

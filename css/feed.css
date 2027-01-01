@@ -252,15 +252,14 @@
     background: var(--bg-hover);
 }
 
-.post-action-btn.reacted-like { color: #0866ff; }
+.post-action-btn.reacted-like { color: var(--fb-blue-text); }
 .post-action-btn.reacted-love { color: #c41838; }
 .post-action-btn.reacted-care,
 .post-action-btn.reacted-haha,
 .post-action-btn.reacted-wow,
-.post-action-btn.reacted-sad { color: #9a6700; }
+.post-action-btn.reacted-sad { color: #8c5d00; }
 .post-action-btn.reacted-angry { color: #b84a00; }
 
-[data-theme="dark"] .post-action-btn.reacted-like { color: #6ab0ff; }
 [data-theme="dark"] .post-action-btn.reacted-love { color: #ff6b81; }
 [data-theme="dark"] .post-action-btn.reacted-care,
 [data-theme="dark"] .post-action-btn.reacted-haha,

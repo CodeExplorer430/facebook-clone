@@ -136,7 +136,7 @@
 }
 
 /* Compact Mode Density Overrides */
-html.compact-mode {
+html.compact-mode body {
     font-size: 13.5px;
 }
 
