@@ -39,6 +39,8 @@ function syncResetGeneration() {
     listFilter = 'inbox';
     listSearch = '';
     inChatSearch = '';
+    showInfoDrawer = null;
+    mobileListOpen = true;
     activeReplyMsg = null;
     lastThreadId = null;
     lastScrolledThread = null;
@@ -204,6 +206,7 @@ export function renderMessagesView(threadParam = null) {
                         activeReplyMsg = null;
                         manualUnreadThreads.delete(th.id);
                         mobileListOpen = false;
+                        if (typeof window !== 'undefined' && window.innerWidth <= 1040) showInfoDrawer = false;
                         navigateTo('messages', th.id);
                     },
                 }, [
@@ -277,7 +280,7 @@ export function renderMessagesView(threadParam = null) {
                 if (!res.ok) {
                     typingMessengerThreads.delete(activeThread.id);
                     if (res.error) showToast(res.error);
-                    return;
+                    return false;
                 }
                 const prevTimer = activeReplyTimers.get(activeThread.id);
                 if (prevTimer) clearTimeout(prevTimer);
@@ -287,6 +290,7 @@ export function renderMessagesView(threadParam = null) {
                     store.receiveSimulatedReply(activeThread.id, gen);
                 }, 700);
                 activeReplyTimers.set(activeThread.id, timer);
+                return true;
             },
         });
 

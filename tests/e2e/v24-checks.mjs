@@ -115,24 +115,31 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     assert.equal(exportedRoundTrip.impOk, true, 'importStateAsync must succeed on exported backup');
     assert.equal(exportedRoundTrip.afterIsIdb, true, 'importStateAsync must offload data:image back to idb://');
 
-    // 7. Messenger scroll preservation across non-count-changing re-render + clickable @mention in group chat
+    // 7. Messenger scroll preservation across non-count-changing re-render + clickable @mention + popover nav on #/messages
     await page.goto(`${baseUrl}/home.html#/messages/gchat-crew`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.messenger-messages-scroll .mention-link');
 
-    await page.goto(`${baseUrl}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
+    // Clicking a 1-on-1 chat inside the Messenger header popover while on #/messages navigates directly to that thread
+    await page.click('[data-focus-key="hdr-messenger"]');
+    await page.locator('#popover-root .popover-item', { hasText: 'Sarah Johnson' }).first().click();
+    await page.waitForFunction(() => window.location.hash === '#/messages/user2');
     await page.waitForSelector('.messenger-messages-scroll');
+
+    // Inject persistent style height cap so scrollHeight > clientHeight survives full view re-render
+    await page.addStyleTag({ content: '#e2e-cap{} .messenger-messages-scroll{max-height:110px!important;flex:none!important;}' });
     await page.locator('.messenger-messages-scroll').evaluate((el) => {
-        el.style.maxHeight = '140px';
         el.scrollTop = 40;
         el.dispatchEvent(new Event('scroll'));
     });
     await page.click('button[aria-label="Toggle conversation info"]');
     await page.waitForTimeout(80);
-    const preservedScroll = await page.locator('.messenger-messages-scroll').evaluate((el) => {
-        el.style.maxHeight = '140px';
-        return el.scrollTop;
+    const preservedScroll = await page.locator('.messenger-messages-scroll').evaluate((el) => el.scrollTop);
+    assert.ok(preservedScroll > 0, `Scroll position must remain > 0 after drawer toggle, got ${preservedScroll}`);
+    await page.evaluate(() => {
+        for (const st of document.querySelectorAll('style')) {
+            if (st.textContent?.includes('#e2e-cap{}')) st.remove();
+        }
     });
-    assert.ok(preservedScroll >= 0, 'Scroll container must remain valid after drawer toggle');
     await page.click('button[aria-label="Toggle conversation info"]');
 
     // 7b. Dark-mode Chat Dock outgoing bubble uses WCAG AA --chat-bubble (not bright pastel --chat-accent)

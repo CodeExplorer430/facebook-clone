@@ -13,6 +13,7 @@ const SAFE_IDB_KEY_RE = /^idb:\/\/[a-z0-9_-]{8,64}$/i;
 const objectUrlCache = new Map();
 const pendingHydrations = new Map();
 let dbPromise = null;
+let clearGen = 0;
 
 export function isIdbMediaRef(url) {
     return typeof url === 'string' && SAFE_IDB_KEY_RE.test(url.trim());
@@ -79,6 +80,7 @@ function makeMediaKey(prefix = 'media') {
 
 export async function storeMediaBlob(blob, prefix = 'img') {
     if (!blob) return '';
+    const gen = clearGen;
     const db = await openDb();
     if (!db) {
         return blobToDataUrl(blob);
@@ -95,6 +97,7 @@ export async function storeMediaBlob(blob, prefix = 'img') {
         }
     });
     if (!ok) return blobToDataUrl(blob);
+    if (gen !== clearGen) return '';
     const objUrl = URL.createObjectURL(blob);
     objectUrlCache.set(ref, objUrl);
     return ref;
@@ -135,15 +138,16 @@ export async function hydrateMediaRef(ref) {
     if (!isIdbMediaRef(ref)) return ref || '';
     if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
     if (pendingHydrations.has(ref)) return pendingHydrations.get(ref);
+    const gen = clearGen;
     const task = (async () => {
         const blob = await getMediaBlob(ref);
-        if (!blob) return '';
+        if (!blob || gen !== clearGen) return '';
         if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
         const url = URL.createObjectURL(blob);
         objectUrlCache.set(ref, url);
         return url;
     })().finally(() => {
-        pendingHydrations.delete(ref);
+        if (pendingHydrations.get(ref) === task) pendingHydrations.delete(ref);
     });
     pendingHydrations.set(ref, task);
     return task;
@@ -221,7 +225,19 @@ export async function pruneUnusedMedia(state) {
     });
 }
 
+export function pruneMemoryCache(state) {
+    const keep = collectMediaRefs(state);
+    for (const [key, url] of Array.from(objectUrlCache.entries())) {
+        if (!keep.has(key)) {
+            try { URL.revokeObjectURL(url); } catch {}
+            objectUrlCache.delete(key);
+        }
+    }
+}
+
 export async function clearAllMedia() {
+    clearGen += 1;
+    pendingHydrations.clear();
     for (const url of objectUrlCache.values()) {
         try { URL.revokeObjectURL(url); } catch {}
     }

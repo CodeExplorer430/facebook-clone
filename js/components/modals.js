@@ -99,7 +99,7 @@ export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
         if (isIdbMediaRef(target)) {
             const cached = resolveMediaUrl(target);
             if (cached) imgEl.src = cached;
-            else hydrateMediaRef(target).then((u) => { if (u) imgEl.src = u; });
+            else hydrateMediaRef(target).then((u) => { if (u && list[idx] === target) imgEl.src = u; });
         } else {
             imgEl.src = target;
         }

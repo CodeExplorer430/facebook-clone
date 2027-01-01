@@ -27,7 +27,7 @@ function sendWithReply(threadId, payload) {
     if (!res.ok) {
         typingThreads.delete(threadId);
         if (res.error) showToast(res.error);
-        return;
+        return false;
     }
     const prev = replyTimers.get(threadId);
     if (prev) clearTimeout(prev);
@@ -38,6 +38,7 @@ function sendWithReply(threadId, payload) {
         store.receiveSimulatedReply(threadId, gen);
     }, 650);
     replyTimers.set(threadId, timer);
+    return true;
 }
 
 function peerForThread(threadId, state) {
@@ -218,9 +219,10 @@ export function renderChatDock() {
                     event.preventDefault();
                     if (!input.value.trim()) return;
                     const text = input.value;
-                    draftByThread.set(threadId, '');
-                    input.value = '';
-                    sendWithReply(threadId, { text });
+                    if (sendWithReply(threadId, { text })) {
+                        draftByThread.set(threadId, '');
+                        input.value = '';
+                    }
                 },
             }, [
                 photoInput,

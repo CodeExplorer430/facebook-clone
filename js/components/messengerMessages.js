@@ -15,8 +15,10 @@ import { openModal, closeModal, openLightbox, showToast } from './modals.js';
 const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '😠', '👍'];
 let activeAudio = null;
 let activeAudioMsgId = null;
+let playbackGen = 0;
 
 export function stopActiveVoicePlayback() {
+    playbackGen += 1;
     if (activeAudio) {
         activeAudio.pause();
         activeAudio = null;
@@ -140,8 +142,10 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                             return;
                         }
                         stopActiveVoicePlayback();
+                        const myGen = playbackGen;
                         const rawUrl = msg.voice.audioUrl && isSafeAudioUrl(msg.voice.audioUrl) ? msg.voice.audioUrl : '';
                         const playableUrl = rawUrl ? await hydrateMediaRef(rawUrl) : '';
+                        if (myGen !== playbackGen) return;
                         if (playableUrl) {
                             const audio = new Audio(playableUrl);
                             activeAudio = audio;

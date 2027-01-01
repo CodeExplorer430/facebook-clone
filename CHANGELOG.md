@@ -2,6 +2,26 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.6.0] — 2027-01-01
+
+### Fixed
+- **P1 Async Races & Messenger Flow Polish:**
+  - `headerPopovers.js`: Clicking a 1-on-1 chat in the Messenger header popover while already on `#/messages` now navigates directly to `#/messages/:threadId` instead of calling `store.openChat()` into a hidden `#chat-dock`.
+  - `store.js`: `store.importStateAsync()` now awaits `preloadMediaCache(state)` before calling `notify()` so subscribers re-render before the promise resolves; cross-tab `storage` sync now calls `pruneMemoryCache(state)` to revoke stale cached ObjectURLs removed by other tabs.
+  - `mediaStore.js`: Added monotonic `clearGen` generation counter in `clearAllMedia()` so in-flight `hydrateMediaRef()` / `storeMediaBlob()` promises cannot re-populate `objectUrlCache` with unrevoked ObjectURLs after a reset.
+  - `messagesView.js`: Reset `mobileListOpen` and `showInfoDrawer` in `syncResetGeneration()` across persona switches/resets, and auto-close the mobile Info Drawer when switching threads on compact viewports (`<= 1040px`).
+  - `messengerMessages.js`: Added `playbackGen` generation guard around async voice-note `hydrateMediaRef()` playback to prevent overlapping audio or off-route playback after rapid clicks/navigation.
+  - `modals.js`: Guarded `openLightbox` `idb://` async slide hydration with `list[idx] === target` to prevent rapid arrow-key navigation from flashing an older slide.
+  - `chatDock.js` & `messengerComposer.js`: Preserved typed input and saved drafts when `store.sendMessage()` fails (`!res.ok`) instead of clearing before send verification.
+- **P2 Contrast, Accessibility, Defensive Validation & Test Rigor:**
+  - `css/tokens.css`: Raised dark-mode `--text-muted` from `#9ca0a5` (`4.27:1`) to `#a4a8ad` (**`4.65:1`** WCAG AA over `--bg-input` `#3a3b3c`).
+  - `tests/e2e/v24-checks.mjs`: Replaced tautological `preservedScroll >= 0` check with a real persistent height-capped `preservedScroll > 0` assertion plus an E2E check for Messenger header popover navigation while on `#/messages`.
+  - `feedView.js` & `friendsView.js`: Checked `store.sendMessage().ok` before recording birthday wishes and showing success toasts.
+  - `platformActions.js` & `store.js`: Routed `logout()` draft cleanup through the store's injected `storage` backend (`clearDraftStorage`).
+  - `stories.js`, `watchView.js`, `savedView.js`, `socialActions.js`: Added `aria-pressed` to Story Viewer pause/resume button, live `Playback speed Nx` `aria-label` on Watch speed toggle, `decoding="async"` on Saved thumbnails, and `hasUser()` guard in `acceptFriend()`.
+  - `tests/unit/store.test.mjs`: Added unit tests covering `importStateAsync()` notify ordering, `logout()` custom storage draft cleanup, and `acceptFriend()` prototype-key rejection.
+  - Bumped Service Worker cache to `fb-clone-v2.6.0` and `package.json` to `2.6.0`.
+
 ## [2.5.0] — 2027-01-01
 
 ### Added

@@ -88,7 +88,7 @@ export function renderSavedView() {
 
     const list = resolved.length
         ? resolved.map(({ raw, data }) => el('article', { className: 'card saved-item-card' }, [
-            el('img', { src: data.image, alt: data.title, className: 'saved-thumb', loading: 'lazy' }),
+            el('img', { src: data.image, alt: data.title, className: 'saved-thumb', loading: 'lazy', decoding: 'async' }),
             el('div', { style: 'flex:1;min-width:0;' }, [
                 el('h3', { style: 'font-size:16px;margin-bottom:4px;' }, data.title),
                 el('p', { className: 'search-result-meta' }, data.sub),

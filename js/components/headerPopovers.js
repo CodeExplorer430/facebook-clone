@@ -170,8 +170,11 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                 className: `popover-item${thread.unread ? ' unread' : ''}`,
                 onClick: () => {
                     closePopovers();
-                    if (thread.isGroup) navigateTo('messages', thread.id);
-                    else store.openChat(thread.id);
+                    if (thread.isGroup || parseHash(window.location.hash).name === 'messages') {
+                        navigateTo('messages', thread.id);
+                    } else {
+                        store.openChat(thread.id);
+                    }
                 },
             }, [
                 avatarEl(peer, { size: 'md', showOnline: showActive && peer.online }),

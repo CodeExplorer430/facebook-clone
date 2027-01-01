@@ -135,7 +135,11 @@ export function renderFriendsView() {
                         onSubmit: (e) => {
                             e.preventDefault();
                             if (!wishInput.value.trim()) return;
-                            store.sendMessage(bdayUser.id, { text: wishInput.value.trim() });
+                            const res = store.sendMessage(bdayUser.id, { text: wishInput.value.trim() });
+                            if (!res.ok) {
+                                if (res.error) showToast(res.error);
+                                return;
+                            }
                             store.openChat(bdayUser.id);
                             wishInput.value = '';
                             showToast(`Birthday wish sent to ${bdayUser.name}!`);

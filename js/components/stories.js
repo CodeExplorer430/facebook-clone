@@ -68,6 +68,7 @@ function openStoryViewer(startStoryIdOrIdx) {
         clear(pauseBtnRef);
         pauseBtnRef.appendChild(iconSvg(paused ? 'play' : 'pause', { size: 16 }));
         pauseBtnRef.setAttribute('aria-label', paused ? 'Resume story' : 'Pause story');
+        pauseBtnRef.setAttribute('aria-pressed', String(paused));
     }
 
     function advance(step) {
@@ -120,6 +121,7 @@ function openStoryViewer(startStoryIdOrIdx) {
             type: 'button',
             className: 'icon-btn icon-btn-sm',
             'aria-label': paused ? 'Resume story' : 'Pause story',
+            'aria-pressed': String(paused),
             onClick: () => { paused = !paused; updatePauseBtn(); },
         }, iconSvg(paused ? 'play' : 'pause', { size: 16 }));
 

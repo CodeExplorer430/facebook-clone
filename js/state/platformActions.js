@@ -6,7 +6,7 @@
 import { isSafeImageUrl } from '../utils/dom.js';
 import { uid } from './socialActions.js';
 
-export function createPlatformActions(getState, commit) {
+export function createPlatformActions(getState, commit, meta = {}) {
     return {
         login(identifier) {
             const cleaned = String(identifier || '').trim().slice(0, 100);
@@ -38,7 +38,11 @@ export function createPlatformActions(getState, commit) {
             commit((s) => {
                 s.authenticated = false;
             });
-            try { window.localStorage?.removeItem('fb_clone_composer_draft_v1'); } catch {}
+            if (typeof meta.clearDraftStorage === 'function') {
+                meta.clearDraftStorage();
+            } else {
+                try { window.localStorage?.removeItem('fb_clone_composer_draft_v1'); } catch {}
+            }
         },
 
         toggleTheme() {

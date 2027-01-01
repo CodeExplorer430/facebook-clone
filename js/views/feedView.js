@@ -239,8 +239,12 @@ export function renderFeedView() {
                         store.openChat(birthdayUser.id);
                         return;
                     }
+                    const res = store.sendMessage(birthdayUser.id, `Happy Birthday, ${birthdayUser.name.split(' ')[0]}! 🎉`);
+                    if (!res.ok) {
+                        if (res.error) showToast(res.error);
+                        return;
+                    }
                     wishedBirthdayIds.add(birthdayUser.id);
-                    store.sendMessage(birthdayUser.id, `Happy Birthday, ${birthdayUser.name.split(' ')[0]}! 🎉`);
                     store.openChat(birthdayUser.id);
                     showToast(`Sent birthday wish to ${birthdayUser.name}!`);
                 },

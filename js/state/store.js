@@ -6,7 +6,7 @@
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isValidLocale } from '../utils/i18n.js';
-import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneUnusedMedia } from '../utils/mediaStore.js';
+import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneMemoryCache, pruneUnusedMedia } from '../utils/mediaStore.js';
 import { normalizeState, sanitizeImportedUrls, savePersonaSnapshot, syncPersonaFields } from './storeNormalize.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
@@ -121,6 +121,7 @@ export function createStore(storage = null) {
                     state = sanitizeImportedUrls(next);
                     syncPersonaFields(state);
                     lastSerialized = JSON.stringify(state);
+                    pruneMemoryCache(state);
                     preloadMediaCache(state).finally(() => notify());
                 }
             } catch {
@@ -135,7 +136,7 @@ export function createStore(storage = null) {
         getResetGeneration: () => resetGeneration,
     };
 
-    function applyImportedNormalized(normalized) {
+    function applyImportedNormalized(normalized, { awaitPreload = false } = {}) {
         delete normalized.exportedAt;
         resetGeneration += 1;
         activeMessengerThreadId = null;
@@ -143,8 +144,14 @@ export function createStore(storage = null) {
         state = sanitizeImportedUrls(normalized);
         syncPersonaFields(state);
         persist();
-        preloadMediaCache(state).finally(() => notify());
+        pruneMemoryCache(state);
         pruneUnusedMedia(state).catch(() => {});
+        const preloadPromise = preloadMediaCache(state);
+        if (awaitPreload) {
+            return preloadPromise.catch(() => {}).then(() => { notify(); });
+        }
+        preloadPromise.finally(() => notify());
+        return undefined;
     }
 
     return {
@@ -234,11 +241,11 @@ export function createStore(storage = null) {
             }
             const clean = sanitizeImportedUrls(normalized);
             await importOffloadMedia(clean);
-            applyImportedNormalized(clean);
+            await applyImportedNormalized(clean, { awaitPreload: true });
             return { ok: true };
         },
         ...createSocialActions(getState, commit),
-        ...createPlatformActions(getState, commit),
+        ...createPlatformActions(getState, commit, { clearDraftStorage }),
         ...createMessengerActions(getState, commit, meta),
         ...createCommunityActions(getState, commit),
     };

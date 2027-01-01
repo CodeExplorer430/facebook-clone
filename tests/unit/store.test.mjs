@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, STORAGE_KEY } from '../../js/state/store.js';
+import { createStore, STORAGE_KEY, COMPOSER_DRAFT_KEY } from '../../js/state/store.js';
 
 function createMemoryStorage(initial = {}) {
     const map = new Map(Object.entries(initial));
@@ -309,4 +309,28 @@ test('persona switching enables two-sided Messenger, per-user scoping, locale pe
     assert.equal(newest.slides[0].image, './images/stories/story1.jpg');
     assert.equal(newest.slides[0].stickers[0].xPct, 92);
     assert.equal(newest.slides[0].stickers[0].yPct, 12);
+});
+
+test('v2.6.0 closure: importStateAsync awaits notify, logout clears drafts via custom storage, and acceptFriend rejects prototype keys', async () => {
+    const mem = createMemoryStorage({ [COMPOSER_DRAFT_KEY]: JSON.stringify({ 'user1:feed': 'Unsent draft' }) });
+    const s = createStore(mem);
+    let notified = 0;
+    s.subscribe(() => { notified += 1; });
+
+    // importStateAsync must notify subscribers before resolving
+    const exported = await s.exportStateAsync();
+    const res = await s.importStateAsync(exported);
+    assert.equal(res.ok, true);
+    assert.ok(notified >= 1, 'importStateAsync must notify subscribers before resolving');
+
+    // logout clears composer draft via injected storage backend (not just window.localStorage)
+    mem.setItem(COMPOSER_DRAFT_KEY, JSON.stringify({ 'user1:feed': 'Another draft' }));
+    s.logout();
+    assert.equal(mem.getItem(COMPOSER_DRAFT_KEY), null, 'logout must clear draft storage via store backend');
+
+    // acceptFriend ignores non-user / prototype keys cleanly
+    const notifCountBefore = s.getState().notifications.length;
+    s.acceptFriend('toString');
+    s.acceptFriend('nonexistent_user');
+    assert.equal(s.getState().notifications.length, notifCountBefore);
 });

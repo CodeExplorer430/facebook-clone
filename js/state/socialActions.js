@@ -335,7 +335,7 @@ export function createSocialActions(getState, commit) {
 
         acceptFriend(userId) {
             commit((s) => {
-                if (s.friendships[userId] !== 'incoming') return;
+                if (!hasUser(s.users, userId) || s.friendships[userId] !== 'incoming') return;
                 setPairFriend(s, userId, 'friends', 'friends');
                 const person = s.users[userId];
                 if (person) {

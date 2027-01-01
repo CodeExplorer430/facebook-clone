@@ -200,7 +200,7 @@ export function renderWatchView(targetVideoId = null) {
                 showToast('Pinned video to Mini-Player.');
             },
         }, 'PiP');
-        const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;', 'aria-label': 'Playback speed' }, `${speed}x`);
+        const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;', 'aria-label': `Playback speed ${speed}x` }, `${speed}x`);
         const muteBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': muted ? 'Unmute video' : 'Mute video', 'aria-pressed': String(muted) }, iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 15 }));
 
         function stopVideoTimer() {
@@ -255,6 +255,7 @@ export function renderWatchView(targetVideoId = null) {
             speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
             savePlayback();
             speedBtn.textContent = `${speed}x`;
+            speedBtn.setAttribute('aria-label', `Playback speed ${speed}x`);
         });
         muteBtn.addEventListener('click', () => {
             muted = !muted;

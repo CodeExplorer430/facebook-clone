@@ -225,9 +225,10 @@ export function createMessengerComposer({
             event.preventDefault();
             if (!textInput.value.trim()) return;
             const val = textInput.value;
-            draftTextByThread.delete(thread.id);
-            textInput.value = '';
-            onSend({ text: val, replyToId: replyTarget?.id || null });
+            if (onSend({ text: val, replyToId: replyTarget?.id || null }) !== false) {
+                draftTextByThread.delete(thread.id);
+                textInput.value = '';
+            }
         },
     }, [
         photoInput,
