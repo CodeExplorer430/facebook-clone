@@ -26,6 +26,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
+          cache: 'npm'
 
       - name: Verify all gates (sizes, static, unit, E2E) before publishing
         run: |
@@ -41,6 +42,7 @@ jobs:
           mkdir -p _site
           cp index.html home.html 404.html sw.js robots.txt googlef2e437fd00f3b0ef.html manifest.webmanifest .nojekyll _site/
           cp -r css js images _site/
+          rm -f _site/images/CREDITS.md
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

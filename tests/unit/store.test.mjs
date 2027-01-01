@@ -223,6 +223,9 @@ test('feed polls validate options and vote/switch/undo accurately, and JSON back
     tampered.events[0].cover = 'javascript:alert(1)';
     tampered.notifications[0].route = 'javascript:alert(1)';
     tampered.stories[0].slides[0].stickers = [{ text: 'Bad', xPct: '999;background:red', yPct: -50 }];
+    tampered.blockedByUser = 'corrupt-string';
+    tampered.snoozedByUser = 12345;
+    tampered.blockedUserIds = ['user4'];
     s.resetDemoData();
     assert.equal(s.importState('{bad-json').ok, false);
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 1 })).ok, false);
@@ -230,6 +233,12 @@ test('feed polls validate options and vote/switch/undo accurately, and JSON back
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'length', users: [], posts: [] })).ok, false);
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'user1', users: { user1: null }, posts: [] })).ok, false);
     assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
+    assert.deepEqual(s.getState().blockedUserIds, ['user4']);
+    // Switching persona after corrupt blockedByUser/snoozedByUser must never crash
+    assert.equal(s.switchUser('user2').ok, true);
+    assert.deepEqual(s.getState().blockedUserIds, []);
+    assert.equal(s.switchUser('user1').ok, true);
+    assert.deepEqual(s.getState().blockedUserIds, ['user4']);
 
     // Prototype key on reaction/openChat cannot corrupt state
     s.setReaction(pollPostId, 'toString');
@@ -262,6 +271,16 @@ test('persona switching enables two-sided Messenger, per-user scoping, locale pe
     assert.equal(s.switchUser('user2').ok, true);
     assert.equal(s.getState().currentUserId, 'user2');
     assert.equal(s.getState().posts.find((p) => p.id === 'post-1').userReaction, null);
+    // Symmetric friendships: Sarah sees John (user1) as 'friends' immediately after persona switch
+    assert.equal(s.getState().friendships.user1, 'friends');
+    assert.equal(s.getState().friendships.user2, undefined);
+
+    // Reciprocal friend request across personas (Sarah sends to user10 -> user10 sees incoming from Sarah)
+    s.sendFriendRequest('user10');
+    assert.equal(s.getState().friendships.user10, 'pending_sent');
+    assert.equal(s.switchUser('user10').ok, true);
+    assert.equal(s.getState().friendships.user2, 'incoming');
+    assert.equal(s.switchUser('user2').ok, true);
 
     // Sarah (user2) can send via thread ID 'user2' OR peer ID 'user1', and simulated reply comes from John ('user1')
     const beforeLen = s.getState().threads.user2.messages.length;

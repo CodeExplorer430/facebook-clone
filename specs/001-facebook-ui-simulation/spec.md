@@ -1,7 +1,7 @@
 # Specification — 001: Facebook Web UI Vanilla Simulation
 
 - **Spec ID:** `001-facebook-ui-simulation`
-- **Status:** `VERIFIED (Gates A → D Complete — v2.4.0)`
+- **Status:** `VERIFIED (Gates A → D Complete — v2.5.0)`
 - **Owner:** `CodeExplorer430`
 
 ## Actors

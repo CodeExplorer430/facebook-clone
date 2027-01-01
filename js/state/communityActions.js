@@ -155,6 +155,7 @@ export function createCommunityActions(getState, commit) {
                 }
                 pushActivity(s, 'Updated profile details.');
             });
+            pruneUnusedMedia(getState()).catch(() => {});
             return { ok: true };
         },
 
@@ -178,6 +179,8 @@ export function createCommunityActions(getState, commit) {
         },
 
         toggleFollowCreator(userId) {
+            const current = getState();
+            if (!current.users || !Object.prototype.hasOwnProperty.call(current.users, userId) || userId === current.currentUserId) return;
             commit((s) => {
                 if (!Array.isArray(s.followedCreatorIds)) s.followedCreatorIds = [];
                 if (s.followedCreatorIds.includes(userId)) {
@@ -260,6 +263,7 @@ export function createCommunityActions(getState, commit) {
                     goingCount: 1,
                     interestedCount: 0,
                     rsvp: 'going',
+                    rsvpsByUser: { [s.currentUserId]: 'going' },
                 });
                 pushActivity(s, `Created event "${cleanTitle}".`);
             });
@@ -289,6 +293,7 @@ export function createCommunityActions(getState, commit) {
                     followersCount: 1,
                     following: true,
                     owned: true,
+                    ownerId: s.currentUserId,
                 });
                 pushActivity(s, `Created Page "${cleanName}".`);
             });

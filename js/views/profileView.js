@@ -5,7 +5,7 @@
  */
 
 import { store } from '../state/store.js';
-import { el } from '../utils/dom.js';
+import { el, bindTablistKeyboard } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -109,6 +109,17 @@ export function renderProfileView(targetUserId = null) {
             actionButtons.push(el('button', { type: 'button', className: 'btn btn-primary', onClick: () => { store.sendFriendRequest(userId); showToast(`Friend request sent to ${user.name}.`); } }, [iconSvg('plus', { size: 16, color: '#fff' }), 'Add friend']));
         }
         actionButtons.push(el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => store.openChat(userId) }, [iconSvg('messenger', { size: 16 }), 'Message']));
+        actionButtons.push(el('button', {
+            type: 'button',
+            className: 'btn btn-secondary',
+            onClick: () => confirmDialog({
+                title: `Block ${user.name}?`,
+                message: `${user.name} will be hidden from your feed, comments, stories, and search results until you unblock them.`,
+                confirmLabel: 'Block',
+                danger: true,
+                onConfirm: () => { store.toggleBlockUser(userId); showToast(`Blocked ${user.name}.`); },
+            }),
+        }, 'Block'));
     }
 
     const headerBand = el('section', { className: 'profile-header-band', 'aria-label': `${user.name} profile header` }, [
@@ -126,7 +137,7 @@ export function renderProfileView(targetUserId = null) {
                 ]),
                 el('div', { className: 'profile-actions' }, actionButtons),
             ]),
-            el('nav', { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Profile sections' }, [
+            bindTablistKeyboard(el('nav', { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Profile sections' }, [
                 { id: 'posts', label: t('posts', {}, locale) },
                 { id: 'about', label: t('about', {}, locale) },
                 { id: 'friends', label: t('friends', {}, locale) },
@@ -138,7 +149,7 @@ export function renderProfileView(targetUserId = null) {
                 'aria-selected': String(activeTab === tab.id),
                 className: `profile-tab-btn${activeTab === tab.id ? ' active' : ''}`,
                 onClick: () => { activeTab = tab.id; requestViewRender(); },
-            }, tab.label))),
+            }, tab.label))), 'profile-section'),
         ]),
     ]);
 
@@ -164,7 +175,7 @@ export function renderProfileView(targetUserId = null) {
                     className: 'media-thumb-btn',
                     'aria-label': `View ${user.name} photo ${i + 1}`,
                     onClick: () => openLightbox(userPhotos, `${user.name}'s photos`, i),
-                }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy' }))
+                }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy', decoding: 'async' }))
             )),
         ]),
         el('section', { className: 'card intro-card' }, [
@@ -174,7 +185,7 @@ export function renderProfileView(targetUserId = null) {
             ]),
             el('div', { className: 'mini-grid-3' }, friendsList.slice(0, 6).map((f) =>
                 el('a', { href: `#/profile/${f.id}`, style: 'text-align:center;color:var(--text-primary);font-size:12px;font-weight:600;' }, [
-                    el('img', { src: f.avatar, alt: f.name, loading: 'lazy' }),
+                    el('img', { src: f.avatar, alt: f.name, loading: 'lazy', decoding: 'async' }),
                     el('div', { style: 'margin-top:3px;' }, f.name.split(' ')[0]),
                 ])
             )),
@@ -209,7 +220,7 @@ export function renderProfileView(targetUserId = null) {
             el('section', { className: 'card', style: 'padding:18px;' }, [
                 el('h2', { style: 'margin-bottom:14px;' }, `Friends (${friendsList.length})`),
                 el('div', { className: 'cards-grid' }, friendsList.map((f) => el('div', { className: 'card person-card' }, [
-                    el('img', { src: f.avatar, alt: f.name, className: 'person-card-photo', loading: 'lazy' }),
+                    el('img', { src: f.avatar, alt: f.name, className: 'person-card-photo', loading: 'lazy', decoding: 'async' }),
                     el('div', { className: 'person-card-body' }, [
                         el('a', { href: `#/profile/${f.id}`, className: 'person-card-name' }, f.name),
                         el('span', { className: 'person-card-sub' }, f.location || 'Facebook friend'),
@@ -229,7 +240,7 @@ export function renderProfileView(targetUserId = null) {
                     className: 'photo-tile',
                     'aria-label': `Open photo ${i + 1}`,
                     onClick: () => openLightbox(userPhotos, `${user.name}'s photo`, i),
-                }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy' })))),
+                }, el('img', { src, alt: `${user.name} photo ${i + 1}`, loading: 'lazy', decoding: 'async' })))),
             ]),
         ]);
     } else {
@@ -238,7 +249,7 @@ export function renderProfileView(targetUserId = null) {
                 el('h2', { style: 'margin-bottom:14px;' }, `Videos (${userVideos.length})`),
                 userVideos.length
                     ? el('div', { className: 'marketplace-grid' }, userVideos.map((v) => el('a', { href: `#/watch/${v.id}`, className: 'card listing-card' }, [
-                        el('img', { src: v.thumbnail, alt: v.title, className: 'listing-card-img', loading: 'lazy' }),
+                        el('img', { src: v.thumbnail, alt: v.title, className: 'listing-card-img', loading: 'lazy', decoding: 'async' }),
                         el('div', { className: 'listing-card-body' }, [
                             el('div', { className: 'listing-title', style: 'font-weight:600;' }, v.title),
                             el('div', { className: 'listing-location' }, v.views),

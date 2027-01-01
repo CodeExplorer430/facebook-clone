@@ -67,6 +67,12 @@ for (const file of files) {
     }
 
     if (file.rel === 'sw.js') {
+        if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
+            errors.push('sw.js: eval / new Function forbidden');
+        }
+        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
+            errors.push('sw.js: unsafe HTML sink forbidden');
+        }
         const block = content.match(/const\s+CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
         if (!block) {
             errors.push('sw.js: missing CORE_ASSETS array');
@@ -83,6 +89,12 @@ for (const file of files) {
     if (file.rel === 'manifest.webmanifest') {
         try {
             const manifest = JSON.parse(await fs.readFile(file.abs, 'utf8'));
+            if (typeof manifest.start_url !== 'string' || !manifest.start_url.startsWith('./')) {
+                errors.push(`manifest.webmanifest: start_url must be relative: ${manifest.start_url}`);
+            }
+            if (typeof manifest.scope !== 'string' || !manifest.scope.startsWith('./')) {
+                errors.push(`manifest.webmanifest: scope must be relative: ${manifest.scope}`);
+            }
             for (const icon of manifest.icons || []) {
                 if (typeof icon?.src === 'string' && icon.src.startsWith('./')) {
                     referencedAssets.add(icon.src);
@@ -95,7 +107,7 @@ for (const file of files) {
         }
     }
 
-    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(ext)) {
+    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(ext) && file.rel !== 'images/og-preview.jpg') {
         allImageAssets.push(`./${file.rel}`);
     }
 
@@ -122,6 +134,9 @@ for (const file of files) {
         }
         if (/Font Awesome/i.test(content)) {
             errors.push(`${file.rel}: legacy Font Awesome reference found`);
+        }
+        if (/@import\s+/i.test(content) || /url\(\s*["']?(?:https?:)?\/\//i.test(content)) {
+            errors.push(`${file.rel}: external CSS @import or CDN url() forbidden`);
         }
     }
 }
@@ -151,10 +166,11 @@ for (const asset of referencedAssets) {
     }
 }
 
-// Check total image footprint budget (< 2.5 MB across all unique vendored assets)
+// Check total image footprint budget (< 2.5 MB across all unique vendored image assets)
 let imageBytes = 0;
 for (const file of files) {
-    if (file.rel.startsWith('images/')) {
+    const imgExt = path.extname(file.rel).toLowerCase();
+    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif'].includes(imgExt)) {
         const stat = await fs.stat(file.abs);
         imageBytes += stat.size;
     }

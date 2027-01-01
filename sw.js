@@ -3,7 +3,7 @@
  * and root local development. Precaches 100% of JS modules, CSS stylesheets, and local images.
  */
 
-const CACHE_NAME = 'fb-clone-v2.4.0';
+const CACHE_NAME = 'fb-clone-v2.5.0';
 
 const CORE_ASSETS = [
     './',
@@ -41,7 +41,6 @@ const CORE_ASSETS = [
     './images/marketplace/pourover.jpg',
     './images/marketplace/scooter.jpg',
     './images/marketplace/shoes.jpg',
-    './images/og-preview.jpg',
     './images/posts/baguio-pines.jpg',
     './images/posts/cookies.jpg',
     './images/posts/desk-setup.jpg',
@@ -95,8 +94,10 @@ const CORE_ASSETS = [
     './js/components/postCard.js',
     './js/components/postComments.js',
     './js/components/postComposer.js',
+    './js/components/postComposerDrafts.js',
     './js/components/postModals.js',
     './js/components/postPoll.js',
+    './js/components/postReactionDock.js',
     './js/components/profileEditModal.js',
     './js/components/shortcutsModal.js',
     './js/components/stories.js',
@@ -190,12 +191,12 @@ self.addEventListener('fetch', (event) => {
             fetch(req)
                 .then((res) => {
                     if (res.status === 200 && res.type === 'basic') {
-                        safeCachePut(req, res);
+                        event.waitUntil(safeCachePut(req, res));
                     }
                     return res;
                 })
                 .catch(async () => (
-                    (await caches.match(req))
+                    (await caches.match(req, { ignoreSearch: true }))
                     || (await caches.match('./home.html'))
                     || (await caches.match('./index.html'))
                     || offlineResponse()

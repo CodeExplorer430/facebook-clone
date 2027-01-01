@@ -149,7 +149,7 @@ export function renderReelsMode(state) {
         'aria-label': 'Add a Reel comment',
         onInput: (e) => reelCommentDrafts.set(current.id, e.target.value),
     });
-    const comments = current.comments || [];
+    const comments = (current.comments || []).filter((c) => !blocked.has(c.authorId));
 
     return el('div', { className: 'reels-shell' }, [
         el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [

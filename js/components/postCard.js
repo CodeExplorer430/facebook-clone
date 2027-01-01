@@ -6,7 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime, isSafeImageUrl } from '../utils/dom.js';
-import { iconSvg, REACTIONS, REACTION_BY_KEY, reactionBadge } from '../utils/icons.js';
+import { iconSvg, reactionBadge } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { renderRichText } from '../utils/richText.js';
 import { confirmDialog, openLightbox, showToast } from './modals.js';
@@ -14,20 +14,13 @@ import { openPostComposerModal } from './postComposer.js';
 import { openReactionBreakdownModal, openSharePostModal } from './postModals.js';
 import { renderPostCommentsSection, expandCommentsForPost, totalCommentsCount } from './postComments.js';
 import { renderPostPoll } from './postPoll.js';
+import { createReactionActionItem, closeAllReactionDocks } from './postReactionDock.js';
 
 let menuDismissBound = false;
 
 function closeAllPostMenus() {
     document.querySelectorAll('.post-menu-dropdown:not(.hidden)').forEach((menu) => menu.classList.add('hidden'));
     document.querySelectorAll('.post-menu-trigger[aria-expanded="true"]').forEach((btn) => btn.setAttribute('aria-expanded', 'false'));
-}
-
-function closeAllReactionDocks() {
-    document.querySelectorAll('.reaction-dock.open').forEach((dock) => {
-        dock.classList.remove('open');
-        dock.setAttribute('aria-hidden', 'true');
-        dock.querySelectorAll('.reaction-choice').forEach((b) => b.setAttribute('tabindex', '-1'));
-    });
 }
 
 function ensureGlobalMenuDismiss() {
@@ -121,10 +114,10 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
     const group = post.groupId ? state.groups.find((g) => g.id === post.groupId) : null;
     const isOwn = post.authorId === state.currentUserId;
     const isSaved = state.savedItems.some((i) => i.type === 'post' && i.refId === post.id);
+    const blocked = new Set(state.blockedUserIds || []);
     const totalReacts = totalReactions(post);
-    const commentCount = totalCommentsCount(post);
-    const activeReaction = post.userReaction ? REACTION_BY_KEY[post.userReaction] : null;
-    const taggedNames = (post.taggedUserIds || []).map((id) => state.users[id]?.name).filter(Boolean);
+    const commentCount = totalCommentsCount(post, blocked);
+    const taggedNames = (post.taggedUserIds || []).filter((id) => !blocked.has(id)).map((id) => state.users[id]?.name).filter(Boolean);
 
     const menuDropdown = el('div', { className: 'post-menu-dropdown hidden', role: 'menu' }, [
         el('button', {
@@ -241,7 +234,7 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
     let sharedEmbed = null;
     if (post.sharedPostId) {
         const sharedOrig = state.posts.find((p) => p.id === post.sharedPostId);
-        if (sharedOrig) {
+        if (sharedOrig && !blocked.has(sharedOrig.authorId)) {
             const sharedOrigAuthor = state.users[sharedOrig.authorId] || me;
             const sharedImg = sharedOrig.images?.[0] || sharedOrig.image;
             sharedEmbed = el('div', { className: 'shared-post-embed' }, [
@@ -287,89 +280,13 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
         ]),
     ]);
 
-    let openTimer = null;
-    let closeTimer = null;
-    let pressTimer = null;
-    let longPressed = false;
-    const choiceBtns = REACTIONS.map((r) => el('button', {
-        type: 'button',
-        className: 'reaction-choice',
-        tabindex: '-1',
-        dataset: { label: r.label },
-        title: r.label,
-        'aria-label': `React ${r.label}`,
-        onClick: (event) => {
-            event.stopPropagation();
-            clearTimeout(openTimer);
-            clearTimeout(closeTimer);
-            setDockOpen(false);
-            store.setReaction(post.id, r.key);
-        },
-    }, r.emoji));
-
-    const reactionDock = el('div', {
-        className: 'reaction-dock',
-        role: 'toolbar',
-        'aria-label': 'Choose a reaction',
-        'aria-hidden': 'true',
-    }, choiceBtns);
-
-    function setDockOpen(open) {
-        reactionDock.classList.toggle('open', open);
-        reactionDock.setAttribute('aria-hidden', String(!open));
-        choiceBtns.forEach((btn) => btn.setAttribute('tabindex', open ? '0' : '-1'));
-    }
-
-    const openDockSoon = () => { clearTimeout(closeTimer); clearTimeout(openTimer); openTimer = setTimeout(() => setDockOpen(true), 150); };
-    const closeDockSoon = () => { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => setDockOpen(false), 360); };
-    reactionDock.addEventListener('mouseenter', () => { clearTimeout(closeTimer); setDockOpen(true); });
-    reactionDock.addEventListener('mouseleave', closeDockSoon);
-    reactionDock.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { e.stopPropagation(); setDockOpen(false); likeBtn.focus(); }
-    });
-
-    const likeBtn = el('button', {
-        type: 'button',
-        className: `post-action-btn${activeReaction ? ` reacted-${activeReaction.key}` : ''}`,
-        'aria-pressed': String(Boolean(activeReaction)),
-        'aria-haspopup': 'true',
-        onKeydown: (e) => {
-            if (e.key === 'ArrowUp' || e.key === 'ContextMenu') {
-                e.preventDefault();
-                setDockOpen(true);
-                choiceBtns[0]?.focus();
-            }
-        },
-        onPointerdown: (e) => {
-            if (e.pointerType !== 'touch') return;
-            longPressed = false;
-            pressTimer = setTimeout(() => {
-                longPressed = true;
-                setDockOpen(true);
-            }, 380);
-        },
-        onPointerup: () => clearTimeout(pressTimer),
-        onPointercancel: () => clearTimeout(pressTimer),
-        onClick: () => {
-            if (longPressed) { longPressed = false; return; }
-            clearTimeout(openTimer);
-            clearTimeout(closeTimer);
-            setDockOpen(false);
-            store.setReaction(post.id, activeReaction ? activeReaction.key : 'like');
-        },
-    }, [
-        activeReaction ? el('span', { 'aria-hidden': 'true' }, activeReaction.emoji) : iconSvg('thumbsUp', { size: 18 }),
-        el('span', {}, activeReaction ? activeReaction.label : t('like', {}, state.locale)),
-    ]);
-
-    const reactActionItem = el('div', { className: 'post-action-item' }, [likeBtn, reactionDock]);
-    reactActionItem.addEventListener('mouseenter', openDockSoon);
-    reactActionItem.addEventListener('mouseleave', closeDockSoon);
+    const reactActionItem = createReactionActionItem(post, state.locale);
+    const reduced = Boolean(state.settings?.reducedMotion);
 
     const actions = el('div', { className: 'post-action-bar' }, [
         reactActionItem,
         el('div', { className: 'post-action-item' }, [
-            el('button', { type: 'button', className: 'post-action-btn', onClick: () => { commentInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); commentInput.focus(); } }, [
+            el('button', { type: 'button', className: 'post-action-btn', onClick: () => { commentInput.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }); commentInput.focus(); } }, [
                 iconSvg('comment', { size: 18 }), el('span', {}, t('comment', {}, state.locale)),
             ]),
         ]),

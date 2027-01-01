@@ -5,7 +5,9 @@
  */
 
 import { store } from '../state/store.js';
+import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
@@ -215,19 +217,28 @@ export function openCreateListingModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Publish Listing'),
     ]);
 
-    openModal({ title: 'Create New Listing', body: form });
+    openModal({
+        title: 'Create New Listing',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
 }
 
 export function renderMarketplaceView(listingId = null) {
     syncMarketReset();
     const state = store.getState();
     const locale = state.locale || 'en';
-    const savedIds = new Set(state.savedItems.filter((i) => i.type === 'marketplace').map((i) => i.refId));
+    const blocked = new Set(state.blockedUserIds || []);
+    const visibleMarket = state.marketplace.filter((item) => !blocked.has(item.sellerId));
+    const visibleIds = new Set(visibleMarket.map((m) => m.id));
+    const savedIds = new Set(
+        state.savedItems.filter((i) => i.type === 'marketplace' && visibleIds.has(i.refId)).map((i) => i.refId)
+    );
 
     if (!listingId) {
         lastOpenedListingId = null;
     } else if (listingId !== lastOpenedListingId) {
-        const target = state.marketplace.find((item) => item.id === listingId);
+        const target = visibleMarket.find((item) => item.id === listingId);
         if (target) {
             lastOpenedListingId = listingId;
             queueMicrotask(() => openListingDetailModal(target));
@@ -237,9 +248,7 @@ export function renderMarketplaceView(listingId = null) {
     const minVal = minPriceFilter !== '' && Number.isFinite(Number(minPriceFilter)) ? Number(minPriceFilter) : null;
     const maxVal = maxPriceFilter !== '' && Number.isFinite(Number(maxPriceFilter)) ? Number(maxPriceFilter) : null;
 
-    const blocked = new Set(state.blockedUserIds || []);
-    let filtered = state.marketplace.filter((item) => {
-        if (blocked.has(item.sellerId)) return false;
+    let filtered = visibleMarket.filter((item) => {
         if (marketTab === 'buying' && !savedIds.has(item.id)) return false;
         if (marketTab === 'selling' && item.sellerId !== state.currentUserId) return false;
         if (marketTab === 'browse' && selectedCategory !== 'All' && item.category !== selectedCategory) return false;
@@ -315,14 +324,23 @@ export function renderMarketplaceView(listingId = null) {
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${marketTab === tab.id ? ' active' : ''}`,
-            onClick: () => { marketTab = tab.id; requestViewRender(); },
+            onClick: () => {
+                marketTab = tab.id;
+                if (listingId) navigateTo('marketplace');
+                else requestViewRender();
+            },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('marketplace', { size: 17 })), el('span', {}, tab.label)])),
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, t('categories', {}, locale)),
         ...MARKET_CATEGORIES.map((cat) => el('button', {
             type: 'button',
             className: `side-item${marketTab === 'browse' && selectedCategory === cat ? ' active' : ''}`,
-            onClick: () => { marketTab = 'browse'; selectedCategory = cat; requestViewRender(); },
+            onClick: () => {
+                marketTab = 'browse';
+                selectedCategory = cat;
+                if (listingId) navigateTo('marketplace');
+                else requestViewRender();
+            },
         }, [el('span', { className: 'side-icon-circle' }, iconSvg('tag', { size: 16 })), el('span', {}, cat)])),
     ]);
 

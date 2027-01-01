@@ -5,6 +5,7 @@
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -48,7 +49,11 @@ export function openCreateGroupModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Create Group'),
     ]);
 
-    openModal({ title: 'Create New Group', body: form });
+    openModal({
+        title: 'Create New Group',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
 }
 
 export function renderGroupsView(groupId = null) {
@@ -64,7 +69,8 @@ export function renderGroupsView(groupId = null) {
     const locale = state.locale || 'en';
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
-    const joinedGroups = state.groups.filter((g) => g.joined);
+    const visibleGroups = state.groups.filter((g) => !blocked.has(g.ownerId));
+    const joinedGroups = visibleGroups.filter((g) => g.joined);
     const joinedIds = new Set(joinedGroups.map((g) => g.id));
     const groupPosts = state.posts.filter((p) => (
         p.groupId
@@ -113,7 +119,7 @@ export function renderGroupsView(groupId = null) {
             groupPosts.length ? groupPosts.map((p) => renderPostCard(p)) : el('div', { className: 'card empty-state' }, 'Join a group or publish a post to see group activity.'),
         ]);
     } else {
-        const list = groupsTab === 'yours' ? joinedGroups : state.groups;
+        const list = groupsTab === 'yours' ? joinedGroups : visibleGroups;
         content = el('div', { style: 'max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:14px;' }, [
             el('h2', { style: 'font-size:20px;' }, groupsTab === 'yours' ? 'Your Groups' : 'Discover Communities'),
             ...list.map((grp) => el('article', { className: 'card group-card' }, [

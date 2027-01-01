@@ -118,7 +118,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
         },
 
         setChatQuickEmoji(threadId, emoji) {
-            const clean = String(emoji || '👍').trim().slice(0, 4);
+            const clean = Array.from(String(emoji || '👍').trim()).slice(0, 4).join('').slice(0, 12);
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (thread) thread.quickEmoji = clean || '👍';

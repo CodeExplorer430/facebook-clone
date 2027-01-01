@@ -25,6 +25,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
+          cache: 'npm'
 
       - name: File-size policy gate
         run: npm run check:sizes

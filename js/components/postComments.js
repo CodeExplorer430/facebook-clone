@@ -39,18 +39,21 @@ export function expandCommentsForPost(postId) {
     requestViewRender();
 }
 
-export function totalCommentsCount(post) {
-    return (post.comments || []).reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
+export function totalCommentsCount(post, blocked = new Set()) {
+    return (post.comments || [])
+        .filter((c) => !blocked.has(c.authorId))
+        .reduce((acc, c) => acc + 1 + (c.replies || []).filter((r) => !blocked.has(r.authorId)).length, 0);
 }
 
-function buildCommentNode(post, comment, state) {
+function buildCommentNode(post, comment, state, blocked) {
     const author = state.users[comment.authorId] || state.users[state.currentUserId];
     const isOwn = comment.authorId === state.currentUserId;
     const key = `${post.id}:${comment.id}`;
     const isEditing = isOwn && editingCommentKeys.has(key);
+    const visibleReplies = (comment.replies || []).filter((r) => !blocked.has(r.authorId));
 
     const repliesNode = el('div', { className: 'comment-replies' }, [
-        ...(comment.replies || []).map((reply) => {
+        ...visibleReplies.map((reply) => {
             const replyAuthor = state.users[reply.authorId] || author;
             const isOwnReply = reply.authorId === state.currentUserId;
             return el('div', { className: 'comment-row' }, [
@@ -88,7 +91,7 @@ function buildCommentNode(post, comment, state) {
             'aria-label': `Reply to ${author.name}`,
             onInput: (e) => replyDrafts.set(key, e.target.value),
         });
-        attachMentionAutocomplete(replyInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
+        attachMentionAutocomplete(replyInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id)));
         repliesNode.appendChild(el('form', {
             className: 'comment-form',
             onSubmit: (event) => {
@@ -180,7 +183,7 @@ function buildCommentNode(post, comment, state) {
                 el('span', {}, formatRelativeTime(comment.createdAt)),
                 comment.likes > 0 ? el('span', { className: 'comment-like-pill' }, `👍 ${comment.likes}`) : null,
             ]),
-            (comment.replies?.length || activeReplyBoxes.has(key)) ? repliesNode : null,
+            (visibleReplies.length || activeReplyBoxes.has(key)) ? repliesNode : null,
         ]),
     ]);
 }
@@ -188,8 +191,9 @@ function buildCommentNode(post, comment, state) {
 export function renderPostCommentsSection(post, state, commentInput, { expandAll = false } = {}) {
     syncCommentsReset();
     const me = state.users[state.currentUserId];
+    const blocked = new Set(state.blockedUserIds || []);
     const sortMode = commentSortMap.get(post.id) || 'relevant';
-    const sortedComments = [...(post.comments || [])];
+    const sortedComments = (post.comments || []).filter((c) => !blocked.has(c.authorId));
     if (sortMode === 'newest') {
         sortedComments.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     } else {
@@ -201,7 +205,7 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
 
     if (commentDrafts.has(post.id)) commentInput.value = commentDrafts.get(post.id);
     commentInput.addEventListener('input', () => commentDrafts.set(post.id, commentInput.value));
-    attachMentionAutocomplete(commentInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
+    attachMentionAutocomplete(commentInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id)));
 
     return el('div', { className: 'comments-section' }, [
         sortedComments.length > 1 ? el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
@@ -223,7 +227,7 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
                 },
             }, sortMode === 'newest' ? 'Newest first ▾' : 'Most relevant ▾'),
         ]) : null,
-        ...visibleComments.map((c) => buildCommentNode(post, c, state)),
+        ...visibleComments.map((c) => buildCommentNode(post, c, state, blocked)),
         el('form', {
             className: 'comment-form',
             onSubmit: (event) => {

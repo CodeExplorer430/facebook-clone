@@ -47,7 +47,7 @@ export function renderSearchView(queryParam = '') {
         && !snoozed.has(p.authorId)
         && (matches(p.text) || matches(state.users[p.authorId]?.name))
     ));
-    const groups = state.groups.filter((g) => matches(g.name) || matches(g.description) || matches(g.category));
+    const groups = state.groups.filter((g) => !blocked.has(g.ownerId) && (matches(g.name) || matches(g.description) || matches(g.category)));
     const listings = state.marketplace.filter((m) => !blocked.has(m.sellerId) && (matches(m.title) || matches(m.description) || matches(m.category)));
     const videos = state.videos.filter((v) => !blocked.has(v.authorId) && !snoozed.has(v.authorId) && (matches(v.title) || matches(v.category) || matches(state.users[v.authorId]?.name)));
     const events = (state.events || []).filter((e) => !blocked.has(e.hostId) && (matches(e.title) || matches(e.location) || matches(e.description)));

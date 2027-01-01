@@ -71,8 +71,10 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     msg = s.getState().threads[tId].messages.find((m) => m.id === txt.message.id);
     assert.equal(msg.unsent, true);
 
-    // Customization & Archive / Mute / Delete
+    // Customization & Archive / Mute / Delete (including multi-codepoint ZWJ emoji preservation)
     s.setChatTheme(tId, 'berry');
+    s.setChatQuickEmoji(tId, '👨‍💻');
+    assert.equal(s.getState().threads[tId].quickEmoji, '👨‍💻');
     s.setChatQuickEmoji(tId, '🔥');
     s.setChatNickname(tId, 'user2', 'SJ');
     s.toggleMuteThread(tId);
@@ -169,8 +171,12 @@ test('community completeness: share post, pin, snooze/unhide, edit comment, stor
 
     assert.equal(s.createPage({ name: 'Studio Sol', category: 'Local Business' }).ok, true);
     const pgId = s.getState().pages[0].id;
+    assert.equal(s.getState().pages[0].ownerId, 'user1');
     s.toggleFollowPage(pgId);
     assert.equal(s.getState().pages[0].following, false);
+    // Self-follow creator must be blocked
+    s.toggleFollowCreator('user1');
+    assert.equal(s.getState().followedCreatorIds.includes('user1'), false);
 
     s.updateSettings({ compactMode: true, reducedMotion: true });
     assert.equal(s.getState().settings.compactMode, true);

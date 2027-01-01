@@ -6,6 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, clear, avatarEl } from '../utils/dom.js';
+import { isIdbMediaRef, resolveMediaUrl, hydrateMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
@@ -132,16 +133,26 @@ function openStreamModal(streamId) {
 
     const thumbImg = new Image();
     thumbImg.onload = () => drawGameplayCanvas(canvas, initialStream, frame, thumbImg);
-    if (initialStream.thumbnail) thumbImg.src = initialStream.thumbnail;
+    if (initialStream.thumbnail) {
+        if (isIdbMediaRef(initialStream.thumbnail)) {
+            const cachedThumb = resolveMediaUrl(initialStream.thumbnail);
+            if (cachedThumb) thumbImg.src = cachedThumb;
+            else hydrateMediaRef(initialStream.thumbnail).then((u) => { if (u) thumbImg.src = u; });
+        } else {
+            thumbImg.src = initialStream.thumbnail;
+        }
+    }
 
     syncStreamUI();
     drawGameplayCanvas(canvas, initialStream, 0, thumbImg);
-    timer = setInterval(() => {
-        frame += 1;
-        drawGameplayCanvas(canvas, initialStream, frame, thumbImg);
-    }, 120);
+    if (!store.getState().settings?.reducedMotion) {
+        timer = setInterval(() => {
+            frame += 1;
+            drawGameplayCanvas(canvas, initialStream, frame, thumbImg);
+        }, 120);
+    }
 
-    openModal({ title: initialStream.title, body, wide: true, onClose: () => clearInterval(timer) });
+    openModal({ title: initialStream.title, body, wide: true, onClose: () => { if (timer) clearInterval(timer); } });
 }
 
 export function renderGamingView() {
@@ -217,6 +228,7 @@ export function renderGamingView() {
         el('div', { className: 'feed-filter-pills', style: 'margin-bottom:14px;' }, games.map((g) => el('button', {
             type: 'button',
             className: `pill${selectedGame === g ? ' active' : ''}`,
+            'aria-pressed': String(selectedGame === g),
             onClick: () => { selectedGame = g; requestViewRender(); },
         }, g))),
         el('h2', { style: 'font-size:20px;margin-bottom:14px;' }, selectedGame === 'All Games' ? 'Suggested Live Streams & Clips' : selectedGame),

@@ -5,6 +5,7 @@
 
 import { store } from '../state/store.js';
 import { el, clear } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 
@@ -123,6 +124,7 @@ export function openCreateStoryModal() {
             slideTabsRow.appendChild(el('button', {
                 type: 'button',
                 className: `pill${idx === activeIdx ? ' active' : ''}`,
+                'aria-pressed': String(idx === activeIdx),
                 onClick: () => { if (activeDragCleanup) activeDragCleanup(); activeIdx = idx; renderAllStudio(); },
             }, `Slide ${idx + 1}`));
         });
@@ -161,11 +163,13 @@ export function openCreateStoryModal() {
             el('button', {
                 type: 'button',
                 className: `pill${slide.mode === 'photo' ? ' active' : ''}`,
+                'aria-pressed': String(slide.mode === 'photo'),
                 onClick: () => { slide.mode = 'photo'; renderAllStudio(); },
             }, 'Photo Slide'),
             el('button', {
                 type: 'button',
                 className: `pill${slide.mode === 'text' ? ' active' : ''}`,
+                'aria-pressed': String(slide.mode === 'text'),
                 onClick: () => { slide.mode = 'text'; renderAllStudio(); },
             }, 'Text Slide'),
         ]);
@@ -185,6 +189,7 @@ export function openCreateStoryModal() {
             el('button', {
                 type: 'button',
                 className: `swatch-btn ${p}${slide.bgPreset === p ? ' active' : ''}`,
+                'aria-pressed': String(slide.bgPreset === p),
                 'aria-label': `Select ${p}`,
                 onClick: () => { slide.bgPreset = p; renderAllStudio(); },
             })
@@ -279,6 +284,9 @@ export function openCreateStoryModal() {
         title: 'Story Studio',
         body: form,
         wide: true,
-        onClose: () => { if (activeDragCleanup) activeDragCleanup(); },
+        onClose: () => {
+            if (activeDragCleanup) activeDragCleanup();
+            pruneUnusedMedia(store.getState()).catch(() => {});
+        },
     });
 }

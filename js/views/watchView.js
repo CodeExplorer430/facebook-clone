@@ -12,6 +12,7 @@ import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { createAmbientPlayer } from '../utils/watchAudio.js';
+import { isIdbMediaRef, resolveMediaUrl, hydrateMediaRef } from '../utils/mediaStore.js';
 import { renderReelsMode, openWatchMiniPlayer } from '../components/watchExtras.js';
 import { showToast } from '../components/modals.js';
 
@@ -155,7 +156,15 @@ export function renderWatchView(targetVideoId = null) {
         const canvas = el('canvas', { className: 'video-canvas', width: '640', height: '360' });
         const thumbImg = new Image();
         thumbImg.onload = () => drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
-        if (vid.thumbnail) thumbImg.src = vid.thumbnail;
+        if (vid.thumbnail) {
+            if (isIdbMediaRef(vid.thumbnail)) {
+                const cachedThumb = resolveMediaUrl(vid.thumbnail);
+                if (cachedThumb) thumbImg.src = cachedThumb;
+                else hydrateMediaRef(vid.thumbnail).then((u) => { if (u) thumbImg.src = u; });
+            } else {
+                thumbImg.src = vid.thumbnail;
+            }
+        }
 
         const safeDuration = Math.max(1, Number(vid.durationSec) || 60);
         const initCaption = activeCaptionText(vid, currentSec);
@@ -191,7 +200,7 @@ export function renderWatchView(targetVideoId = null) {
                 showToast('Pinned video to Mini-Player.');
             },
         }, 'PiP');
-        const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;' }, `${speed}x`);
+        const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;', 'aria-label': 'Playback speed' }, `${speed}x`);
         const muteBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': muted ? 'Unmute video' : 'Mute video', 'aria-pressed': String(muted) }, iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 15 }));
 
         function stopVideoTimer() {
@@ -285,12 +294,13 @@ export function renderWatchView(targetVideoId = null) {
                     el('div', {}, [
                         el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
                             el('a', { href: `#/profile/${author.id}`, className: 'post-author-name' }, author.name),
-                            el('button', {
+                            author.id !== state.currentUserId ? el('button', {
                                 type: 'button',
                                 className: 'btn btn-ghost',
                                 style: 'min-height:24px;padding:0 6px;font-size:13px;color:var(--fb-blue-text, var(--fb-blue));',
+                                'aria-pressed': String(isFollowing),
                                 onClick: () => store.toggleFollowCreator(author.id),
-                            }, isFollowing ? t('following', {}, locale) : t('follow', {}, locale)),
+                            }, isFollowing ? t('following', {}, locale) : t('follow', {}, locale)) : null,
                         ]),
                         el('div', { className: 'post-meta-row' }, [el('span', {}, formatRelativeTime(vid.createdAt)), el('span', {}, '·'), el('span', {}, vid.views)]),
                     ]),
@@ -309,9 +319,21 @@ export function renderWatchView(targetVideoId = null) {
                 el('div', { className: 'video-controls' }, [playBtn, scrubber, timeLabel, ccBtn, pipBtn, speedBtn, muteBtn]),
             ]),
             el('div', { className: 'post-action-bar' }, [
-                el('button', { type: 'button', className: `post-action-btn${vid.likedByMe ? ' reacted-like' : ''}`, onClick: () => store.toggleWatchLike(vid.id) }, [iconSvg('thumbsUp', { size: 18 }), `${t('like', {}, locale)} (${vid.likes})`]),
+                el('button', { type: 'button', className: `post-action-btn${vid.likedByMe ? ' reacted-like' : ''}`, 'aria-pressed': String(Boolean(vid.likedByMe)), onClick: () => store.toggleWatchLike(vid.id) }, [iconSvg('thumbsUp', { size: 18 }), `${t('like', {}, locale)} (${vid.likes})`]),
                 el('button', { type: 'button', className: 'post-action-btn', onClick: () => { openCommentVideos.add(vid.id); requestViewRender(); } }, [iconSvg('comment', { size: 18 }), `${t('comment', {}, locale)} (${totalComments})`]),
-                el('button', { type: 'button', className: 'post-action-btn', onClick: () => showToast(`Link copied: #/watch/${vid.id}`) }, [iconSvg('share', { size: 18 }), t('share', {}, locale)]),
+                el('button', {
+                    type: 'button',
+                    className: 'post-action-btn',
+                    onClick: async () => {
+                        const permalink = `${window.location.origin}${window.location.pathname}#/watch/${vid.id}`;
+                        try {
+                            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(permalink);
+                            showToast('Video link copied!');
+                        } catch {
+                            showToast(`Link: #/watch/${vid.id}`);
+                        }
+                    },
+                }, [iconSvg('share', { size: 18 }), t('share', {}, locale)]),
             ]),
             commentsOpen ? el('div', { className: 'comments-section' }, [
                 ...(vid.comments || []).filter((c) => !blocked.has(c.authorId)).map((c) => {

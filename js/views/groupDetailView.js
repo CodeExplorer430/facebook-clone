@@ -4,7 +4,7 @@
  */
 
 import { store } from '../state/store.js';
-import { el } from '../utils/dom.js';
+import { el, bindTablistKeyboard } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -78,7 +78,7 @@ export function renderGroupDetailView(groupId) {
                     el('a', { href: '#/groups', className: 'btn btn-ghost' }, t('groupsTitle', {}, locale)),
                 ]),
             ]),
-            el('nav', { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Group sections' }, [
+            bindTablistKeyboard(el('nav', { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Group sections' }, [
                 { id: 'discussion', label: t('discussion', {}, locale) },
                 { id: 'members', label: `${t('membersLabel', {}, locale)} (${members.length})` },
                 { id: 'media', label: `${t('mediaLabel', {}, locale)} (${media.length})` },
@@ -89,7 +89,7 @@ export function renderGroupDetailView(groupId) {
                 'aria-selected': String(detailTab === tab.id),
                 className: `profile-tab-btn${detailTab === tab.id ? ' active' : ''}`,
                 onClick: () => { detailTab = tab.id; requestViewRender(); },
-            }, tab.label))),
+            }, tab.label))), 'group-section'),
         ]),
     ]);
 

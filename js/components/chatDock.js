@@ -7,7 +7,7 @@
 import { store } from '../state/store.js';
 import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo, parseHash } from '../router.js';
-import { el, clear, avatarEl, debounce, isSafeImageUrl } from '../utils/dom.js';
+import { el, clear, avatarEl, debounce, formatDuration, isSafeImageUrl } from '../utils/dom.js';
 import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
@@ -110,7 +110,6 @@ export function renderChatDock() {
             }
             return el('div', {
                 className: `chat-msg ${isOut ? 'outgoing' : 'incoming'}`,
-                style: isOut ? 'background:var(--chat-accent, var(--fb-blue));' : '',
             }, [
                 msg.image && isSafeImageUrl(msg.image) ? el('button', {
                     type: 'button',
@@ -124,7 +123,7 @@ export function renderChatDock() {
                     decoding: 'async',
                     style: 'max-width:170px;border-radius:10px;margin-bottom:4px;',
                 })) : null,
-                msg.voice ? `🎤 Voice note (0:${String(msg.voice.durationSec).padStart(2, '0')})` : null,
+                msg.voice ? `🎤 Voice note (${formatDuration(msg.voice.durationSec)})` : null,
                 msg.file ? `📎 ${msg.file.name}` : null,
                 msg.text || '',
             ]);
@@ -141,6 +140,7 @@ export function renderChatDock() {
 
         const photoInput = el('input', {
             type: 'file',
+            tabindex: '-1',
             accept: 'image/jpeg,image/png,image/webp,image/gif',
             className: 'sr-only',
             'aria-label': `Send photo to ${contact.name}`,

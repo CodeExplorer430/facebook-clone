@@ -11,6 +11,7 @@ export const IDB_REF_PREFIX = 'idb://';
 const SAFE_IDB_KEY_RE = /^idb:\/\/[a-z0-9_-]{8,64}$/i;
 
 const objectUrlCache = new Map();
+const pendingHydrations = new Map();
 let dbPromise = null;
 
 export function isIdbMediaRef(url) {
@@ -34,8 +35,10 @@ function openDb() {
                 }
             };
             req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
+            req.onerror = () => { dbPromise = null; resolve(null); };
+            req.onblocked = () => { dbPromise = null; resolve(null); };
         } catch {
+            dbPromise = null;
             resolve(null);
         }
     });
@@ -131,11 +134,19 @@ export function resolveMediaUrl(ref) {
 export async function hydrateMediaRef(ref) {
     if (!isIdbMediaRef(ref)) return ref || '';
     if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
-    const blob = await getMediaBlob(ref);
-    if (!blob) return '';
-    const url = URL.createObjectURL(blob);
-    objectUrlCache.set(ref, url);
-    return url;
+    if (pendingHydrations.has(ref)) return pendingHydrations.get(ref);
+    const task = (async () => {
+        const blob = await getMediaBlob(ref);
+        if (!blob) return '';
+        if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
+        const url = URL.createObjectURL(blob);
+        objectUrlCache.set(ref, url);
+        return url;
+    })().finally(() => {
+        pendingHydrations.delete(ref);
+    });
+    pendingHydrations.set(ref, task);
+    return task;
 }
 
 export function collectMediaRefs(state) {
@@ -159,8 +170,12 @@ export function collectMediaRefs(state) {
     }
     for (const m of state?.marketplace || []) visit(m?.image);
     for (const g of state?.groups || []) visit(g?.avatar);
+    for (const v of state?.videos || []) visit(v?.thumbnail);
+    for (const gs of state?.gamingStreams || []) visit(gs?.thumbnail);
     for (const e of state?.events || []) visit(e?.cover);
+    for (const mem of state?.memories || []) visit(mem?.image);
     for (const pg of state?.pages || []) visit(pg?.avatar);
+    for (const sp of state?.sponsored || []) visit(sp?.image);
     return refs;
 }
 
@@ -257,11 +272,23 @@ async function transformMediaFields(clone, transformer) {
     for (const g of clone.groups || []) {
         if (g?.avatar) g.avatar = await transformer(g.avatar, 'grp');
     }
+    for (const v of clone.videos || []) {
+        if (v?.thumbnail) v.thumbnail = await transformer(v.thumbnail, 'vid');
+    }
+    for (const gs of clone.gamingStreams || []) {
+        if (gs?.thumbnail) gs.thumbnail = await transformer(gs.thumbnail, 'game');
+    }
     for (const e of clone.events || []) {
         if (e?.cover) e.cover = await transformer(e.cover, 'ev');
     }
+    for (const mem of clone.memories || []) {
+        if (mem?.image) mem.image = await transformer(mem.image, 'mem');
+    }
     for (const pg of clone.pages || []) {
         if (pg?.avatar) pg.avatar = await transformer(pg.avatar, 'pg');
+    }
+    for (const sp of clone.sponsored || []) {
+        if (sp?.image) sp.image = await transformer(sp.image, 'ad');
     }
     return clone;
 }

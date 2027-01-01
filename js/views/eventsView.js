@@ -7,6 +7,7 @@
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
@@ -71,7 +72,11 @@ export function openCreateEventModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Create Event'),
     ]);
 
-    openModal({ title: 'Create Event', body: form });
+    openModal({
+        title: 'Create Event',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
 }
 
 export function renderEventsView(eventId = null) {
@@ -148,6 +153,7 @@ export function renderEventsView(eventId = null) {
                     el('button', {
                         type: 'button',
                         className: `btn ${ev.rsvp === 'interested' ? 'btn-primary' : 'btn-secondary'}`,
+                        'aria-pressed': String(ev.rsvp === 'interested'),
                         style: 'flex:1;white-space:nowrap;font-size:13.5px;',
                         onClick: () => {
                             store.rsvpEvent(ev.id, 'interested');
@@ -157,6 +163,7 @@ export function renderEventsView(eventId = null) {
                     el('button', {
                         type: 'button',
                         className: `btn ${ev.rsvp === 'going' ? 'btn-primary' : 'btn-secondary'}`,
+                        'aria-pressed': String(ev.rsvp === 'going'),
                         style: 'flex:1;white-space:nowrap;font-size:13.5px;',
                         onClick: () => {
                             store.rsvpEvent(ev.id, 'going');

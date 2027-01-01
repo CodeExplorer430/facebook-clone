@@ -10,6 +10,15 @@ function hasUser(users, id) {
     return Boolean(users && typeof users === 'object' && Object.prototype.hasOwnProperty.call(users, id) && users[id]);
 }
 
+function setPairFriend(s, userId, status, inverse) {
+    s.friendships[userId] = status;
+    if (!s.friendshipsByUser || typeof s.friendshipsByUser !== 'object') s.friendshipsByUser = {};
+    if (!s.friendshipsByUser[s.currentUserId]) s.friendshipsByUser[s.currentUserId] = { ...s.friendships };
+    if (!s.friendshipsByUser[userId]) s.friendshipsByUser[userId] = {};
+    s.friendshipsByUser[s.currentUserId][userId] = status;
+    s.friendshipsByUser[userId][s.currentUserId] = inverse;
+}
+
 const VALID_PRIVACY = new Set(['public', 'friends', 'only_me']);
 const VALID_BG_PRESETS = new Set([
     '',
@@ -141,6 +150,7 @@ export function createSocialActions(getState, commit) {
                     post.bgPreset = (nextImage || hasPoll) ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
                 }
             });
+            pruneUnusedMedia(getState()).catch(() => {});
             return { ok: true };
         },
 
@@ -326,7 +336,7 @@ export function createSocialActions(getState, commit) {
         acceptFriend(userId) {
             commit((s) => {
                 if (s.friendships[userId] !== 'incoming') return;
-                s.friendships[userId] = 'friends';
+                setPairFriend(s, userId, 'friends', 'friends');
                 const person = s.users[userId];
                 if (person) {
                     s.notifications.unshift({
@@ -343,7 +353,7 @@ export function createSocialActions(getState, commit) {
 
         declineFriend(userId) {
             commit((s) => {
-                if (s.friendships[userId] === 'incoming') s.friendships[userId] = 'none';
+                if (s.friendships[userId] === 'incoming') setPairFriend(s, userId, 'none', 'none');
             });
         },
 
@@ -352,20 +362,20 @@ export function createSocialActions(getState, commit) {
             if (!hasUser(state.users, userId) || userId === state.currentUserId) return;
             commit((s) => {
                 if (!s.friendships[userId] || s.friendships[userId] === 'none') {
-                    s.friendships[userId] = 'pending_sent';
+                    setPairFriend(s, userId, 'pending_sent', 'incoming');
                 }
             });
         },
 
         cancelFriendRequest(userId) {
             commit((s) => {
-                if (s.friendships[userId] === 'pending_sent') s.friendships[userId] = 'none';
+                if (s.friendships[userId] === 'pending_sent') setPairFriend(s, userId, 'none', 'none');
             });
         },
 
         unfriend(userId) {
             commit((s) => {
-                if (s.friendships[userId] === 'friends') s.friendships[userId] = 'none';
+                if (s.friendships[userId] === 'friends') setPairFriend(s, userId, 'none', 'none');
             });
         },
     };

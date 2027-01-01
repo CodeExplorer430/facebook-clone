@@ -78,7 +78,7 @@ function buildCommands(state) {
             run: () => navigateTo('profile', u.id),
         }));
 
-    const groups = state.groups.map((g) => ({
+    const groups = state.groups.filter((g) => !blocked.has(g.ownerId)).map((g) => ({
         label: g.name,
         meta: 'Group',
         icon: 'groups',

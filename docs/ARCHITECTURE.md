@@ -1,6 +1,6 @@
 # Architecture & Engineering Design — Facebook Web UI Simulation
 
-This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.4.0`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
+This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.5.0`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
 
 ---
 
@@ -30,7 +30,7 @@ flowchart TB
     subgraph Storage["Browser Primitives"]
         LS["localStorage<br/>Schema v7 Lightweight JSON"]
         IDB["IndexedDB (mediaStore.js)<br/>Uploaded Photo & Voice Blobs (idb://)"]
-        SW["sw.js<br/>100% JS + CSS + Image Precache (fb-clone-v2.4.0)"]
+        SW["sw.js<br/>100% JS + CSS + Image Precache (fb-clone-v2.5.0)"]
     end
 
     IDX --> STORE
@@ -73,7 +73,7 @@ Full-view vanilla DOM re-renders normally destroy keyboard focus and caret posit
 - **Strict Content Security Policy:** `default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';` plus `<meta name="referrer" content="no-referrer">`.
 - **Zero Unsafe Sinks:** Every DOM node is built via `js/utils/dom.js` (`el()`). Inline `<script>` blocks, `on*` string attributes, `innerHTML`, `document.write`, `eval`, and `new Function` are prohibited and statically blocked by `scripts/check-static.mjs`.
 - **XSS-Safe Rich Text (`js/utils/richText.js`):** Tokenizes `#hashtags` and `@mentions` into `TextNode` + `<a>` DOM fragments with zero HTML string interpolation.
-- **URL Validation:** `isSafeImageUrl()` permits only relative `./images/...`, `https://`, and bounded `data:image/*;base64,...` URIs (blocking `javascript:`, `http:`, `..`, and `%2e` path traversal). `isSafeAudioUrl()` enforces bounded `data:audio/*;base64,...` and `blob:` URIs.
+- **URL Validation:** `isSafeImageUrl()` permits only validated `idb://` media refs, relative `./images/...`, `https://`, and bounded `data:image/*;base64,...` URIs (blocking `javascript:`, `http:`, `..`, and `%2e` path traversal). `isSafeAudioUrl()` enforces validated `idb://` refs, same-origin `blob:`, and bounded `data:audio/*;base64,...` URIs.
 - **Safe Demo Sandbox:** Login inputs enforce `autocomplete="off"`, passwords are never persisted or transmitted, `robots.txt` + `<meta name="robots" content="noindex, nofollow">` prevent search-index phishing confusion, and Google Search Console ownership verification is preserved.
 
 ---
@@ -83,7 +83,7 @@ Full-view vanilla DOM re-renders normally destroy keyboard focus and caret posit
 ```mermaid
 sequenceDiagram
     participant B as Browser (/facebook-clone/)
-    participant SW as sw.js (fb-clone-v2.4.0)
+    participant SW as sw.js (fb-clone-v2.5.0)
     participant Net as GitHub Pages CDN
     participant Cache as Cache Storage
 

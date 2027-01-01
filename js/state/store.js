@@ -6,7 +6,7 @@
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isValidLocale } from '../utils/i18n.js';
-import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache } from '../utils/mediaStore.js';
+import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneUnusedMedia } from '../utils/mediaStore.js';
 import { normalizeState, sanitizeImportedUrls, savePersonaSnapshot, syncPersonaFields } from './storeNormalize.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
@@ -143,7 +143,8 @@ export function createStore(storage = null) {
         state = sanitizeImportedUrls(normalized);
         syncPersonaFields(state);
         persist();
-        notify();
+        preloadMediaCache(state).finally(() => notify());
+        pruneUnusedMedia(state).catch(() => {});
     }
 
     return {
@@ -180,7 +181,7 @@ export function createStore(storage = null) {
                 s.currentUserId = userId;
                 s.openChats = [];
                 s.minimizedChats = [];
-                syncPersonaFields(s);
+                syncPersonaFields(s, { switched: true });
             });
             return { ok: true, user: state.users[userId] };
         },
@@ -231,9 +232,9 @@ export function createStore(storage = null) {
             if (!normalized) {
                 return { ok: false, error: `Incompatible or corrupt backup (expected schema v${SCHEMA_VERSION}).` };
             }
-            sanitizeImportedUrls(normalized);
-            await importOffloadMedia(normalized);
-            applyImportedNormalized(normalized);
+            const clean = sanitizeImportedUrls(normalized);
+            await importOffloadMedia(clean);
+            applyImportedNormalized(clean);
             return { ok: true };
         },
         ...createSocialActions(getState, commit),

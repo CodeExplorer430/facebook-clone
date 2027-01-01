@@ -5,7 +5,7 @@
  */
 
 import { store } from '../state/store.js';
-import { el } from '../utils/dom.js';
+import { el, formatDuration } from '../utils/dom.js';
 import { storeMediaBlob } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
@@ -44,12 +44,14 @@ export function createMessengerComposer({
     let recStream = null;
     let recChunks = [];
     let emojiNode = null;
+    let emojiBtnRef = null;
 
     function closeEmoji() {
         if (emojiNode) {
             emojiNode.remove();
             emojiNode = null;
         }
+        emojiBtnRef?.setAttribute('aria-expanded', 'false');
     }
 
     function onDocClick(event) {
@@ -80,6 +82,7 @@ export function createMessengerComposer({
 
     const photoInput = el('input', {
         type: 'file',
+        tabindex: '-1',
         accept: 'image/jpeg,image/png,image/webp,image/gif',
         className: 'sr-only',
         'aria-label': 'Attach photo to message',
@@ -99,6 +102,7 @@ export function createMessengerComposer({
 
     const fileInput = el('input', {
         type: 'file',
+        tabindex: '-1',
         className: 'sr-only',
         'aria-label': 'Attach file to message',
         onChange: (event) => {
@@ -194,7 +198,7 @@ export function createMessengerComposer({
 
         recTimer = setInterval(() => {
             recSeconds += 1;
-            textInput.placeholder = `Recording voice note (0:${String(recSeconds).padStart(2, '0')}) — click mic to send...`;
+            textInput.placeholder = `Recording voice note (${formatDuration(recSeconds)}) — click mic to send...`;
         }, 1000);
 
         try {
@@ -250,10 +254,9 @@ export function createMessengerComposer({
             'aria-expanded': 'false',
             onClick: (event) => {
                 event.stopPropagation();
-                const btn = event.currentTarget;
+                emojiBtnRef = event.currentTarget;
                 if (emojiNode) {
                     closeEmoji();
-                    btn.setAttribute('aria-expanded', 'false');
                 } else {
                     emojiNode = createEmojiPopover((em) => {
                         const start = textInput.selectionStart ?? textInput.value.length;
@@ -265,7 +268,7 @@ export function createMessengerComposer({
                         textInput.setSelectionRange?.(caret, caret);
                     });
                     bar.appendChild(emojiNode);
-                    btn.setAttribute('aria-expanded', 'true');
+                    emojiBtnRef.setAttribute('aria-expanded', 'true');
                 }
             },
         }, iconSvg('smile', { size: 17, color: 'var(--chat-accent)' })),

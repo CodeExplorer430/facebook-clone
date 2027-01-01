@@ -3,64 +3,23 @@
  * live color-background preview, Tag Friends, Check-in Location, Privacy, and Feelings.
  */
 
-import { store, COMPOSER_DRAFT_KEY } from '../state/store.js';
+import { store } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 import { attachMentionAutocomplete } from './mentionMenu.js';
-
-const BG_PRESETS = [
-    { key: '', label: 'Default' },
-    { key: 'bg-preset-blue', label: 'Ocean' },
-    { key: 'bg-preset-sunset', label: 'Sunset' },
-    { key: 'bg-preset-violet', label: 'Violet' },
-    { key: 'bg-preset-emerald', label: 'Emerald' },
-    { key: 'bg-preset-midnight', label: 'Midnight' },
-    { key: 'bg-preset-gold', label: 'Gold' },
-];
-
-const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'relaxed', 'blessed'];
-
-function draftSlotKey(uid, groupId) {
-    return `${uid}:${groupId || 'feed'}`;
-}
-
-function readDraftMap() {
-    try {
-        const raw = window.localStorage?.getItem(COMPOSER_DRAFT_KEY);
-        if (!raw) return {};
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-        return {};
-    }
-}
-
-function readDraft(uid, groupId) {
-    const map = readDraftMap();
-    const val = map[draftSlotKey(uid, groupId)];
-    return typeof val === 'string' ? val : '';
-}
-
-function writeDraft(uid, groupId, text) {
-    try {
-        const map = readDraftMap();
-        const key = draftSlotKey(uid, groupId);
-        if (!text.trim()) delete map[key];
-        else map[key] = text.slice(0, 500);
-        if (Object.keys(map).length === 0) window.localStorage?.removeItem(COMPOSER_DRAFT_KEY);
-        else window.localStorage?.setItem(COMPOSER_DRAFT_KEY, JSON.stringify(map));
-    } catch {}
-}
+import { BG_PRESETS, FEELINGS, readComposerDraft, writeComposerDraft } from './postComposerDrafts.js';
 
 export function openPostComposerModal({ editPost = null, groupId = null, initialTab = '' } = {}) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
-    const friends = Object.values(state.users).filter((u) => state.friendships[u.id] === 'friends');
+    const blocked = new Set(state.blockedUserIds || []);
+    const friends = Object.values(state.users).filter((u) => !blocked.has(u.id) && state.friendships[u.id] === 'friends');
     const isEditingPoll = Boolean(editPost?.poll);
-    const savedDraft = editPost ? '' : readDraft(state.currentUserId, groupId);
+    const savedDraft = editPost ? '' : readComposerDraft(state.currentUserId, groupId);
 
     let selectedBg = isEditingPoll ? '' : (editPost?.bgPreset || '');
     const existingImgs = isEditingPoll ? [] : (editPost?.images?.length ? editPost.images : (editPost?.image ? [editPost.image] : []));
@@ -111,7 +70,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             style: 'min-height:24px;padding:0 8px;font-size:12px;',
             onClick: () => {
                 textarea.value = '';
-                writeDraft(state.currentUserId, groupId, '');
+                writeComposerDraft(state.currentUserId, groupId, '');
                 draftNotice.remove();
                 updateSubmitState();
             },
@@ -186,8 +145,16 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         const hasImg = uploader.getValues().length > 0;
         submitBtn.disabled = !hasText && !hasImg && !hasValidPoll() && !isEditingPoll;
         charCount.textContent = `${textarea.value.length}/500`;
-        if (persistDraft && !editPost) writeDraft(state.currentUserId, groupId, textarea.value);
+        if (persistDraft && !editPost) writeComposerDraft(state.currentUserId, groupId, textarea.value);
         applyBgPreview();
+    }
+
+    function syncSwatchActive() {
+        for (const b of swatchRow.querySelectorAll('button')) {
+            const isAct = b.dataset.presetKey === selectedBg;
+            b.classList.toggle('active', isAct);
+            b.setAttribute('aria-pressed', String(isAct));
+        }
     }
 
     const uploader = createImageUploader({
@@ -198,7 +165,10 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         subtitle: 'Drag and drop or choose photos from your device',
         inputId: 'post-photo-file-input',
         onChange: () => {
-            if (uploader.getValues().length > 0) selectedBg = '';
+            if (uploader.getValues().length > 0) {
+                selectedBg = '';
+                syncSwatchActive();
+            }
             updateSubmitState();
         },
     });
@@ -226,20 +196,16 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const swatchRow = el('div', { className: 'preset-swatches' }, BG_PRESETS.map((preset) =>
         el('button', {
             type: 'button',
+            dataset: { presetKey: preset.key },
             className: `swatch-btn ${preset.key}${selectedBg === preset.key ? ' active' : ''}`,
             'aria-pressed': String(selectedBg === preset.key),
             style: preset.key ? '' : 'background:var(--bg-surface);border:2px solid var(--border-strong);',
             title: preset.label,
             'aria-label': `Background theme: ${preset.label}`,
-            onClick: (event) => {
+            onClick: () => {
                 selectedBg = preset.key;
                 if (selectedBg) uploader.clear();
-                for (const b of swatchRow.querySelectorAll('button')) {
-                    b.classList.remove('active');
-                    b.setAttribute('aria-pressed', 'false');
-                }
-                event.currentTarget.classList.add('active');
-                event.currentTarget.setAttribute('aria-pressed', 'true');
+                syncSwatchActive();
                 updateSubmitState();
             },
         })
@@ -292,7 +258,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                     errBox.classList.remove('hidden');
                     return;
                 }
-                writeDraft(state.currentUserId, groupId, '');
+                writeComposerDraft(state.currentUserId, groupId, '');
                 closeModal();
                 showToast('Post published to your feed.');
             }
@@ -336,6 +302,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                             uploaderWrap.classList.add('hidden');
                             uploader.clear();
                             selectedBg = '';
+                            syncSwatchActive();
                         }
                         pollPanel.classList.toggle('hidden', !showPoll);
                         updateSubmitState();
@@ -356,8 +323,12 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         submitBtn,
     ]);
 
-    attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
-    openModal({ title: editPost ? 'Edit Post' : 'Create Post', body: form });
+    attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id)));
+    openModal({
+        title: editPost ? 'Edit Post' : 'Create Post',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
     if (initialTab === 'feeling') feelingSelect.focus();
     else textarea.focus();
 }

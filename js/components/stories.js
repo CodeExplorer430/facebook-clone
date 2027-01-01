@@ -12,12 +12,21 @@ import { openCreateStoryModal } from './storyStudio.js';
 
 export { openCreateStoryModal };
 
-export function openStoryViewer(startStoryIndex) {
+function getVisibleStories(state) {
+    const blocked = new Set(state.blockedUserIds || []);
+    const snoozed = new Set(state.snoozedAuthorIds || []);
+    return (state.stories || []).filter((st) => !blocked.has(st.authorId) && !snoozed.has(st.authorId));
+}
+
+function openStoryViewer(startStoryIdOrIdx) {
     const root = document.getElementById('modal-root');
     if (!root) return;
     closeModal();
 
-    let storyIdx = startStoryIndex;
+    const initialStories = getVisibleStories(store.getState());
+    let storyIdx = typeof startStoryIdOrIdx === 'string'
+        ? Math.max(0, initialStories.findIndex((s) => s.id === startStoryIdOrIdx))
+        : Math.max(0, Number(startStoryIdOrIdx) || 0);
     let slideIdx = 0;
     let paused = false;
     let typingPause = false;
@@ -63,7 +72,7 @@ export function openStoryViewer(startStoryIndex) {
 
     function advance(step) {
         if (closed) return;
-        const stories = store.getState().stories;
+        const stories = getVisibleStories(store.getState());
         const current = stories[storyIdx];
         if (!current) { stopViewer(); return; }
         const nextSlide = slideIdx + step;
@@ -85,7 +94,7 @@ export function openStoryViewer(startStoryIndex) {
         const hadFocusInside = Boolean(root.contains(document.activeElement));
         clear(root);
         const latest = store.getState();
-        const story = latest.stories[storyIdx];
+        const story = getVisibleStories(latest)[storyIdx];
         if (!story) { stopViewer(); return; }
         if (!story.viewed) queueMicrotask(() => store.markStoryViewed(story.id));
         const author = latest.users[story.authorId] || latest.users[latest.currentUserId];
@@ -170,22 +179,38 @@ export function openStoryViewer(startStoryIndex) {
                     onSubmit: (event) => {
                         event.preventDefault();
                         if (!replyInput.value.trim()) return;
-                        store.sendMessage(author.id, { text: `Replied to your story: ${replyInput.value.trim()}` });
+                        const res = store.sendMessage(author.id, { text: `Replied to your story: ${replyInput.value.trim()}` });
+                        if (!res.ok) {
+                            showToast(res.error || 'Could not send story reply.');
+                            return;
+                        }
                         store.openChat(author.id);
                         showToast(`Reply sent to ${author.name}.`);
                         stopViewer();
                     },
                 }, [replyInput]) : null,
-                !isOwn ? el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => {
-                    const reacted = (story.reactions || []).some((x) => x.userId === latest.currentUserId && x.emoji === r.emoji);
-                    return el('button', {
-                        type: 'button',
-                        className: `icon-btn icon-btn-sm${reacted ? ' active' : ''}`,
-                        'aria-label': `React ${r.label} to story`,
-                        'aria-pressed': String(reacted),
-                        onClick: () => { store.reactToStory(story.id, r.emoji); showToast(`Sent ${r.emoji} to ${author.name}'s story.`); },
-                    }, r.emoji);
-                })) : null,
+                !isOwn ? (() => {
+                    const bar = el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => {
+                        const reacted = (story.reactions || []).some((x) => x.userId === latest.currentUserId && x.emoji === r.emoji);
+                        return el('button', {
+                            type: 'button',
+                            className: `icon-btn icon-btn-sm${reacted ? ' active' : ''}`,
+                            'aria-label': `React ${r.label} to story`,
+                            'aria-pressed': String(reacted),
+                            onClick: (ev) => {
+                                store.reactToStory(story.id, r.emoji);
+                                for (const sibling of bar.querySelectorAll('button')) {
+                                    sibling.classList.remove('active');
+                                    sibling.setAttribute('aria-pressed', 'false');
+                                }
+                                ev.currentTarget.classList.add('active');
+                                ev.currentTarget.setAttribute('aria-pressed', 'true');
+                                showToast(`Sent ${r.emoji} to ${author.name}'s story.`);
+                            },
+                        }, r.emoji);
+                    }));
+                    return bar;
+                })() : null,
             ]),
         ]);
 
@@ -224,14 +249,14 @@ export function renderStoriesRail() {
                 el('span', {}, 'Create story'),
             ]),
         ]),
-        ...state.stories.map((story, idx) => {
+        ...getVisibleStories(state).map((story) => {
             const author = state.users[story.authorId] || me;
             const slide0 = story.slides[0] || {};
             return el('button', {
                 type: 'button',
                 className: 'story-tile',
                 'aria-label': `View ${author.name}'s story`,
-                onClick: () => openStoryViewer(idx),
+                onClick: () => openStoryViewer(story.id),
             }, [
                 slide0.bgPreset
                     ? el('div', { className: `story-bg ${slide0.bgPreset}`, style: 'display:flex;align-items:center;justify-content:center;padding:12px;color:#fff;font-size:12px;font-weight:700;text-align:center;' }, slide0.caption)

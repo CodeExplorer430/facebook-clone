@@ -5,8 +5,10 @@
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl, formatRelativeTime, isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
+import { getThreadPeerId } from '../state/messengerActions.js';
+import { el, avatarEl, formatRelativeTime, formatDuration, isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { hydrateMediaRef } from '../utils/mediaStore.js';
+import { renderRichText } from '../utils/richText.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, openLightbox, showToast } from './modals.js';
 
@@ -37,9 +39,13 @@ function formatClock(ts) {
 
 function openForwardModal(fromThreadId, messageId, resolveThreadDisplay) {
     const state = store.getState();
-    const threads = Object.values(state.threads).filter((th) =>
-        th.id !== fromThreadId && !th.archived && (th.participants || [th.userId]).includes(state.currentUserId)
-    );
+    const blocked = new Set(state.blockedUserIds || []);
+    const threads = Object.values(state.threads).filter((th) => {
+        if (th.id === fromThreadId || th.archived) return false;
+        if (!(th.participants || [th.userId]).includes(state.currentUserId)) return false;
+        if (!th.isGroup && blocked.has(getThreadPeerId(th, state.currentUserId))) return false;
+        return true;
+    });
     const body = threads.length
         ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, threads.map((th) => {
             const peer = resolveThreadDisplay(th, state);
@@ -149,15 +155,15 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                             audio.onerror = () => { clearPlaying(); showToast('Could not play this voice note.'); };
                             audio.play().catch(() => { clearPlaying(); showToast('Audio playback blocked by browser.'); });
                         } else {
-                            showToast(`Playing voice note (0:${String(dur).padStart(2, '0')}).`);
+                            showToast(`Playing voice note (${formatDuration(dur)}).`);
                         }
                     },
-                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · 0:${String(dur).padStart(2, '0')}`]);
+                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · ${formatDuration(dur)}`]);
                 contentNodes.push(voicePill);
             }
             if (msg.text) {
                 contentNodes.push(el('div', { className: `msg-bubble${matchesSearch ? ' highlight-match' : ''}`, title: formatRelativeTime(msg.createdAt) }, [
-                    msg.text,
+                    renderRichText(msg.text, state.users, { onColoredBg: isOut }),
                     msg.edited ? el('span', { className: 'msg-edited-tag' }, '(edited)') : null,
                 ]));
             }

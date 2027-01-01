@@ -143,14 +143,17 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         ]));
 
         const q = msgSearch.trim().toLowerCase();
+        const blocked = new Set(state.blockedUserIds || []);
         const threads = Object.values(state.threads)
             .filter((th) => !th.archived && (th.participants || [th.userId]).includes(state.currentUserId))
+            .filter((th) => th.isGroup || !blocked.has(getThreadPeerId(th, state.currentUserId)))
             .filter((th) => msgFilter === 'inbox' || th.unread > 0)
             .filter((th) => {
                 const otherId = getThreadPeerId(th, state.currentUserId);
                 const label = th.isGroup ? th.name : (state.users[otherId]?.name || '');
                 return !q || label.toLowerCase().includes(q);
-            });
+            })
+            .sort((a, b) => (b.messages[b.messages.length - 1]?.createdAt || 0) - (a.messages[a.messages.length - 1]?.createdAt || 0));
 
         if (!threads.length) {
             panel.appendChild(el('div', { className: 'empty-state', style: 'padding:18px;' }, 'No matching chats.'));
@@ -206,7 +209,8 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             el('button', { type: 'button', className: `pill${notifFilter === 'unread' ? ' active' : ''}`, 'aria-pressed': String(notifFilter === 'unread'), onClick: () => { notifFilter = 'unread'; rerender(); } }, 'Unread'),
         ]));
 
-        const list = state.notifications.filter((n) => notifFilter === 'all' || !n.read);
+        const blocked = new Set(state.blockedUserIds || []);
+        const list = state.notifications.filter((n) => !blocked.has(n.actorId) && (notifFilter === 'all' || !n.read));
         if (!list.length) {
             panel.appendChild(el('div', { className: 'empty-state', style: 'padding:20px;' }, 'You are all caught up!'));
         }
@@ -267,6 +271,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             el('div', { className: 'persona-chips' }, personas.map((p) => el('button', {
                 type: 'button',
                 className: `persona-chip${p.id === state.currentUserId ? ' active' : ''}`,
+                'aria-pressed': String(p.id === state.currentUserId),
                 dataset: { personaId: p.id },
                 onClick: () => {
                     if (p.id === state.currentUserId) return;

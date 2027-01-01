@@ -60,17 +60,6 @@
 }
 
 /* Composer Modal Extras */
-.composer-textarea {
-    width: 100%;
-    min-height: 120px;
-    border: none;
-    resize: vertical;
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 20px;
-    outline: none;
-}
-
 .preset-swatches {
     display: flex;
     align-items: center;
@@ -273,7 +262,7 @@
 
 .chat-msg.outgoing {
     align-self: flex-end;
-    background: var(--fb-blue);
+    background: var(--chat-bubble, var(--chat-accent, var(--fb-blue)));
     color: #fff;
 }
 

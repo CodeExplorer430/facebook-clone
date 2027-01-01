@@ -130,6 +130,7 @@ export function renderSettingsView() {
             el('div', { className: 'persona-chips' }, personas.map((p) => el('button', {
                 type: 'button',
                 className: `persona-chip${p.id === state.currentUserId ? ' active' : ''}`,
+                'aria-pressed': String(p.id === state.currentUserId),
                 onClick: () => {
                     if (p.id === state.currentUserId) return;
                     store.switchUser(p.id);
@@ -201,6 +202,7 @@ export function renderSettingsView() {
         const importInput = el('input', {
             id: 'import-backup-input',
             type: 'file',
+            tabindex: '-1',
             accept: 'application/json,.json',
             className: 'sr-only',
             'aria-label': 'Import JSON session backup',
@@ -277,7 +279,11 @@ export function renderSettingsView() {
                             showToast('Downloaded JSON session backup.');
                         },
                     }, 'Export JSON'),
-                    el('label', { for: 'import-backup-input', className: 'btn btn-secondary', style: 'cursor:pointer;' }, 'Import JSON'),
+                    el('button', {
+                        type: 'button',
+                        className: 'btn btn-secondary',
+                        onClick: () => importInput.click(),
+                    }, 'Import JSON'),
                     importInput,
                 ]),
             ]),

@@ -5,7 +5,7 @@
 
 import { store } from '../state/store.js';
 import { getThreadPeerId } from '../state/messengerActions.js';
-import { navigateTo } from '../router.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
@@ -20,6 +20,7 @@ let listFilter = 'inbox';
 let listSearch = '';
 let inChatSearch = '';
 let showInfoDrawer = null;
+let mobileListOpen = true;
 let lastViewportCompact = null;
 let activeReplyMsg = null;
 let lastThreadId = null;
@@ -178,8 +179,13 @@ export function renderMessagesView(threadParam = null) {
             ].map((tab) => el('button', {
                 type: 'button',
                 className: `pill${listFilter === tab.id ? ' active' : ''}`,
+                'aria-pressed': String(listFilter === tab.id),
                 style: 'padding:4px 10px;font-size:12.5px;',
-                onClick: () => { listFilter = tab.id; requestViewRender(); },
+                onClick: () => {
+                    listFilter = tab.id;
+                    if (threadParam) navigateTo('messages');
+                    else requestViewRender();
+                },
             }, tab.label))),
         ]),
         el('div', { className: 'messenger-thread-list' }, filteredThreads.length
@@ -197,6 +203,7 @@ export function renderMessagesView(threadParam = null) {
                     onClick: () => {
                         activeReplyMsg = null;
                         manualUnreadThreads.delete(th.id);
+                        mobileListOpen = false;
                         navigateTo('messages', th.id);
                     },
                 }, [
@@ -295,6 +302,13 @@ export function renderMessagesView(threadParam = null) {
     }, [
         el('div', { className: 'messenger-conv-header' }, [
             el('div', { className: 'post-author-row' }, [
+                el('button', {
+                    type: 'button',
+                    className: 'icon-btn icon-btn-sm btn-ghost mobile-chats-toggle',
+                    'aria-label': mobileListOpen ? 'Hide chats list' : 'Show chats list',
+                    'aria-pressed': String(mobileListOpen),
+                    onClick: () => { mobileListOpen = !mobileListOpen; requestViewRender(); },
+                }, iconSvg(mobileListOpen ? 'chevronLeft' : 'messenger', { size: 17, color: 'var(--chat-accent)' })),
                 avatarEl(peer, { size: 'md', showOnline: showActive && !activeThread.isGroup && peer.online }),
                 el('div', {}, [
                     el('div', { style: 'font-weight:700;font-size:15px;' }, peer.name),
@@ -346,7 +360,7 @@ export function renderMessagesView(threadParam = null) {
     }
 
     return {
-        node: el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}` }, [
+        node: el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}${mobileListOpen ? '' : ' mobile-list-collapsed'}` }, [
             leftPane,
             centerPane,
             showInfoDrawer ? renderMessengerInfoDrawer({
@@ -362,7 +376,7 @@ export function renderMessagesView(threadParam = null) {
         cleanup: () => {
             composer.cleanup();
             stopActiveVoicePlayback();
-            if (typeof window !== 'undefined' && !window.location.hash.startsWith('#/messages')) {
+            if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'messages') {
                 manualUnreadThreads.clear();
             }
         },

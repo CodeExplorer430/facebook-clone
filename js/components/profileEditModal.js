@@ -5,6 +5,7 @@
 
 import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
 
@@ -91,5 +92,9 @@ export function openEditProfileModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save Profile'),
     ]);
 
-    openModal({ title: 'Edit Profile', body: form });
+    openModal({
+        title: 'Edit Profile',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
 }

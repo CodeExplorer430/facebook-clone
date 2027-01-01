@@ -3,6 +3,7 @@
  */
 
 import { store } from '../state/store.js';
+import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo } from '../router.js';
 import { el, clear } from '../utils/dom.js';
 import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
@@ -74,9 +75,14 @@ export function renderHeader(routeName = currentRouteName) {
     const state = store.getState();
     const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
-    const unreadNotifs = state.notifications.filter((n) => !n.read).length;
+    const blocked = new Set(state.blockedUserIds || []);
+    const unreadNotifs = state.notifications.filter((n) => !n.read && !blocked.has(n.actorId)).length;
     const unreadMsgs = Object.values(state.threads)
-        .filter((th) => (th.participants || [th.userId]).includes(state.currentUserId))
+        .filter((th) => {
+            if (!(th.participants || [th.userId]).includes(state.currentUserId)) return false;
+            if (!th.isGroup && blocked.has(getThreadPeerId(th, state.currentUserId))) return false;
+            return true;
+        })
         .reduce((sum, th) => sum + (th.archived || th.muted ? 0 : (th.unread || 0)), 0);
 
     clear(header);
@@ -270,7 +276,9 @@ export function bindHeaderGlobalDismiss() {
         if (dropdown && shell && !inSearch) {
             dropdown.classList.add('hidden');
             shell.classList.remove('expanded');
-            document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'false');
+            const inp = document.getElementById('global-search-input');
+            inp?.setAttribute('aria-expanded', 'false');
+            inp?.removeAttribute('aria-activedescendant');
         }
     });
 }

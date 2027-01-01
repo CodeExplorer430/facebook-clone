@@ -97,9 +97,9 @@ export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
 
     const blocked = new Set(state.blockedUserIds || []);
     const people = Object.values(state.users).filter((u) => !blocked.has(u.id) && u.name.toLowerCase().includes(q));
-    const groups = state.groups.filter((g) => g.name.toLowerCase().includes(q));
-    const listings = state.marketplace.filter((m) => m.title.toLowerCase().includes(q));
-    const events = (state.events || []).filter((e) => e.title.toLowerCase().includes(q));
+    const groups = state.groups.filter((g) => !blocked.has(g.ownerId) && g.name.toLowerCase().includes(q));
+    const listings = state.marketplace.filter((m) => !blocked.has(m.sellerId) && m.title.toLowerCase().includes(q));
+    const events = (state.events || []).filter((e) => !blocked.has(e.hostId) && e.title.toLowerCase().includes(q));
 
     if (people.length) {
         dropdown.appendChild(el('div', { className: 'search-section-label' }, 'People'));

@@ -4,7 +4,7 @@
  */
 
 import { store } from '../state/store.js';
-import { el, clear, avatarEl } from '../utils/dom.js';
+import { el, clear, avatarEl, bindTablistKeyboard } from '../utils/dom.js';
 import { REACTIONS, REACTION_BY_KEY, iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, showToast } from './modals.js';
 
@@ -12,11 +12,12 @@ export function openReactionBreakdownModal(post) {
     const state = store.getState();
     const me = state.users[state.currentUserId];
     const entries = Object.entries(post.reactions || {}).filter(([, count]) => count > 0);
-    const otherUsers = Object.values(state.users).filter((u) => u.id !== state.currentUserId);
+    const blocked = new Set(state.blockedUserIds || []);
+    const otherUsers = Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id));
     let activeTab = 'all';
 
     const listWrap = el('div', { style: 'display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;' });
-    const tabsWrap = el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter reactions', style: 'margin-bottom:12px;' });
+    const tabsWrap = bindTablistKeyboard(el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter reactions', style: 'margin-bottom:12px;' }));
 
     function render(focusTab = null) {
         clear(tabsWrap);
@@ -141,7 +142,8 @@ export function openSharePostModal(post) {
             type: 'button',
             className: 'pill',
             onClick: () => {
-                store.sendMessage(f.id, { text: `Check out ${author.name}'s post: "${(post.text || 'Photo').slice(0, 80)}"` });
+                const res = store.sendMessage(f.id, { text: `Check out ${author.name}'s post: "${(post.text || 'Photo').slice(0, 80)}"` });
+                if (!res.ok) { showToast(res.error || 'Could not send message.'); return; }
                 store.openChat(f.id);
                 closeModal();
                 showToast(`Sent to ${f.name} in Messenger.`);

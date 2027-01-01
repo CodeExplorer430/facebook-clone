@@ -4,6 +4,7 @@ import { parseHash } from '../../js/router.js';
 import { isSafeImageUrl, isSafeAudioUrl, formatRelativeTime, formatDuration } from '../../js/utils/dom.js';
 import { extractTrendingTags } from '../../js/utils/richText.js';
 import { MESSAGES, SUPPORTED_LOCALES, t, mapLangLabelToLocale } from '../../js/utils/i18n.js';
+import { dataUrlToBlob, collectMediaRefs, isIdbMediaRef } from '../../js/utils/mediaStore.js';
 
 test('parseHash resolves valid routes, params, query strings, malformed URI encoding, and falls back safely', () => {
     assert.deepEqual(parseHash(''), { name: 'feed', param: null });
@@ -98,4 +99,28 @@ test('i18n translates across en/fil/es/fr with interpolation and safe fallback',
             assert.deepEqual(locVars, enVars, `Placeholder mismatch for "${key}" in locale "${code}"`);
         }
     }
+});
+
+test('mediaStore validates idb:// refs, decodes base64 data URLs, and collects refs across all 12 collections', () => {
+    assert.equal(isIdbMediaRef('idb://img-abc12345-xyz'), true);
+    assert.equal(isIdbMediaRef('idb://bad/path'), false);
+    const blob = dataUrlToBlob('data:image/png;base64,iVBORw0KGgo=');
+    assert.ok(blob && blob.type === 'image/png' && blob.size > 0);
+    assert.equal(dataUrlToBlob('not-a-data-url'), null);
+
+    const refs = collectMediaRefs({
+        users: { u1: { avatar: 'idb://img-11111111', cover: 'idb://img-22222222' } },
+        posts: [{ image: 'idb://img-33333333', images: ['idb://img-44444444'] }],
+        stories: [{ slides: [{ image: 'idb://img-55555555' }] }],
+        threads: { t1: { messages: [{ image: 'idb://img-66666666', voice: { audioUrl: 'idb://voice-77777777' } }] } },
+        marketplace: [{ image: 'idb://img-88888888' }],
+        groups: [{ avatar: 'idb://img-99999999' }],
+        videos: [{ thumbnail: 'idb://img-aaaaaaaa' }],
+        gamingStreams: [{ thumbnail: 'idb://img-bbbbbbbb' }],
+        events: [{ cover: 'idb://img-cccccccc' }],
+        memories: [{ image: 'idb://img-dddddddd' }],
+        pages: [{ avatar: 'idb://img-eeeeeeee' }],
+        sponsored: [{ image: 'idb://img-ffffffff' }],
+    });
+    assert.equal(refs.size, 15);
 });

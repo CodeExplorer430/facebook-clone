@@ -173,15 +173,17 @@ export function createMessengerActions(getState, commit, meta = {}) {
         sendMessage: sendMessageInternal,
 
         reactToMessage(threadId, messageId, emoji) {
+            const cleanEmoji = Array.from(String(emoji || '').trim()).slice(0, 4).join('').slice(0, 12);
+            if (!cleanEmoji) return;
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 const msg = thread?.messages.find((m) => m.id === messageId);
                 if (!msg || msg.unsent) return;
                 if (!msg.reactions) msg.reactions = {};
-                if (msg.reactions[s.currentUserId] === emoji) {
+                if (msg.reactions[s.currentUserId] === cleanEmoji) {
                     delete msg.reactions[s.currentUserId];
                 } else {
-                    msg.reactions[s.currentUserId] = emoji;
+                    msg.reactions[s.currentUserId] = cleanEmoji;
                 }
             });
         },

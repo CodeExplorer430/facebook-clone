@@ -2,7 +2,7 @@
 
 ## Scope
 
-This project is a client-only static UI simulation with synthetic demo data stored exclusively in browser `localStorage`. It does not process real user accounts, credentials, or external API traffic.
+This project is a client-only static UI simulation with synthetic demo data stored exclusively in browser `localStorage` and IndexedDB (`fb_clone_media_v1`). It does not process real user accounts, credentials, or external API traffic.
 
 ## Controls Enforced
 

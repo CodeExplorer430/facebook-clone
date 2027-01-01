@@ -15,7 +15,7 @@
 
 </div>
 
-> **Disclaimer & Safe Sandbox Notice:** Educational UI/UX simulation by Miguel Harvey N. Velasco (`CodeExplorer430`) using purely synthetic demo data stored locally in your browser (`localStorage`). Not affiliated with Meta Platforms, Inc. **Zero backend or credential collection:** all inputs use `autocomplete="off"`, passwords are never stored or transmitted, and `noindex, nofollow` + `robots.txt` are enabled.
+> **Disclaimer & Safe Sandbox Notice:** Educational UI/UX simulation by Miguel Harvey N. Velasco (`CodeExplorer430`) using purely synthetic demo data stored locally in your browser (`localStorage` + IndexedDB media store). Not affiliated with Meta Platforms, Inc. **Zero backend or credential collection:** all inputs use `autocomplete="off"`, passwords are never stored or transmitted, and `noindex, nofollow` + `robots.txt` are enabled.
 
 ---
 
@@ -94,8 +94,8 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Polls &rarr; Persona S
       <br><sub><b>Marketplace</b> — 5 categories, Min/Max price, Condition &amp; sort filters, Selling tab, Make Offer &amp; native uploads</sub>
     </td>
     <td align="center" width="50%">
-      <img src="./docs/media/watch-feed.jpg" alt="Facebook Watch video feed with HTML5 Canvas players">
-      <br><sub><b>Watch &amp; 9:16 Reels</b> — Photo-backed Canvas player, speed controls, comments &amp; vertical Reels</sub>
+      <img src="./docs/media/watch-feed.jpg" alt="Facebook Watch video feed with Closed Captions, HTML5 Canvas player, and floating PiP Mini-Player">
+      <br><sub><b>Watch &amp; 9:16 Reels</b> — Photo-backed Canvas player, Closed Captions (<code>CC</code>), Web Audio, floating <code>PiP</code> Mini-Player &amp; vertical Reels</sub>
     </td>
   </tr>
   <tr>
@@ -147,8 +147,8 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Polls &rarr; Persona S
 - **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, participant-only leave, participant authorization), photo/file/IndexedDB voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG AA Light &amp; Dark Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, scroll preservation across re-renders, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
 - **15 Hash-Routed Views &amp; Deep Links (16 View Modules):**
   - `Feed` (`#/feed`) · `Post Permalink` (`#/post/:id`) · `Messenger` (`#/messages/:id`) · `Profile` (`#/profile/:id`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch/:id`) · `Marketplace` (`#/marketplace/:id`) · `Groups & Detail` (`#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events/:id`) · `Memories` (`#/memories`) · `Pages` (`#/pages/:id`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
-- **100% Offline-Capable Vanilla PWA &amp; Branded `404.html`:** Subpath-safe `manifest.webmanifest` (SVG + separate `any`/`maskable` `192px`/`512px` PNG icons), zero-dependency `sw.js` precaching 100% of JS modules, CSS stylesheets, and all 49 local images (`fb-clone-v2.4.0`, verified live offline reload), live online/offline banner, and relative `404.html`.
-- **Self-Hosted Free-Licensed Media:** 134 verified local runtime assets (`1,422 KB` image footprint including `192px`/`512px` PWA icons and `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
+- **100% Offline-Capable Vanilla PWA &amp; Branded `404.html`:** Subpath-safe `manifest.webmanifest` (SVG + separate `any`/`maskable` `192px`/`512px` PNG icons), zero-dependency `sw.js` precaching 100% of JS modules, CSS stylesheets, and all in-app local images (`fb-clone-v2.5.0`, verified live offline reload), live online/offline banner, and self-contained `404.html`.
+- **Self-Hosted Free-Licensed Media:** 135 verified local runtime assets (`1,417 KB` image footprint including `192px`/`512px` PWA icons and `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
 
 ## Keyboard Shortcuts
 

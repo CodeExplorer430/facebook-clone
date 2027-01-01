@@ -6,6 +6,7 @@
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
 import { el } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { requestViewRender } from '../utils/renderBus.js';
@@ -59,7 +60,11 @@ export function openCreatePageModal() {
         el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Create Page'),
     ]);
 
-    openModal({ title: 'Create a Page', body: form });
+    openModal({
+        title: 'Create a Page',
+        body: form,
+        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+    });
 }
 
 export function renderPagesView(pageId = null) {
@@ -77,9 +82,10 @@ export function renderPagesView(pageId = null) {
     const locale = state.locale || 'en';
     const pages = state.pages || [];
 
+    const isOwnedByMe = (p) => (p.ownerId ? p.ownerId === state.currentUserId : Boolean(p.owned));
     let filtered = pages.filter((p) => {
         if (pagesTab === 'following') return p.following;
-        if (pagesTab === 'owned') return p.owned;
+        if (pagesTab === 'owned') return isOwnedByMe(p);
         return true;
     });
 
@@ -98,7 +104,7 @@ export function renderPagesView(pageId = null) {
         ...[
             { id: 'discover', label: t('discoverPages', {}, locale) },
             { id: 'following', label: `${t('following', {}, locale)} (${pages.filter((p) => p.following).length})` },
-            { id: 'owned', label: `${t('yourPages', {}, locale)} (${pages.filter((p) => p.owned).length})` },
+            { id: 'owned', label: `${t('yourPages', {}, locale)} (${pages.filter(isOwnedByMe).length})` },
         ].map((tab) => el('button', {
             type: 'button',
             className: `side-item${pagesTab === tab.id ? ' active' : ''}`,
@@ -132,6 +138,7 @@ export function renderPagesView(pageId = null) {
                 el('button', {
                     type: 'button',
                     className: `btn ${pg.following ? 'btn-secondary' : 'btn-primary'} btn-block`,
+                    'aria-pressed': String(Boolean(pg.following)),
                     onClick: () => {
                         const wasFollowing = Boolean(pg.following);
                         store.toggleFollowPage(pg.id);

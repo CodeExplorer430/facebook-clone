@@ -234,3 +234,28 @@ export function trapFocus(container, onEscape) {
         }
     };
 }
+
+export function bindTablistKeyboard(tablistEl, keyPrefix = '') {
+    if (!tablistEl) return tablistEl;
+    if (keyPrefix) {
+        tablistEl.querySelectorAll('[role="tab"]').forEach((tab, idx) => {
+            if (!tab.dataset.focusKey) tab.dataset.focusKey = `${keyPrefix}-tab-${idx}`;
+        });
+    }
+    tablistEl.addEventListener('keydown', (event) => {
+        const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]:not([disabled])'));
+        if (tabs.length < 2) return;
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx < 0) return;
+        let next = -1;
+        if (event.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        if (next < 0) return;
+        event.preventDefault();
+        tabs[next].focus();
+        tabs[next].click();
+    });
+    return tablistEl;
+}

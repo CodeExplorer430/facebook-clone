@@ -10,8 +10,10 @@ import { t, mapLangLabelToLocale } from './utils/i18n.js';
 import { openModal, closeModal, showToast } from './components/modals.js';
 
 function applyTheme() {
-    const theme = store.getState().theme;
+    const state = store.getState();
+    const theme = state.theme;
     document.documentElement.dataset.theme = theme;
+    document.documentElement.classList.toggle('reduced-motion', Boolean(state.settings?.reducedMotion));
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#242526' : '#0866ff');
 }

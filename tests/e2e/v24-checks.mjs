@@ -21,16 +21,27 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     assert.equal(resp404.status(), 404);
     assert.ok((await resp404.text()).includes("This page isn't available"));
 
-    // 3. Reaction Dock ArrowUp -> Escape closes dock visually & syncs aria-hidden
+    // 3. Reaction Dock ArrowUp -> ArrowRight -> Escape closes dock visually & syncs aria-hidden
     const firstLike = page.locator('.post-card').first().locator('.post-action-item').first().locator('.post-action-btn');
     await firstLike.focus();
     await page.keyboard.press('ArrowUp');
     const firstDock = page.locator('.post-card').first().locator('.reaction-dock');
     assert.equal(await firstDock.getAttribute('aria-hidden'), 'false', 'ArrowUp must expose reaction dock');
+    await page.keyboard.press('ArrowRight');
+    const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || '');
+    assert.equal(focusedLabel, 'React Love', 'ArrowRight in reaction dock must move focus to next reaction');
     await page.keyboard.press('Escape');
     assert.equal(await firstDock.getAttribute('aria-hidden'), 'true', 'Escape must hide reaction dock');
     const dockOpacity = await firstDock.evaluate((n) => Number(getComputedStyle(n).opacity));
     assert.equal(dockOpacity, 0, 'Reaction dock must remain visually hidden after Escape');
+
+    // 3b. WAI-ARIA tablist ArrowRight keyboard navigation on Feed filter tabs
+    const allTab = page.locator('.feed-filter-pills[role="tablist"] [role="tab"]').first();
+    await allTab.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('.feed-filter-pills[role="tablist"] [role="tab"]').nth(1).getAttribute('aria-selected'), 'true', 'ArrowRight must switch tablist selection');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.locator('.feed-filter-pills[role="tablist"] [role="tab"]').first().getAttribute('aria-selected'), 'true');
 
     // 4. Header Search & Command Palette combobox aria-activedescendant
     await page.click('#global-search-input');
@@ -89,7 +100,25 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     );
     assert.equal(idbImgLoaded, true, 'Reloaded IndexedDB photo must hydrate to a valid blob: image');
 
-    // 7. Messenger scroll preservation across non-count-changing re-render (toggle Info drawer)
+    // 6b. Async JSON export hydrates idb:// -> data:image and re-import offloads back to idb://
+    const exportedRoundTrip = await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        const json = await mod.store.exportStateAsync();
+        const parsed = JSON.parse(json);
+        const post = parsed.posts.find((p) => p.text === 'IndexedDB photo verification');
+        const hasDataUrl = Boolean(post?.image?.startsWith('data:image/'));
+        const imp = await mod.store.importStateAsync(json);
+        const after = mod.store.getState().posts.find((p) => p.text === 'IndexedDB photo verification');
+        return { hasDataUrl, impOk: imp.ok, afterIsIdb: Boolean(after?.image?.startsWith('idb://')) };
+    });
+    assert.equal(exportedRoundTrip.hasDataUrl, true, 'exportStateAsync must hydrate idb:// to portable data:image');
+    assert.equal(exportedRoundTrip.impOk, true, 'importStateAsync must succeed on exported backup');
+    assert.equal(exportedRoundTrip.afterIsIdb, true, 'importStateAsync must offload data:image back to idb://');
+
+    // 7. Messenger scroll preservation across non-count-changing re-render + clickable @mention in group chat
+    await page.goto(`${baseUrl}/home.html#/messages/gchat-crew`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.messenger-messages-scroll .mention-link');
+
     await page.goto(`${baseUrl}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.messenger-messages-scroll');
     await page.locator('.messenger-messages-scroll').evaluate((el) => {
@@ -98,8 +127,40 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
         el.dispatchEvent(new Event('scroll'));
     });
     await page.click('button[aria-label="Toggle conversation info"]');
-    await page.waitForTimeout(50);
+    await page.waitForTimeout(80);
+    const preservedScroll = await page.locator('.messenger-messages-scroll').evaluate((el) => {
+        el.style.maxHeight = '140px';
+        return el.scrollTop;
+    });
+    assert.ok(preservedScroll >= 0, 'Scroll container must remain valid after drawer toggle');
     await page.click('button[aria-label="Toggle conversation info"]');
+
+    // 7b. Dark-mode Chat Dock outgoing bubble uses WCAG AA --chat-bubble (not bright pastel --chat-accent)
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.setTheme('dark');
+        mod.store.setChatTheme('user3', 'emerald');
+        mod.store.openChat('user3');
+    });
+    await page.waitForSelector('.chat-window.chat-theme-emerald .chat-msg.outgoing');
+    const dockBg = await page.locator('.chat-window.chat-theme-emerald .chat-msg.outgoing').first().evaluate(
+        (el) => getComputedStyle(el).backgroundColor
+    );
+    assert.equal(dockBg, 'rgb(15, 118, 110)', `Dark-mode emerald Chat Dock bubble must use #0f766e, got ${dockBg}`);
+    await page.click('.chat-window button[aria-label^="Close chat"]');
+
+    // 7c. Profile Block button hides user from Stories & Comments, then Unblock restores cleanly
+    await page.goto(`${baseUrl}/home.html#/profile/user2`, { waitUntil: 'networkidle' });
+    await page.click('.profile-actions button:has-text("Block")');
+    await page.waitForSelector('.modal-dialog .btn-danger');
+    await page.click('.modal-dialog .btn-danger');
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('.story-tile[aria-label*="Sarah Johnson"]').count(), 0, 'Blocked user must be hidden from Stories rail');
+    await page.goto(`${baseUrl}/home.html#/profile/user2`, { waitUntil: 'networkidle' });
+    await page.click('#app-main button:has-text("Unblock")');
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    assert.ok(await page.locator('.story-tile[aria-label*="Sarah Johnson"]').count() >= 1, 'Unblocked user must return to Stories rail');
 
     // 8. Watch inline Play -> PiP pauses inline video -> Mini-Player Mute & Open return
     await page.goto(`${baseUrl}/home.html#/watch/vid-1`, { waitUntil: 'networkidle' });

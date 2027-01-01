@@ -5,7 +5,7 @@
 
 import { store } from '../state/store.js';
 import { navigateTo } from '../router.js';
-import { el, avatarEl } from '../utils/dom.js';
+import { el, avatarEl, bindTablistKeyboard } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -44,7 +44,8 @@ export function renderFeedView() {
     const me = state.users[state.currentUserId];
     const showActive = state.settings?.showActiveStatus !== false;
     const blocked = new Set(state.blockedUserIds || []);
-    const pendingRequests = Object.values(state.friendships).filter((s) => s === 'incoming').length;
+    const pendingRequests = Object.entries(state.friendships)
+        .filter(([id, s]) => s === 'incoming' && id !== state.currentUserId && !blocked.has(id)).length;
 
     const primaryLinks = [
         { label: t('friends', {}, locale), icon: 'friends', route: 'friends', badge: pendingRequests },
@@ -90,7 +91,7 @@ export function renderFeedView() {
         ]),
         el('div', { className: 'divider' }),
         el('div', { className: 'side-heading' }, 'Your shortcuts'),
-        ...state.groups.filter((g) => g.joined).map((grp) => el('a', {
+        ...state.groups.filter((g) => g.joined && !blocked.has(g.ownerId)).map((grp) => el('a', {
             href: `#/groups/${grp.id}`,
             className: 'side-item',
         }, [
@@ -123,7 +124,7 @@ export function renderFeedView() {
         renderStoriesRail(),
         renderComposerTrigger(),
         el('div', { className: 'feed-filter-bar' }, [
-            el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter feed posts' }, [
+            bindTablistKeyboard(el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter feed posts' }, [
                 { id: 'all', label: t('allPosts', {}, locale) },
                 { id: 'photos', label: t('photos', {}, locale) },
                 { id: 'groups', label: t('groups', {}, locale) },
@@ -136,7 +137,7 @@ export function renderFeedView() {
                     feedFilter = pill.id;
                     requestViewRender();
                 },
-            }, pill.label))),
+            }, pill.label))), 'feed-filter'),
             el('div', { className: 'feed-filter-pills', 'aria-label': 'Sort feed posts' }, [
                 { id: 'recent', label: t('mostRecent', {}, locale) },
                 { id: 'top', label: t('top', {}, locale) },
@@ -197,10 +198,8 @@ export function renderFeedView() {
         },
     });
 
-    const rawBdayUser = state.users[state.birthdays[0]];
-    const birthdayUser = rawBdayUser && rawBdayUser.id !== state.currentUserId && !blocked.has(rawBdayUser.id)
-        ? rawBdayUser
-        : null;
+    const bdayId = (state.birthdays || []).find((id) => id !== state.currentUserId && !blocked.has(id) && state.users[id]);
+    const birthdayUser = bdayId ? state.users[bdayId] : null;
     const alreadyWished = birthdayUser && wishedBirthdayIds.has(birthdayUser.id);
     const trendingTags = extractTrendingTags(visiblePosts, 6);
 

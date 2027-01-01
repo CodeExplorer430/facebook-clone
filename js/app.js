@@ -5,6 +5,7 @@
  */
 
 import { store } from './state/store.js';
+import { getThreadPeerId } from './state/messengerActions.js';
 import { startRouter, navigateTo } from './router.js';
 import { clear, el } from './utils/dom.js';
 import { t } from './utils/i18n.js';
@@ -91,9 +92,15 @@ function updateDocumentTitle(routeName) {
     const state = store.getState();
     const locale = state.locale || 'en';
     const label = t(ROUTE_TITLE_KEYS[routeName] || 'navHome', {}, locale);
-    const unreadNotifs = (state.notifications || []).filter((n) => n && !n.read).length;
+    const blocked = new Set(state.blockedUserIds || []);
+    const unreadNotifs = (state.notifications || []).filter((n) => n && !n.read && !blocked.has(n.actorId)).length;
     const unreadMsgs = Object.values(state.threads || {})
-        .filter((th) => th && !th.archived && !th.muted && (th.participants || [th.userId]).includes(state.currentUserId))
+        .filter((th) => {
+            if (!th || th.archived || th.muted) return false;
+            if (!(th.participants || [th.userId]).includes(state.currentUserId)) return false;
+            if (!th.isGroup && blocked.has(getThreadPeerId(th, state.currentUserId))) return false;
+            return true;
+        })
         .reduce((sum, th) => sum + (Number.isFinite(Number(th.unread)) ? Math.max(0, Number(th.unread)) : 0), 0);
     const totalUnread = unreadNotifs + unreadMsgs;
     const prefix = totalUnread > 0 ? `(${totalUnread}) ` : '';
