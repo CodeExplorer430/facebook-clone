@@ -4,7 +4,7 @@
  */
 
 import { el, clear, isSafeImageUrl } from '../utils/dom.js';
-import { storeDataUrlAsMedia } from '../utils/mediaStore.js';
+import { storeDataUrlAsMedia, deleteMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -164,6 +164,10 @@ export function createImageUploader({
             for (const file of files.slice(0, limit)) {
                 if (multiple && values.length >= maxFiles) break;
                 const mediaRef = await compressImageFile(file);
+                if (!container.isConnected) {
+                    deleteMediaRef(mediaRef).catch(() => {});
+                    return;
+                }
                 if (multiple) {
                     if (values.length < maxFiles) values.push(mediaRef);
                 } else {

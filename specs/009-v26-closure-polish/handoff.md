@@ -33,3 +33,13 @@
 - `test:unit`: **PASS** — `18/18` passed (`365.9ms`).
 - `test:e2e`: **PASS** — real-mouse reactions, native upload, IndexedDB round-trip, Messenger popover on `#/messages`, `scrollTop > 0` preservation, Marketplace, Gaming, subpath, responsive & a11y verified.
 - Total duration: `41.69s` (`0` errors, `0` warnings).
+
+---
+
+## `v2.6.1` Micro-Polish Addendum (`fb-clone-v2.6.1`)
+
+- `js/views/pagesView.js`, `js/views/searchView.js`, `js/views/groupDetailView.js`: Filtered blocked-owner Pages and blocked direct `#/groups/:groupId` deep-links.
+- `js/utils/mediaStore.js`, `js/components/imageUploader.js`: Added `deleteMediaRef(ref)` to immediately purge blobs persisted after mid-compression modal close (`!container.isConnected`).
+- `js/views/groupsView.js`, `js/components/watchExtras.js`: Added inline `role="alert"` validation to Create Group modal and `decoding="async"` on Reels hero images.
+- `docs/ARCHITECTURE.md`, `package.json`, `sw.js`, `README.md`, `CHANGELOG.md`: Synchronized to `v2.6.1` (`fb-clone-v2.6.1`).
+- Gate B1 (`npm run verify`): **PASS** in `33.40s` (`101` source files, `135` local assets, `18/18` unit tests, Playwright E2E, `0` errors, `0` warnings).

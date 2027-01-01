@@ -225,6 +225,27 @@ export async function pruneUnusedMedia(state) {
     });
 }
 
+export async function deleteMediaRef(ref) {
+    if (!isIdbMediaRef(ref)) return;
+    const cached = objectUrlCache.get(ref);
+    if (cached) {
+        try { URL.revokeObjectURL(cached); } catch {}
+        objectUrlCache.delete(ref);
+    }
+    const db = await openDb();
+    if (!db) return;
+    await new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete(ref);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        } catch {
+            resolve();
+        }
+    });
+}
+
 export function pruneMemoryCache(state) {
     const keep = collectMediaRefs(state);
     for (const [key, url] of Array.from(objectUrlCache.entries())) {

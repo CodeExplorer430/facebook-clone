@@ -30,7 +30,8 @@ export function renderGroupDetailView(groupId) {
     const locale = state.locale || 'en';
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
-    const grp = state.groups.find((g) => g.id === groupId);
+    const rawGrp = state.groups.find((g) => g.id === groupId);
+    const grp = rawGrp && !blocked.has(rawGrp.ownerId) ? rawGrp : null;
     if (!grp) {
         return el('div', { className: 'view-content' }, el('div', { className: 'card empty-state' }, [
             el('h2', {}, 'Group not found'),

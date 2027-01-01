@@ -80,7 +80,8 @@ export function renderPagesView(pageId = null) {
     }
     const state = store.getState();
     const locale = state.locale || 'en';
-    const pages = state.pages || [];
+    const blocked = new Set(state.blockedUserIds || []);
+    const pages = (state.pages || []).filter((p) => !blocked.has(p.ownerId));
 
     const isOwnedByMe = (p) => (p.ownerId ? p.ownerId === state.currentUserId : Boolean(p.owned));
     let filtered = pages.filter((p) => {

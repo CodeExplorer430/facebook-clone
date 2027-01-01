@@ -2,6 +2,13 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.6.1] — 2027-01-01
+
+### Fixed
+- **Blocked-Owner Isolation Parity (`pagesView.js`, `searchView.js`, `groupDetailView.js`):** Filtered user-created Pages owned by blocked users in Pages and Search views, and blocked direct `#/groups/:groupId` visits to groups owned by blocked users.
+- **Post-Close Upload Cleanup (`mediaStore.js`, `imageUploader.js`):** Added `deleteMediaRef(ref)` so closing an upload modal mid-compression deletes any newly persisted IndexedDB blob immediately instead of waiting for the next prune cycle.
+- **Form A11y, Image Decoding & Doc Alignment (`groupsView.js`, `watchExtras.js`, `docs/ARCHITECTURE.md`, `sw.js`):** Added inline `role="alert"` validation in `openCreateGroupModal()`, added `decoding="async"` on Reels hero images, synchronized `docs/ARCHITECTURE.md` to `v2.6.1`, and bumped `sw.js` to `fb-clone-v2.6.1`.
+
 ## [2.6.0] — 2027-01-01
 
 ### Fixed

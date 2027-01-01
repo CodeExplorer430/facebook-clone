@@ -160,7 +160,7 @@ export function renderReelsMode(state) {
             ]),
         ]),
         el('article', { className: 'reel-card' }, [
-            el('img', { src: current.thumbnail, alt: current.title }),
+            el('img', { src: current.thumbnail, alt: current.title, decoding: 'async' }),
             el('div', { className: 'reel-overlay' }, [
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('div', { className: 'post-author-row', style: 'margin-bottom:8px;' }, [

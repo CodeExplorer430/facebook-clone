@@ -24,11 +24,14 @@ export function openCreateGroupModal() {
     const privSel = el('select', { className: 'field-select', 'aria-label': 'Group privacy' }, [el('option', { value: 'Public' }, 'Public group'), el('option', { value: 'Private' }, 'Private group')]);
     const descInput = el('textarea', { className: 'field-textarea', rows: '3', placeholder: 'What is this group about?', 'aria-label': 'Group description' });
     const uploader = createImageUploader({ label: 'Upload Group Cover', subtitle: 'Optional group cover photo', inputId: 'group-cover-upload' });
+    const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
 
     const form = el('form', {
         className: 'login-form',
+        novalidate: true,
         onSubmit: (event) => {
             event.preventDefault();
+            errBox.classList.add('hidden');
             const res = store.createGroup({
                 name: nameInput.value,
                 category: catSel.value,
@@ -36,12 +39,18 @@ export function openCreateGroupModal() {
                 description: descInput.value,
                 avatar: uploader.getValue(),
             });
-            if (!res.ok) { showToast(res.error); return; }
+            if (!res.ok) {
+                errBox.textContent = res.error;
+                errBox.classList.remove('hidden');
+                nameInput.focus();
+                return;
+            }
             closeModal();
             navigateTo('groups', res.groupId);
             showToast(`Group "${nameInput.value.trim()}" created!`);
         },
     }, [
+        errBox,
         uploader.node,
         nameInput,
         el('div', { className: 'signup-grid' }, [catSel, privSel]),
