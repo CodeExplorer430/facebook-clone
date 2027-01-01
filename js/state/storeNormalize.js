@@ -200,11 +200,19 @@ export function sanitizeImportedUrls(data) {
             if (msg?.voice?.audioUrl && !isSafeAudioUrl(msg.voice.audioUrl)) delete msg.voice.audioUrl;
             if (isPlainObject(msg?.offer)) {
                 const o = msg.offer;
-                if (o.image && !isSafeImageUrl(o.image)) o.image = './images/marketplace/jacket.jpg';
-                o.title = String(o.title || 'Marketplace Item').trim().slice(0, 80);
-                o.askPrice = clampNum(o.askPrice, 0, 999999, 0);
-                o.amount = clampNum(o.amount, 1, 999999, Math.max(1, o.askPrice));
-                if (!VALID_OFFER_STATUS.has(o.status)) o.status = 'pending';
+                const hasSeller = typeof o.sellerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.sellerId);
+                const hasBuyer = typeof o.buyerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.buyerId);
+                if (!hasSeller || !hasBuyer) {
+                    msg.offer = null;
+                } else {
+                    o.listingId = typeof o.listingId === 'string' ? o.listingId.trim().slice(0, 60) : '';
+                    if (o.image && !isSafeImageUrl(o.image)) o.image = './images/marketplace/jacket.jpg';
+                    o.title = String(o.title || 'Marketplace Item').trim().slice(0, 80);
+                    o.askPrice = clampNum(o.askPrice, 0, 999999, 0);
+                    o.amount = clampNum(o.amount, 1, 999999, Math.max(1, o.askPrice));
+                    if (!VALID_OFFER_STATUS.has(o.status)) o.status = 'pending';
+                    if (o.proposedBy !== o.buyerId && o.proposedBy !== o.sellerId) o.proposedBy = o.buyerId;
+                }
             }
         }
     }

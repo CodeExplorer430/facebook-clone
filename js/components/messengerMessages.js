@@ -104,6 +104,7 @@ function renderOfferCard(threadId, msg, currentUserId) {
         type: 'number',
         min: '1',
         max: '999999',
+        dataset: { focusKey: `offer-counter-${msg.id}` },
         className: 'field-input',
         style: 'width:92px;padding:4px 8px;font-size:12.5px;',
         value: String(Math.max(1, Math.round((o.amount + o.askPrice) / 2))),
@@ -123,7 +124,7 @@ function renderOfferCard(threadId, msg, currentUserId) {
     ]) : null;
 
     return el('div', { className: 'msg-offer-card', dataset: { offerStatus: o.status } }, [
-        el('a', { href: o.listingId ? `#/marketplace/${o.listingId}` : '#/marketplace', className: 'msg-offer-header' }, [
+        el('a', { href: o.listingId ? `#/marketplace/${encodeURIComponent(o.listingId)}` : '#/marketplace', className: 'msg-offer-header' }, [
             o.image && isSafeImageUrl(o.image)
                 ? el('img', { src: o.image, alt: o.title, className: 'msg-offer-thumb', loading: 'lazy', decoding: 'async' })
                 : null,
@@ -152,7 +153,13 @@ function renderOfferCard(threadId, msg, currentUserId) {
                     type: 'button',
                     className: 'btn btn-secondary',
                     style: 'min-height:28px;padding:0 10px;font-size:12px;',
-                    onClick: () => { counterForm.classList.toggle('hidden'); if (!counterForm.classList.contains('hidden')) counterInput.focus(); },
+                    'aria-expanded': 'false',
+                    onClick: (ev) => {
+                        counterForm.classList.toggle('hidden');
+                        const open = !counterForm.classList.contains('hidden');
+                        ev.currentTarget.setAttribute('aria-expanded', String(open));
+                        if (open) counterInput.focus();
+                    },
                 }, 'Counter'),
                 el('button', {
                     type: 'button',

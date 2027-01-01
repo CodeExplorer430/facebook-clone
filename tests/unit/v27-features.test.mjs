@@ -51,15 +51,36 @@ test('v2.7.0 Marketplace Offer cards support two-sided counter/accept, auto-sold
     assert.equal(updatedMsg.offer.status, 'accepted');
     assert.equal(s.getState().marketplace.find((m) => m.id === listing.id).sold, true);
 
-    // Tampered backup with bad offer image/status gets sanitized on import
+    // Tampered backup with bad offer image/status gets sanitized on import; malformed buyer/seller dropped
     const exported = JSON.parse(s.exportState());
     const expMsg = exported.threads[threadKey].messages.find((m) => m.id === offerRes.message.id);
     expMsg.offer.image = 'javascript:alert(1)';
     expMsg.offer.status = 'hacked';
+    expMsg.offer.listingId = '  mkt-clean  ';
     assert.equal(s.importState(JSON.stringify(exported)).ok, true);
     const cleanMsg = s.getState().threads[threadKey].messages.find((m) => m.id === offerRes.message.id);
     assert.equal(cleanMsg.offer.image, './images/marketplace/jacket.jpg');
     assert.equal(cleanMsg.offer.status, 'pending');
+    assert.equal(cleanMsg.offer.listingId, 'mkt-clean');
+
+    // Group chats reject structured offer payloads; blocked peer & already-sold listing reject respondToOffer
+    const grpRes = s.sendMessage('gchat-crew', {
+        text: 'Group message',
+        offer: { listingId: listing.id, title: listing.title, askPrice: listing.price, amount: 50, sellerId: listing.sellerId },
+    });
+    assert.equal(grpRes.ok, true);
+    assert.equal(grpRes.message.offer, null, 'Group chats must not accept actionable offer cards');
+
+    // Offer on already-sold listing cannot be accepted
+    const offer2 = s.sendMessage(listing.sellerId, {
+        offer: { listingId: listing.id, title: listing.title, askPrice: listing.price, amount: 80, sellerId: listing.sellerId },
+    });
+    assert.equal(offer2.ok, true);
+    assert.equal(s.switchUser(listing.sellerId).ok, true);
+    assert.equal(s.respondToOffer(threadKey, offer2.message.id, 'accept').ok, false, 'Already-sold listing must reject accept');
+    // Blocked peer cannot respond to offer
+    s.toggleBlockUser('user1');
+    assert.equal(s.respondToOffer(threadKey, offer2.message.id, 'decline').ok, false, 'Blocked peer must reject offer response');
 });
 
 test('v2.7.0 per-persona savedItems & groups.joined isolation plus story slide appending', () => {
@@ -83,10 +104,12 @@ test('v2.7.0 per-persona savedItems & groups.joined isolation plus story slide a
     assert.equal(s.switchUser('user1').ok, true);
     assert.ok(s.getState().savedItems.some((i) => i.type === 'post' && i.refId === postToSave.id), 'Persona A savedItems restored');
 
-    // 2. Appending slides to an already-published story (ownership + 4-slide cap)
+    // 2. Appending slides to an already-published story (ownership + viewed reset + 4-slide cap)
     s.addStory({ mode: 'text', bgPreset: 'bg-preset-blue', caption: 'Initial slide' });
     const myStory = s.getState().stories[0];
     assert.equal(myStory.slides.length, 1);
+    s.markStoryViewed(myStory.id);
+    assert.equal(s.getState().stories[0].viewed, true);
 
     const app1 = s.appendStorySlides(myStory.id, [
         { mode: 'text', bgPreset: 'bg-preset-sunset', caption: 'Slide 2' },
@@ -94,6 +117,7 @@ test('v2.7.0 per-persona savedItems & groups.joined isolation plus story slide a
     ]);
     assert.equal(app1.ok, true);
     assert.equal(app1.totalSlides, 3);
+    assert.equal(s.getState().stories[0].viewed, false, 'Appending slides must reset viewed ring to unread');
 
     // Non-owner cannot append
     assert.equal(s.switchUser('user2').ok, true);

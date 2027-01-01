@@ -2,6 +2,12 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.7.1] — 2027-01-01
+
+### Fixed
+- **Marketplace Offer Authorization & Import Hardening (`messengerActions.js`, `storeNormalize.js`, `messengerMessages.js`):** Restricted actionable Offer cards to 1-on-1 threads, enforced buyer/seller-only response authorization, blocked responses from blocked peers or on already-sold listings, validated imported `offer.sellerId`/`buyerId`/`proposedBy`/`listingId`, and URI-encoded `listingId` links.
+- **Story Append UX & Counter-Offer ARIA (`communityActions.js`, `messengerMessages.js`):** Reset `story.viewed = false` when appending slides to a published story so the Stories rail ring highlights the update, synced `aria-expanded` on the Offer `Counter` toggle button, added `data-focus-key` on the counter input, expanded `v27-features.test.mjs`, and bumped `sw.js` to `fb-clone-v2.7.1`.
+
 ## [2.7.0] — 2027-01-01
 
 ### Added

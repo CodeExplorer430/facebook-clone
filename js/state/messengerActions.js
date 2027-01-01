@@ -93,7 +93,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 audioUrl: isSafeAudioUrl(rawAudio) ? rawAudio.trim() : '',
             }
             : null;
-        const rawOffer = normalized.offer && typeof normalized.offer === 'object' ? normalized.offer : null;
+        const rawOffer = (!existingThread || !existingThread.isGroup) && normalized.offer && typeof normalized.offer === 'object' ? normalized.offer : null;
         let offer = null;
         if (rawOffer) {
             const amt = Number(rawOffer.amount);
@@ -267,17 +267,28 @@ export function createMessengerActions(getState, commit, meta = {}) {
             const current = getState();
             const key = resolveThreadKey(current, threadId);
             const thread = key ? current.threads[key] : null;
-            if (!isThreadParticipant(thread, current.currentUserId)) {
+            if (!isThreadParticipant(thread, current.currentUserId) || thread.isGroup) {
                 return { ok: false, error: 'Not authorized for this conversation.' };
+            }
+            const peerId = getThreadPeerId(thread, current.currentUserId);
+            if (peerId && (current.blockedUserIds || []).includes(peerId)) {
+                return { ok: false, error: 'Unblock this person to respond to offers.' };
             }
             const targetMsg = thread.messages.find((m) => m.id === messageId && !m.unsent && m.offer);
             if (!targetMsg) return { ok: false, error: 'Offer not found.' };
             const offer = targetMsg.offer;
+            if (current.currentUserId !== offer.buyerId && current.currentUserId !== offer.sellerId) {
+                return { ok: false, error: 'Only the buyer or seller can respond to this offer.' };
+            }
             if (!['pending', 'countered'].includes(offer.status)) {
                 return { ok: false, error: 'This offer has already been finalized.' };
             }
             if (offer.proposedBy === current.currentUserId) {
                 return { ok: false, error: 'Waiting for the other person to respond.' };
+            }
+            if (action === 'accept') {
+                const curListing = (current.marketplace || []).find((item) => item.id === offer.listingId);
+                if (curListing?.sold) return { ok: false, error: 'This listing has already been marked as sold.' };
             }
             let cleanCounter = null;
             if (action === 'counter') {

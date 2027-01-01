@@ -24,3 +24,14 @@
 - `test:unit`: **PASS** — `20/20` passed (`367.2ms`), including new `tests/unit/v27-features.test.mjs`.
 - `test:e2e`: **PASS** — all 15 routes + `wave4-checks` + `v21-checks` + `v24-checks` (including two-sided Marketplace Offer accept + Story slide append E2E).
 - Total duration: `35.84s` (`0` errors, `0` warnings).
+
+---
+
+## `v2.7.1` Hardening Addendum (`fb-clone-v2.7.1`)
+
+- `js/state/messengerActions.js`: Restricted actionable Offer payloads to 1-on-1 threads, enforced `buyerId`/`sellerId` authorization, rejected responses from blocked peers, and rejected accepting already-sold listings.
+- `js/state/storeNormalize.js`: Validated imported `offer.sellerId`, `buyerId`, `proposedBy`, and trimmed `listingId` (dropping malformed offers).
+- `js/components/messengerMessages.js`: URI-encoded `#/marketplace/${encodeURIComponent(o.listingId)}`, synced `aria-expanded` on the `Counter` toggle button, and added `data-focus-key` on `counterInput`.
+- `js/state/communityActions.js`: Reset `story.viewed = false` inside `appendStorySlides()` so the Stories rail highlights updated stories.
+- `tests/unit/v27-features.test.mjs`: Added unit assertions for group-chat offer rejection, blocked/already-sold offer rejection, import validation, and `story.viewed` reset.
+- Gate B1 (`npm run verify`): **PASS** in `34.97s` (`102` source files, `135` local assets, `20/20` unit tests, Playwright E2E, `0` errors, `0` warnings).

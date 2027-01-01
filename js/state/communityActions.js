@@ -152,6 +152,7 @@ export function createCommunityActions(getState, commit) {
                 if (!story) return;
                 if (!Array.isArray(story.slides)) story.slides = [];
                 story.slides.push(...cleanSlides);
+                story.viewed = false;
                 story.updatedAt = Date.now();
                 pushActivity(s, `Added ${cleanSlides.length} ${cleanSlides.length === 1 ? 'slide' : 'slides'} to your story.`);
             });
