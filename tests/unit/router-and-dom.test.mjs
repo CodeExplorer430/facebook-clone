@@ -21,6 +21,7 @@ test('parseHash resolves valid routes, params, query strings, malformed URI enco
     assert.deepEqual(parseHash('#/settings'), { name: 'settings', param: null });
     assert.deepEqual(parseHash('#/MARKETPLACE/mkt-1'), { name: 'marketplace', param: 'mkt-1' });
     assert.deepEqual(parseHash('#/unknown-route/abc'), { name: 'feed', param: null });
+    assert.deepEqual(parseHash('#///'), { name: 'feed', param: null });
 });
 
 test('isSafeImageUrl and isSafeAudioUrl enforce HTTPS-only, safe data URIs, and reject XSS/traversal', () => {
@@ -28,19 +29,24 @@ test('isSafeImageUrl and isSafeAudioUrl enforce HTTPS-only, safe data URIs, and 
     assert.equal(isSafeImageUrl('images/stories/story1.jpg'), true);
     assert.equal(isSafeImageUrl('https://example.com/photo.jpg'), true);
     assert.equal(isSafeImageUrl('data:image/png;base64,AAAA'), true);
+    assert.equal(isSafeImageUrl('idb://img-m12345-abcd1234'), true);
 
     assert.equal(isSafeImageUrl('http://example.com/photo.jpg'), false);
     assert.equal(isSafeImageUrl('javascript:alert(1)'), false);
     assert.equal(isSafeImageUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+    assert.equal(isSafeImageUrl('idb://../traversal'), false);
     assert.equal(isSafeImageUrl('./images/../secret.txt'), false);
     assert.equal(isSafeImageUrl('./images/%2e%2e/secret.txt'), false);
     assert.equal(isSafeImageUrl('/images/avatars/user1.jpg'), false);
     assert.equal(isSafeImageUrl(''), false);
 
     assert.equal(isSafeAudioUrl('blob:https://example.com/123'), true);
+    assert.equal(isSafeAudioUrl('idb://voice-m12345-abcd1234'), true);
     assert.equal(isSafeAudioUrl('data:audio/webm;base64,AAAA'), true);
     assert.equal(isSafeAudioUrl('data:audio/webm;codecs=opus;base64,AAAA'), true);
     assert.equal(isSafeAudioUrl('data:audio/ogg;codecs=opus;base64,AAAA'), true);
+    assert.equal(isSafeAudioUrl('data:audio/mp4;codecs="mp4a.40.2";base64,AAAA'), true);
+    assert.equal(isSafeAudioUrl('data:audio/aac;base64,AAAA'), true);
     assert.equal(isSafeAudioUrl('javascript:alert(1)'), false);
     assert.equal(isSafeAudioUrl('data:text/html;base64,AAAA'), false);
 });

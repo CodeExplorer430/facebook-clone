@@ -58,24 +58,6 @@
     color: rgba(28, 30, 33, 0.65);
 }
 
-.story-text-preview {
-    min-height: 180px;
-    border-radius: var(--radius-md);
-    padding: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    font-size: 20px;
-    font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 8px;
-}
-
-.story-text-preview.bg-preset-gold {
-    color: #1c1e21;
-}
-
 /* Accessible Media Thumbnail Button */
 .media-thumb-btn {
     display: block;
@@ -207,6 +189,11 @@ html.compact-mode .feed-column {
     .feed-sidebar-left,
     .feed-sidebar-right,
     .view-sidebar,
+    .messenger-pane-left,
+    .messenger-pane-right,
+    .messenger-composer-bar,
+    .popover-panel,
+    .modal-backdrop,
     .chat-dock,
     .toast-root,
     .offline-banner,
@@ -223,8 +210,11 @@ html.compact-mode .feed-column {
     }
 
     .two-col-layout,
-    .three-col-layout {
+    .three-col-layout,
+    .messenger-layout {
         display: block !important;
+        height: auto !important;
+        overflow: visible !important;
         padding: 0 !important;
     }
 

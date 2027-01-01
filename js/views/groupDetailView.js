@@ -47,7 +47,7 @@ export function renderGroupDetailView(groupId) {
     const q = groupQuery.trim().toLowerCase();
     const posts = allGroupPosts.filter((p) => !q || p.text.toLowerCase().includes(q));
     const members = grp.ownerId && grp.members === '1 member'
-        ? [state.users[grp.ownerId]].filter(Boolean)
+        ? (!blocked.has(grp.ownerId) && state.users[grp.ownerId] ? [state.users[grp.ownerId]] : [])
         : Object.values(state.users).filter((u) => !blocked.has(u.id)).slice(0, 7);
     const postImages = allGroupPosts.flatMap((p) => (p.images?.length ? p.images : (p.image ? [p.image] : [])));
     const media = [grp.avatar, ...postImages].filter((src, idx, arr) => src && arr.indexOf(src) === idx);

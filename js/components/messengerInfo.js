@@ -6,15 +6,24 @@
 
 import { store } from '../state/store.js';
 import { CHAT_THEMES, getThreadPeerId } from '../state/messengerActions.js';
-import { el, avatarEl } from '../utils/dom.js';
+import { el, avatarEl, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { confirmDialog, openLightbox, showToast } from './modals.js';
 
 const QUICK_EMOJIS = ['👍', '❤️', '🔥', '🎉', '☕', '😂', '🚀'];
+const renameDrafts = new Map();
+const nickDrafts = new Map();
+let lastResetGen = -1;
 
 export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchChange, isOpenMobile = false, onCloseDrawer = null, onMarkUnread = null }) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        renameDrafts.clear();
+        nickDrafts.clear();
+    }
     const state = store.getState();
-    const sharedPhotos = (thread.messages || []).filter((m) => m.image && !m.unsent);
+    const sharedPhotos = (thread.messages || []).filter((m) => m.image && !m.unsent && isSafeImageUrl(m.image));
     const sharedFiles = (thread.messages || []).filter((m) => m.file && !m.unsent);
     const peerId = thread.isGroup ? null : getThreadPeerId(thread, state.currentUserId);
     const isBlocked = Boolean(peerId) && (state.blockedUserIds || []).includes(peerId);
@@ -34,20 +43,25 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
     const renameInput = thread.isGroup ? el('input', {
         type: 'text',
         className: 'field-input',
+        dataset: { focusKey: `msg-rename-${thread.id}` },
         style: 'padding:6px 10px;font-size:13px;',
-        value: thread.name || '',
+        value: renameDrafts.has(thread.id) ? renameDrafts.get(thread.id) : (thread.name || ''),
         placeholder: 'Group name...',
         'aria-label': 'Rename group chat',
+        onInput: (e) => renameDrafts.set(thread.id, e.target.value),
     }) : null;
 
     const nicknameTargetId = thread.isGroup ? null : peerId;
+    const nickKey = `${thread.id}:${nicknameTargetId}`;
     const nickInput = nicknameTargetId ? el('input', {
         type: 'text',
         className: 'field-input',
+        dataset: { focusKey: `msg-nick-${thread.id}` },
         style: 'padding:6px 10px;font-size:13px;',
         placeholder: 'Set nickname...',
-        value: (thread.nicknames && thread.nicknames[nicknameTargetId]) || '',
+        value: nickDrafts.has(nickKey) ? nickDrafts.get(nickKey) : ((thread.nicknames && thread.nicknames[nicknameTargetId]) || ''),
         'aria-label': 'Chat nickname',
+        onInput: (e) => nickDrafts.set(nickKey, e.target.value),
     }) : null;
 
     return el('aside', {
@@ -90,6 +104,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                 onSubmit: (event) => {
                     event.preventDefault();
                     if (!renameInput.value.trim()) return;
+                    renameDrafts.delete(thread.id);
                     store.renameGroupChat(thread.id, renameInput.value);
                     showToast('Group name updated.');
                 },
@@ -116,6 +131,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
             el('div', { className: 'theme-dots' }, CHAT_THEMES.map((t) => el('button', {
                 type: 'button',
                 className: `theme-dot${(thread.theme || 'classic') === t.key ? ' active' : ''}`,
+                'aria-pressed': String((thread.theme || 'classic') === t.key),
                 style: `background:${t.accent};`,
                 title: t.label,
                 'aria-label': `Set theme ${t.label}`,
@@ -128,6 +144,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
             el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, QUICK_EMOJIS.map((em) => el('button', {
                 type: 'button',
                 className: `pill${(thread.quickEmoji || '👍') === em ? ' active' : ''}`,
+                'aria-pressed': String((thread.quickEmoji || '👍') === em),
                 style: 'padding:4px 10px;',
                 'aria-label': `Set quick emoji ${em}`,
                 onClick: () => store.setChatQuickEmoji(thread.id, em),
@@ -140,6 +157,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                 style: 'display:flex;gap:6px;',
                 onSubmit: (event) => {
                     event.preventDefault();
+                    nickDrafts.delete(nickKey);
                     store.setChatNickname(thread.id, nicknameTargetId, nickInput.value);
                     showToast('Nickname updated.');
                 },

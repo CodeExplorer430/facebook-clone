@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { startServer } from '../../scripts/dev-server.mjs';
 import { runWave4Checks } from './wave4-checks.mjs';
 import { runV21Checks } from './v21-checks.mjs';
+import { runV24Checks } from './v24-checks.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -344,6 +345,9 @@ try {
 
     // 12c. v2.1–v2.3 features (i18n, Persona Switcher + Messenger, Story Studio, Watch CC/PiP/Categories, Marketplace Max=0)
     await runV21Checks(page, baseUrl);
+
+    // 12d. v2.4.0 features (IndexedDB media store, #///, 404.html, draft isolation, combobox ARIA, PiP handoff)
+    await runV24Checks(page, baseUrl, sampleUploadFile);
 
     // 13. Responsive Tablet & Mobile (360px & 390px, including Mobile Messenger)
     await page.setViewportSize({ width: 900, height: 900 });

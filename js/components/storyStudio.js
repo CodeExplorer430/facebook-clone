@@ -56,6 +56,8 @@ export function openCreateStoryModal() {
         slide.stickers.forEach((st, sIdx) => {
             const chip = el('div', {
                 className: 'story-sticker-badge draggable',
+                role: 'group',
+                'aria-roledescription': 'draggable sticker',
                 tabindex: '0',
                 style: `left:${st.xPct}%;top:${st.yPct}%;`,
                 'aria-label': `Sticker ${st.text}, use arrow keys or drag to move`,
@@ -121,7 +123,7 @@ export function openCreateStoryModal() {
             slideTabsRow.appendChild(el('button', {
                 type: 'button',
                 className: `pill${idx === activeIdx ? ' active' : ''}`,
-                onClick: () => { activeIdx = idx; renderAllStudio(); },
+                onClick: () => { if (activeDragCleanup) activeDragCleanup(); activeIdx = idx; renderAllStudio(); },
             }, `Slide ${idx + 1}`));
         });
         if (slides.length < 4) {
@@ -142,6 +144,7 @@ export function openCreateStoryModal() {
                 className: 'btn btn-ghost',
                 style: 'min-height:28px;font-size:12px;color:var(--fb-red-text, var(--fb-red));',
                 onClick: () => {
+                    if (activeDragCleanup) activeDragCleanup();
                     slides.splice(activeIdx, 1);
                     activeIdx = Math.max(0, activeIdx - 1);
                     renderAllStudio();

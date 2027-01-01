@@ -24,6 +24,19 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     assert.equal(file.ok, true);
     const voice = s.sendMessage(tId, { voice: { durationSec: 7 } });
     assert.equal(voice.ok, true);
+    assert.equal(s.sendMessage(tId, { voice: { durationSec: 'abc' } }).ok, false);
+
+    // Switched persona cannot mutate foreign threads and markThreadRead resolves composite thread keys
+    s.switchUser('user2');
+    assert.equal(s.renameGroupChat('gchat-run', 'Hijacked').ok, false);
+    assert.equal(s.forwardMessage('user3', s.getState().threads.user3.messages[0].id, 'user1').ok, false);
+    const dmWithMichael = s.sendMessage('user3', { text: 'Hi Michael from Sarah' });
+    assert.equal(dmWithMichael.ok, true);
+    s.markThreadUnread('user2__user3');
+    assert.equal(s.getState().threads.user2__user3.unread, 1);
+    s.markThreadRead('user3');
+    assert.equal(s.getState().threads.user2__user3.unread, 0);
+    s.switchUser('user1');
 
     // Reject unsafe photo URL with empty text
     const unsafe = s.sendMessage(tId, { image: 'javascript:alert(1)' });

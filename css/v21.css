@@ -158,8 +158,8 @@
 
 .watch-mini-player {
     position: fixed;
-    right: 16px;
-    top: calc(var(--header-height) + 12px);
+    left: 16px;
+    bottom: 72px;
     z-index: var(--z-chat);
     width: min(320px, calc(100vw - 32px));
     padding: 10px;
@@ -197,7 +197,29 @@
 
 @media (max-width: 700px) {
     .watch-mini-player {
+        left: 10px;
         right: 10px;
-        top: calc(var(--header-height) + 8px);
+        bottom: 64px;
+        width: auto;
     }
+
+    .video-caption-bar {
+        bottom: 84px;
+        font-size: 12.5px;
+    }
+}
+
+/* Dark-Mode WCAG AA Messenger Chat Theme Accents (icons >= 5.5:1 on #242526; bubbles >= 4.6:1 with #fff) */
+[data-theme="dark"] .chat-theme-classic { --chat-accent: #6ab0ff; --chat-bubble: #1b74e4; }
+[data-theme="dark"] .chat-theme-berry { --chat-accent: #ff7aa8; --chat-bubble: #c2185b; }
+[data-theme="dark"] .chat-theme-emerald { --chat-accent: #5eead4; --chat-bubble: #0f766e; }
+[data-theme="dark"] .chat-theme-violet { --chat-accent: #c4b5fd; --chat-bubble: #6d28d9; }
+[data-theme="dark"] .chat-theme-amber { --chat-accent: #fbbf24; --chat-bubble: #b45309; }
+
+body.has-offline-banner .messenger-layout {
+    height: calc(100vh - var(--header-height) - 32px);
+}
+
+body.has-offline-banner .messenger-pane-right.drawer-open {
+    top: calc(var(--header-height) + 32px);
 }

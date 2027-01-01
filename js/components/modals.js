@@ -4,6 +4,7 @@
  */
 
 import { el, clear, trapFocus, isSafeImageUrl } from '../utils/dom.js';
+import { isIdbMediaRef, resolveMediaUrl, hydrateMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 
 let activeCleanup = null;
@@ -89,12 +90,19 @@ export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
     let idx = Math.max(0, Math.min(startIndex, list.length - 1));
     const imgEl = el('img', { src: list[idx], alt: caption || 'Photo preview', className: 'lightbox-img' });
     const counterEl = list.length > 1
-        ? el('div', { style: 'color:#e4e6eb;font-size:13px;font-weight:600;margin-top:8px;' }, `${idx + 1} / ${list.length}`)
+        ? el('div', { 'aria-live': 'polite', style: 'color:#e4e6eb;font-size:13px;font-weight:600;margin-top:8px;' }, `${idx + 1} / ${list.length}`)
         : null;
 
     function go(delta) {
         idx = (idx + delta + list.length) % list.length;
-        imgEl.src = list[idx];
+        const target = list[idx];
+        if (isIdbMediaRef(target)) {
+            const cached = resolveMediaUrl(target);
+            if (cached) imgEl.src = cached;
+            else hydrateMediaRef(target).then((u) => { if (u) imgEl.src = u; });
+        } else {
+            imgEl.src = target;
+        }
         if (counterEl) counterEl.textContent = `${idx + 1} / ${list.length}`;
     }
 

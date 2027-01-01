@@ -38,6 +38,7 @@ export function createPlatformActions(getState, commit) {
             commit((s) => {
                 s.authenticated = false;
             });
+            try { window.localStorage?.removeItem('fb_clone_composer_draft_v1'); } catch {}
         },
 
         toggleTheme() {

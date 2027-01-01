@@ -16,27 +16,36 @@ export function openReactionBreakdownModal(post) {
     let activeTab = 'all';
 
     const listWrap = el('div', { style: 'display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;' });
-    const tabsWrap = el('div', { className: 'feed-filter-pills', style: 'margin-bottom:12px;' });
+    const tabsWrap = el('div', { className: 'feed-filter-pills', role: 'tablist', 'aria-label': 'Filter reactions', style: 'margin-bottom:12px;' });
 
-    function render() {
+    function render(focusTab = null) {
         clear(tabsWrap);
         clear(listWrap);
         const total = entries.reduce((sum, [, n]) => sum + n, 0);
-        tabsWrap.appendChild(el('button', {
+        const allBtn = el('button', {
             type: 'button',
+            role: 'tab',
+            'aria-selected': String(activeTab === 'all'),
             className: `pill${activeTab === 'all' ? ' active' : ''}`,
-            onClick: () => { activeTab = 'all'; render(); },
-        }, `All (${total})`));
+            onClick: () => { activeTab = 'all'; render('all'); },
+        }, `All (${total})`);
+        tabsWrap.appendChild(allBtn);
 
+        const tabButtons = { all: allBtn };
         for (const [key, count] of entries) {
             const meta = REACTION_BY_KEY[key];
             if (!meta) continue;
-            tabsWrap.appendChild(el('button', {
+            const btn = el('button', {
                 type: 'button',
+                role: 'tab',
+                'aria-selected': String(activeTab === key),
                 className: `pill${activeTab === key ? ' active' : ''}`,
-                onClick: () => { activeTab = key; render(); },
-            }, `${meta.emoji} ${count}`));
+                onClick: () => { activeTab = key; render(key); },
+            }, `${meta.emoji} ${count}`);
+            tabsWrap.appendChild(btn);
+            tabButtons[key] = btn;
         }
+        if (focusTab && tabButtons[focusTab]) tabButtons[focusTab].focus();
 
         const shownKeys = activeTab === 'all' ? entries.map(([k]) => k) : [activeTab];
         const seenIds = new Set();
@@ -99,6 +108,7 @@ export function openSharePostModal(post) {
         el('option', { value: 'friends' }, 'Friends'),
         el('option', { value: 'only_me' }, 'Only me'),
     ]);
+    privacySel.value = state.settings?.defaultPrivacy || 'public';
 
     const friends = Object.values(state.users)
         .filter((u) => u.id !== state.currentUserId && !blocked.has(u.id) && state.friendships[u.id] === 'friends')

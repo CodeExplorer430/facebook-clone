@@ -3,7 +3,7 @@
  * live color-background preview, Tag Friends, Check-in Location, Privacy, and Feelings.
  */
 
-import { store } from '../state/store.js';
+import { store, COMPOSER_DRAFT_KEY } from '../state/store.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -22,23 +22,36 @@ const BG_PRESETS = [
 ];
 
 const FEELINGS = ['', 'happy', 'excited', 'grateful', 'motivated', 'relaxed', 'blessed'];
-const DRAFT_KEY = 'fb_clone_composer_draft_v1';
 
-function readDraft(uid) {
+function draftSlotKey(uid, groupId) {
+    return `${uid}:${groupId || 'feed'}`;
+}
+
+function readDraftMap() {
     try {
-        const raw = window.localStorage?.getItem(DRAFT_KEY);
-        if (!raw) return '';
+        const raw = window.localStorage?.getItem(COMPOSER_DRAFT_KEY);
+        if (!raw) return {};
         const parsed = JSON.parse(raw);
-        return parsed && parsed.uid === uid && typeof parsed.text === 'string' ? parsed.text : '';
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
-        return '';
+        return {};
     }
 }
 
-function writeDraft(uid, text) {
+function readDraft(uid, groupId) {
+    const map = readDraftMap();
+    const val = map[draftSlotKey(uid, groupId)];
+    return typeof val === 'string' ? val : '';
+}
+
+function writeDraft(uid, groupId, text) {
     try {
-        if (!text.trim()) window.localStorage?.removeItem(DRAFT_KEY);
-        else window.localStorage?.setItem(DRAFT_KEY, JSON.stringify({ uid, text: text.slice(0, 500) }));
+        const map = readDraftMap();
+        const key = draftSlotKey(uid, groupId);
+        if (!text.trim()) delete map[key];
+        else map[key] = text.slice(0, 500);
+        if (Object.keys(map).length === 0) window.localStorage?.removeItem(COMPOSER_DRAFT_KEY);
+        else window.localStorage?.setItem(COMPOSER_DRAFT_KEY, JSON.stringify(map));
     } catch {}
 }
 
@@ -47,7 +60,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const me = state.users[state.currentUserId];
     const friends = Object.values(state.users).filter((u) => state.friendships[u.id] === 'friends');
     const isEditingPoll = Boolean(editPost?.poll);
-    const savedDraft = editPost ? '' : readDraft(state.currentUserId);
+    const savedDraft = editPost ? '' : readDraft(state.currentUserId, groupId);
 
     let selectedBg = isEditingPoll ? '' : (editPost?.bgPreset || '');
     const existingImgs = isEditingPoll ? [] : (editPost?.images?.length ? editPost.images : (editPost?.image ? [editPost.image] : []));
@@ -89,7 +102,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const textareaWrap = el('div', { style: 'position:relative;' }, textarea);
 
     const draftNotice = savedDraft ? el('div', {
-        style: 'display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--bg-subtle);color:var(--text-secondary);',
+        style: 'display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--bg-input);color:var(--text-secondary);',
     }, [
         el('span', {}, 'Restored saved draft'),
         el('button', {
@@ -98,7 +111,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             style: 'min-height:24px;padding:0 8px;font-size:12px;',
             onClick: () => {
                 textarea.value = '';
-                writeDraft(state.currentUserId, '');
+                writeDraft(state.currentUserId, groupId, '');
                 draftNotice.remove();
                 updateSubmitState();
             },
@@ -168,12 +181,12 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         textarea.className = (!hasPhotos && !showPoll && selectedBg) ? `field-textarea composer-bg-preview ${selectedBg}` : 'field-textarea';
     }
 
-    function updateSubmitState() {
+    function updateSubmitState(persistDraft = false) {
         const hasText = Boolean(textarea.value.trim());
         const hasImg = uploader.getValues().length > 0;
         submitBtn.disabled = !hasText && !hasImg && !hasValidPoll() && !isEditingPoll;
         charCount.textContent = `${textarea.value.length}/500`;
-        if (!editPost) writeDraft(state.currentUserId, textarea.value);
+        if (persistDraft && !editPost) writeDraft(state.currentUserId, groupId, textarea.value);
         applyBgPreview();
     }
 
@@ -198,10 +211,12 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             const btn = el('button', {
                 type: 'button',
                 className: `pill${taggedIds.has(f.id) ? ' active' : ''}`,
+                'aria-pressed': String(taggedIds.has(f.id)),
                 onClick: () => {
                     if (taggedIds.has(f.id)) taggedIds.delete(f.id);
                     else taggedIds.add(f.id);
                     btn.classList.toggle('active', taggedIds.has(f.id));
+                    btn.setAttribute('aria-pressed', String(taggedIds.has(f.id)));
                 },
             }, f.name.split(' ')[0]);
             return btn;
@@ -212,21 +227,29 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         el('button', {
             type: 'button',
             className: `swatch-btn ${preset.key}${selectedBg === preset.key ? ' active' : ''}`,
+            'aria-pressed': String(selectedBg === preset.key),
             style: preset.key ? '' : 'background:var(--bg-surface);border:2px solid var(--border-strong);',
             title: preset.label,
             'aria-label': `Background theme: ${preset.label}`,
             onClick: (event) => {
                 selectedBg = preset.key;
                 if (selectedBg) uploader.clear();
-                for (const b of swatchRow.querySelectorAll('button')) b.classList.remove('active');
+                for (const b of swatchRow.querySelectorAll('button')) {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                }
                 event.currentTarget.classList.add('active');
+                event.currentTarget.setAttribute('aria-pressed', 'true');
                 updateSubmitState();
             },
         })
     ));
 
-    textarea.addEventListener('input', updateSubmitState);
-    updateSubmitState();
+    textarea.addEventListener('input', () => {
+        if (draftNotice && draftNotice.isConnected) draftNotice.remove();
+        updateSubmitState(true);
+    });
+    updateSubmitState(false);
 
     const form = el('form', {
         className: 'login-form',
@@ -269,7 +292,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
                     errBox.classList.remove('hidden');
                     return;
                 }
-                writeDraft(state.currentUserId, '');
+                writeDraft(state.currentUserId, groupId, '');
                 closeModal();
                 showToast('Post published to your feed.');
             }
@@ -336,6 +359,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
     openModal({ title: editPost ? 'Edit Post' : 'Create Post', body: form });
     if (initialTab === 'feeling') feelingSelect.focus();
+    else textarea.focus();
 }
 
 export function renderComposerTrigger(groupId = null) {

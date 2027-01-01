@@ -2,16 +2,32 @@
  * XSS-safe DOM builders, URL validation, relative time formatting, and focus trapping.
  */
 
+import { isIdbMediaRef, resolveMediaUrl, hydrateMediaRef } from './mediaStore.js';
+
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
-const SAFE_DATA_AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav)(?:;\s*codecs=[A-Za-z0-9.,_+-]+)?;base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_DATA_AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a)(?:;\s*codecs=(?:"[A-Za-z0-9.,_+-]+"|[A-Za-z0-9.,_+-]+))?;base64,[A-Za-z0-9+/=]+$/i;
 const MAX_DATA_URL_LENGTH = 750_000;
 const MAX_AUDIO_URL_LENGTH = 360_000;
 const UNSAFE_NAV_PROTO_RE = /^(?:javascript|vbscript|data):/i;
+
+function isSameOriginBlobUrl(url) {
+    if (!url.startsWith('blob:') || url.length > 256) return false;
+    try {
+        const inner = new URL(url.slice(5));
+        if (typeof window === 'undefined' || !window.location?.origin || window.location.origin === 'null') {
+            return inner.protocol === 'https:' || inner.protocol === 'http:';
+        }
+        return inner.origin === window.location.origin;
+    } catch {
+        return false;
+    }
+}
 
 export function isSafeImageUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return false;
     const url = rawUrl.trim();
     if (!url) return false;
+    if (isIdbMediaRef(url)) return true;
     if (url.startsWith('./images/') || url.startsWith('images/')) {
         return !url.includes('..') && !url.includes('\\') && !/%2e/i.test(url);
     }
@@ -30,7 +46,8 @@ export function isSafeAudioUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return false;
     const url = rawUrl.trim();
     if (!url) return false;
-    if (url.startsWith('blob:')) return url.length <= 256;
+    if (isIdbMediaRef(url)) return true;
+    if (isSameOriginBlobUrl(url)) return true;
     return SAFE_DATA_AUDIO_RE.test(url) && url.length <= MAX_AUDIO_URL_LENGTH;
 }
 
@@ -66,6 +83,15 @@ export function el(tag, attrs = {}, children = []) {
             const protoCheck = cleaned.replace(/[\u0000-\u0020]+/g, '');
             if (!UNSAFE_NAV_PROTO_RE.test(protoCheck)) {
                 node.setAttribute(key, cleaned);
+            }
+        } else if (key === 'src' && typeof value === 'string' && isIdbMediaRef(value)) {
+            const cached = resolveMediaUrl(value);
+            if (cached) {
+                node.setAttribute('src', cached);
+            } else {
+                hydrateMediaRef(value).then((url) => {
+                    if (url) node.setAttribute('src', url);
+                });
             }
         } else if (value === true) {
             node.setAttribute(key, '');
@@ -177,7 +203,10 @@ export function trapFocus(container, onEscape) {
         }
         if (event.key !== 'Tab') return;
         const items = focusables();
-        if (items.length === 0) return;
+        if (items.length === 0) {
+            event.preventDefault();
+            return;
+        }
         const firstItem = items[0];
         const lastItem = items[items.length - 1];
         if (!container.contains(document.activeElement)) {

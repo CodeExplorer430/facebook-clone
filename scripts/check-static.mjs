@@ -28,6 +28,8 @@ const errors = [];
 const referencedAssets = new Set();
 const swAssets = new Set();
 const allJsModules = [];
+const allCssFiles = [];
+const allImageAssets = [];
 
 for (const file of files) {
     const ext = path.extname(file.rel).toLowerCase();
@@ -65,12 +67,40 @@ for (const file of files) {
     }
 
     if (file.rel === 'sw.js') {
-        for (const match of content.matchAll(/['"](\.\/[^'"]+)['"]/g)) {
-            if (match[1] !== './') {
-                referencedAssets.add(match[1]);
-                swAssets.add(match[1]);
+        const block = content.match(/const\s+CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+        if (!block) {
+            errors.push('sw.js: missing CORE_ASSETS array');
+        } else {
+            for (const match of block[1].matchAll(/['"](\.\/[^'"]+)['"]/g)) {
+                if (match[1] !== './') {
+                    referencedAssets.add(match[1]);
+                    swAssets.add(match[1]);
+                }
             }
         }
+    }
+
+    if (file.rel === 'manifest.webmanifest') {
+        try {
+            const manifest = JSON.parse(await fs.readFile(file.abs, 'utf8'));
+            for (const icon of manifest.icons || []) {
+                if (typeof icon?.src === 'string' && icon.src.startsWith('./')) {
+                    referencedAssets.add(icon.src);
+                } else {
+                    errors.push(`manifest.webmanifest: icon src must be relative: ${icon?.src}`);
+                }
+            }
+        } catch (err) {
+            errors.push(`manifest.webmanifest: invalid JSON (${err.message})`);
+        }
+    }
+
+    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(ext)) {
+        allImageAssets.push(`./${file.rel}`);
+    }
+
+    if (file.rel.startsWith('css/') && ext === '.css') {
+        allCssFiles.push(`./${file.rel}`);
     }
 
     if (file.rel.startsWith('js/') && ext === '.js') {
@@ -99,6 +129,16 @@ for (const file of files) {
 for (const jsMod of allJsModules) {
     if (!swAssets.has(jsMod)) {
         errors.push(`sw.js: JS module missing from CORE_ASSETS offline precache: ${jsMod}`);
+    }
+}
+for (const cssFile of allCssFiles) {
+    if (!swAssets.has(cssFile)) {
+        errors.push(`sw.js: CSS file missing from CORE_ASSETS offline precache: ${cssFile}`);
+    }
+}
+for (const imgAsset of allImageAssets) {
+    if (!swAssets.has(imgAsset)) {
+        errors.push(`sw.js: image asset missing from CORE_ASSETS offline precache: ${imgAsset}`);
     }
 }
 

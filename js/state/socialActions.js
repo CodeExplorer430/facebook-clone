@@ -4,6 +4,11 @@
 
 import { isSafeImageUrl } from '../utils/dom.js';
 import { REACTION_BY_KEY } from '../utils/icons.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
+
+function hasUser(users, id) {
+    return Boolean(users && typeof users === 'object' && Object.prototype.hasOwnProperty.call(users, id) && users[id]);
+}
 
 const VALID_PRIVACY = new Set(['public', 'friends', 'only_me']);
 const VALID_BG_PRESETS = new Set([
@@ -51,7 +56,7 @@ export function createSocialActions(getState, commit) {
             if (!trimmed && !safeImg && !normalizedPoll) return { ok: false, error: 'Write something, attach a photo, or add a poll first.' };
             const validGroup = groupId && state.groups.some((g) => g.id === groupId) ? groupId : null;
             const validTags = (Array.isArray(taggedUserIds) ? taggedUserIds : [])
-                .filter((id) => Boolean(state.users[id]) && id !== state.currentUserId)
+                .filter((id) => hasUser(state.users, id) && id !== state.currentUserId)
                 .slice(0, 6);
             const post = {
                 id: uid('post'),
@@ -130,7 +135,7 @@ export function createSocialActions(getState, commit) {
                 if (feeling !== undefined) post.feeling = String(feeling).trim().slice(0, 40);
                 if (location !== undefined) post.location = String(location).trim().slice(0, 60);
                 if (Array.isArray(taggedUserIds)) {
-                    post.taggedUserIds = taggedUserIds.filter((id) => Boolean(s.users[id]) && id !== s.currentUserId).slice(0, 6);
+                    post.taggedUserIds = taggedUserIds.filter((id) => hasUser(s.users, id) && id !== s.currentUserId).slice(0, 6);
                 }
                 if (bgPreset !== undefined) {
                     post.bgPreset = (nextImage || hasPoll) ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
@@ -145,6 +150,7 @@ export function createSocialActions(getState, commit) {
                 s.savedItems = s.savedItems.filter((item) => !(item.type === 'post' && item.refId === postId));
                 s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
             });
+            pruneUnusedMedia(getState()).catch(() => {});
         },
 
         hidePost(postId) {
@@ -154,12 +160,16 @@ export function createSocialActions(getState, commit) {
         },
 
         setReaction(postId, reactionKey) {
-            const key = REACTION_BY_KEY[reactionKey] ? reactionKey : 'like';
+            const key = (typeof reactionKey === 'string' && Object.prototype.hasOwnProperty.call(REACTION_BY_KEY, reactionKey))
+                ? reactionKey
+                : 'like';
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId);
                 if (!post) return;
                 if (!post.userReactions) post.userReactions = {};
-                const prev = post.userReactions[s.currentUserId] ?? post.userReaction;
+                const prev = Object.prototype.hasOwnProperty.call(post.userReactions, s.currentUserId)
+                    ? post.userReactions[s.currentUserId]
+                    : post.userReaction;
                 if (prev) {
                     post.reactions[prev] = Math.max(0, (post.reactions[prev] || 1) - 1);
                     if (post.reactions[prev] === 0) delete post.reactions[prev];
@@ -339,7 +349,7 @@ export function createSocialActions(getState, commit) {
 
         sendFriendRequest(userId) {
             const state = getState();
-            if (!state.users[userId] || userId === state.currentUserId) return;
+            if (!hasUser(state.users, userId) || userId === state.currentUserId) return;
             commit((s) => {
                 if (!s.friendships[userId] || s.friendships[userId] === 'none') {
                     s.friendships[userId] = 'pending_sent';

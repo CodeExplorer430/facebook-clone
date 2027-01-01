@@ -6,8 +6,9 @@
 
 import { store } from '../state/store.js';
 import { getThreadPeerId } from '../state/messengerActions.js';
-import { navigateTo } from '../router.js';
-import { el, clear, avatarEl, debounce } from '../utils/dom.js';
+import { navigateTo, parseHash } from '../router.js';
+import { el, clear, avatarEl, debounce, isSafeImageUrl } from '../utils/dom.js';
+import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
 import { compressImageFile } from './imageUploader.js';
@@ -15,6 +16,7 @@ import { openLightbox, showToast } from './modals.js';
 
 const typingThreads = new Set();
 const draftByThread = new Map();
+const replyTimers = new Map();
 let lastResetGen = -1;
 let resizeBound = false;
 
@@ -27,10 +29,15 @@ function sendWithReply(threadId, payload) {
         if (res.error) showToast(res.error);
         return;
     }
-    setTimeout(() => {
+    const prev = replyTimers.get(threadId);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(() => {
+        replyTimers.delete(threadId);
+        if (gen !== store.getResetGeneration()) return;
         typingThreads.delete(threadId);
         store.receiveSimulatedReply(threadId, gen);
     }, 650);
+    replyTimers.set(threadId, timer);
 }
 
 function peerForThread(threadId, state) {
@@ -64,12 +71,19 @@ export function renderChatDock() {
         lastResetGen = gen;
         draftByThread.clear();
         typingThreads.clear();
+        for (const t of replyTimers.values()) clearTimeout(t);
+        replyTimers.clear();
     }
 
     if (!resizeBound && typeof window !== 'undefined') {
         resizeBound = true;
         window.addEventListener('resize', debounce(() => {
-            if (store.getState().openChats.length > 0) renderChatDock();
+            if (parseHash(window.location.hash).name === 'messages') return;
+            if (store.getState().openChats.length > 0) {
+                const snap = captureFocusState();
+                renderChatDock();
+                restoreFocusState(snap);
+            }
         }, 180));
     }
 
@@ -98,7 +112,7 @@ export function renderChatDock() {
                 className: `chat-msg ${isOut ? 'outgoing' : 'incoming'}`,
                 style: isOut ? 'background:var(--chat-accent, var(--fb-blue));' : '',
             }, [
-                msg.image ? el('button', {
+                msg.image && isSafeImageUrl(msg.image) ? el('button', {
                     type: 'button',
                     className: 'media-thumb-btn',
                     'aria-label': 'View chat photo',
@@ -134,9 +148,11 @@ export function renderChatDock() {
                 const file = event.target.files?.[0];
                 event.target.value = '';
                 if (!file) return;
+                const genAtStart = store.getResetGeneration();
                 try {
-                    const dataUrl = await compressImageFile(file);
-                    sendWithReply(threadId, { image: dataUrl });
+                    const mediaRef = await compressImageFile(file);
+                    if (genAtStart !== store.getResetGeneration()) return;
+                    sendWithReply(threadId, { image: mediaRef });
                 } catch (err) {
                     showToast(err.message || 'Could not send photo.');
                 }

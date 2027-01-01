@@ -1,0 +1,285 @@
+/**
+ * Zero-dependency IndexedDB client media store for uploaded images & voice recordings.
+ * Offloads large binary Blobs out of localStorage (~5 MB cap) using safe `idb://<key>` refs,
+ * caches Blob ObjectURLs in memory for synchronous DOM rendering, and supports portable
+ * base64 hydration/offload for JSON backup Export/Import.
+ */
+
+const DB_NAME = 'fb_clone_media_v1';
+const STORE_NAME = 'blobs';
+export const IDB_REF_PREFIX = 'idb://';
+const SAFE_IDB_KEY_RE = /^idb:\/\/[a-z0-9_-]{8,64}$/i;
+
+const objectUrlCache = new Map();
+let dbPromise = null;
+
+export function isIdbMediaRef(url) {
+    return typeof url === 'string' && SAFE_IDB_KEY_RE.test(url.trim());
+}
+
+function hasIndexedDb() {
+    return typeof indexedDB !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+}
+
+function openDb() {
+    if (!hasIndexedDb()) return Promise.resolve(null);
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+        try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME);
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+    return dbPromise;
+}
+
+export function dataUrlToBlob(dataUrl) {
+    const str = String(dataUrl || '');
+    const comma = str.indexOf(',');
+    if (comma < 0) return null;
+    const header = str.slice(0, comma);
+    const mimeMatch = /^data:([^;,]+)(?:;[^,]*)?;base64$/i.exec(header);
+    if (!mimeMatch) return null;
+    try {
+        const bin = atob(str.slice(comma + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: mimeMatch[1] });
+    } catch {
+        return null;
+    }
+}
+
+export function blobToDataUrl(blob) {
+    return new Promise((resolve) => {
+        if (!blob) { resolve(''); return; }
+        const reader = new FileReader();
+        reader.onerror = () => resolve('');
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(blob);
+    });
+}
+
+function makeMediaKey(prefix = 'media') {
+    const rand = Math.random().toString(36).slice(2, 10);
+    return `${IDB_REF_PREFIX}${prefix}-${Date.now().toString(36)}-${rand}`;
+}
+
+export async function storeMediaBlob(blob, prefix = 'img') {
+    if (!blob) return '';
+    const db = await openDb();
+    if (!db) {
+        return blobToDataUrl(blob);
+    }
+    const ref = makeMediaKey(prefix);
+    const ok = await new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(blob, ref);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+        } catch {
+            resolve(false);
+        }
+    });
+    if (!ok) return blobToDataUrl(blob);
+    const objUrl = URL.createObjectURL(blob);
+    objectUrlCache.set(ref, objUrl);
+    return ref;
+}
+
+export async function storeDataUrlAsMedia(dataUrl, prefix = 'img') {
+    if (!dataUrl || typeof dataUrl !== 'string') return '';
+    if (!dataUrl.startsWith('data:')) return dataUrl;
+    if (!hasIndexedDb()) return dataUrl;
+    const blob = dataUrlToBlob(dataUrl);
+    if (!blob) return dataUrl;
+    return storeMediaBlob(blob, prefix);
+}
+
+export async function getMediaBlob(ref) {
+    if (!isIdbMediaRef(ref)) return null;
+    const db = await openDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(ref);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+}
+
+export function resolveMediaUrl(ref) {
+    if (typeof ref !== 'string') return '';
+    if (!isIdbMediaRef(ref)) return ref;
+    return objectUrlCache.get(ref) || '';
+}
+
+export async function hydrateMediaRef(ref) {
+    if (!isIdbMediaRef(ref)) return ref || '';
+    if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
+    const blob = await getMediaBlob(ref);
+    if (!blob) return '';
+    const url = URL.createObjectURL(blob);
+    objectUrlCache.set(ref, url);
+    return url;
+}
+
+export function collectMediaRefs(state) {
+    const refs = new Set();
+    const visit = (val) => {
+        if (isIdbMediaRef(val)) refs.add(val);
+    };
+    for (const u of Object.values(state?.users || {})) { visit(u?.avatar); visit(u?.cover); }
+    for (const p of state?.posts || []) {
+        visit(p?.image);
+        for (const img of p?.images || []) visit(img);
+    }
+    for (const st of state?.stories || []) {
+        for (const sl of st?.slides || []) visit(sl?.image);
+    }
+    for (const th of Object.values(state?.threads || {})) {
+        for (const m of th?.messages || []) {
+            visit(m?.image);
+            visit(m?.voice?.audioUrl);
+        }
+    }
+    for (const m of state?.marketplace || []) visit(m?.image);
+    for (const g of state?.groups || []) visit(g?.avatar);
+    for (const e of state?.events || []) visit(e?.cover);
+    for (const pg of state?.pages || []) visit(pg?.avatar);
+    return refs;
+}
+
+export async function preloadMediaCache(state) {
+    if (!hasIndexedDb()) return;
+    const refs = collectMediaRefs(state);
+    await Promise.all(Array.from(refs).map((ref) => hydrateMediaRef(ref)));
+}
+
+export async function pruneUnusedMedia(state) {
+    const db = await openDb();
+    if (!db) return;
+    const keep = collectMediaRefs(state);
+    const allKeys = await new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).getAllKeys();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+        } catch {
+            resolve([]);
+        }
+    });
+    const stale = allKeys.filter((k) => !keep.has(k));
+    if (!stale.length) return;
+    await new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const st = tx.objectStore(STORE_NAME);
+            for (const key of stale) {
+                st.delete(key);
+                const cached = objectUrlCache.get(key);
+                if (cached) {
+                    URL.revokeObjectURL(cached);
+                    objectUrlCache.delete(key);
+                }
+            }
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        } catch {
+            resolve();
+        }
+    });
+}
+
+export async function clearAllMedia() {
+    for (const url of objectUrlCache.values()) {
+        try { URL.revokeObjectURL(url); } catch {}
+    }
+    objectUrlCache.clear();
+    const db = await openDb();
+    if (!db) return;
+    await new Promise((resolve) => {
+        try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        } catch {
+            resolve();
+        }
+    });
+}
+
+async function transformMediaFields(clone, transformer) {
+    for (const u of Object.values(clone.users || {})) {
+        if (!u || typeof u !== 'object') continue;
+        if (u.avatar) u.avatar = await transformer(u.avatar, 'avatar');
+        if (u.cover) u.cover = await transformer(u.cover, 'cover');
+    }
+    for (const p of clone.posts || []) {
+        if (!p || typeof p !== 'object') continue;
+        if (p.image) p.image = await transformer(p.image, 'post');
+        if (Array.isArray(p.images)) {
+            for (let i = 0; i < p.images.length; i += 1) {
+                p.images[i] = await transformer(p.images[i], 'post');
+            }
+        }
+    }
+    for (const st of clone.stories || []) {
+        for (const sl of st?.slides || []) {
+            if (sl?.image) sl.image = await transformer(sl.image, 'story');
+        }
+    }
+    for (const th of Object.values(clone.threads || {})) {
+        for (const m of th?.messages || []) {
+            if (m?.image) m.image = await transformer(m.image, 'msg');
+            if (m?.voice?.audioUrl) m.voice.audioUrl = await transformer(m.voice.audioUrl, 'voice');
+        }
+    }
+    for (const m of clone.marketplace || []) {
+        if (m?.image) m.image = await transformer(m.image, 'mkt');
+    }
+    for (const g of clone.groups || []) {
+        if (g?.avatar) g.avatar = await transformer(g.avatar, 'grp');
+    }
+    for (const e of clone.events || []) {
+        if (e?.cover) e.cover = await transformer(e.cover, 'ev');
+    }
+    for (const pg of clone.pages || []) {
+        if (pg?.avatar) pg.avatar = await transformer(pg.avatar, 'pg');
+    }
+    return clone;
+}
+
+export async function exportHydrateMedia(stateClone) {
+    return transformMediaFields(stateClone, async (val) => {
+        if (!isIdbMediaRef(val)) return val;
+        const blob = await getMediaBlob(val);
+        return blob ? await blobToDataUrl(blob) : '';
+    });
+}
+
+export async function importOffloadMedia(stateClone) {
+    if (!hasIndexedDb()) return stateClone;
+    return transformMediaFields(stateClone, async (val, prefix) => {
+        if (typeof val === 'string' && val.startsWith('data:')) {
+            return storeDataUrlAsMedia(val, prefix);
+        }
+        return val;
+    });
+}

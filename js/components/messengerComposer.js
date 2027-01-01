@@ -6,6 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el } from '../utils/dom.js';
+import { storeMediaBlob } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
 import { compressImageFile } from './imageUploader.js';
@@ -14,14 +15,13 @@ import { showToast } from './modals.js';
 const draftTextByThread = new Map();
 let lastResetGen = -1;
 
-function blobToDataUrl(blob) {
-    return new Promise((resolve) => {
-        if (!blob || blob.size > 240_000) { resolve(''); return; }
-        const reader = new FileReader();
-        reader.onerror = () => resolve('');
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.readAsDataURL(blob);
-    });
+async function persistVoiceBlob(blob) {
+    if (!blob || blob.size === 0) return '';
+    if (blob.size > 4 * 1024 * 1024) {
+        showToast('Voice note exceeded 4 MB limit; sending duration marker only.');
+        return '';
+    }
+    return storeMediaBlob(blob, 'voice');
 }
 
 export function createMessengerComposer({
@@ -88,10 +88,11 @@ export function createMessengerComposer({
             event.target.value = '';
             if (!file) return;
             try {
-                const dataUrl = await compressImageFile(file);
-                onSend({ image: dataUrl, replyToId: replyTarget?.id || null });
+                const mediaRef = await compressImageFile(file);
+                if (disposed) return;
+                onSend({ image: mediaRef, replyToId: replyTarget?.id || null });
             } catch (err) {
-                showToast(err.message || 'Could not attach image file.');
+                if (!disposed) showToast(err.message || 'Could not attach image file.');
             }
         },
     });
@@ -122,8 +123,17 @@ export function createMessengerComposer({
         type: 'button',
         className: 'icon-btn icon-btn-sm btn-ghost',
         'aria-label': 'Record voice note',
+        'aria-pressed': 'false',
         title: 'Voice note',
     }, iconSvg('mic', { size: 17 }));
+
+    const cancelVoiceBtn = el('button', {
+        type: 'button',
+        className: 'icon-btn icon-btn-sm btn-ghost hidden',
+        'aria-label': 'Cancel voice note recording',
+        title: 'Cancel recording',
+        onClick: () => stopRecording(false),
+    }, iconSvg('close', { size: 15 }));
 
     function releaseStream() {
         if (recStream) {
@@ -139,6 +149,8 @@ export function createMessengerComposer({
         recording = false;
         voiceBtn.classList.remove('active');
         voiceBtn.setAttribute('aria-label', 'Record voice note');
+        voiceBtn.setAttribute('aria-pressed', 'false');
+        cancelVoiceBtn.classList.add('hidden');
         textInput.placeholder = 'Aa';
 
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
@@ -149,14 +161,14 @@ export function createMessengerComposer({
                 if (sendIt && !disposed && recChunks.length) {
                     const mime = rec.mimeType || 'audio/webm';
                     const blob = new Blob(recChunks, { type: mime });
-                    audioUrl = await blobToDataUrl(blob);
+                    audioUrl = await persistVoiceBlob(blob);
                 }
                 releaseStream();
                 if (sendIt && !disposed) {
                     onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null });
                 }
             };
-            rec.stop();
+            try { rec.stop(); } catch { releaseStream(); }
         } else {
             mediaRecorder = null;
             releaseStream();
@@ -176,6 +188,8 @@ export function createMessengerComposer({
         recChunks = [];
         voiceBtn.classList.add('active');
         voiceBtn.setAttribute('aria-label', 'Stop and send voice note');
+        voiceBtn.setAttribute('aria-pressed', 'true');
+        cancelVoiceBtn.classList.remove('hidden');
         textInput.placeholder = 'Recording voice note (0:00) — click mic to send...';
 
         recTimer = setInterval(() => {
@@ -196,7 +210,8 @@ export function createMessengerComposer({
                 mediaRecorder.start();
             }
         } catch {
-            // Automatic fallback to simulated voice note recording
+            mediaRecorder = null;
+            releaseStream();
         }
     });
 
@@ -226,21 +241,31 @@ export function createMessengerComposer({
             onClick: () => fileInput.click(),
         }, iconSvg('paperclip', { size: 17, color: 'var(--chat-accent)' })),
         voiceBtn,
+        cancelVoiceBtn,
         textInput,
         el('button', {
             type: 'button',
             className: 'icon-btn icon-btn-sm btn-ghost',
             'aria-label': 'Insert emoji',
+            'aria-expanded': 'false',
             onClick: (event) => {
                 event.stopPropagation();
-                if (emojiNode) closeEmoji();
-                else {
+                const btn = event.currentTarget;
+                if (emojiNode) {
+                    closeEmoji();
+                    btn.setAttribute('aria-expanded', 'false');
+                } else {
                     emojiNode = createEmojiPopover((em) => {
-                        textInput.value += em;
+                        const start = textInput.selectionStart ?? textInput.value.length;
+                        const end = textInput.selectionEnd ?? textInput.value.length;
+                        textInput.value = `${textInput.value.slice(0, start)}${em}${textInput.value.slice(end)}`;
                         draftTextByThread.set(thread.id, textInput.value);
                         textInput.focus();
+                        const caret = start + em.length;
+                        textInput.setSelectionRange?.(caret, caret);
                     });
                     bar.appendChild(emojiNode);
+                    btn.setAttribute('aria-expanded', 'true');
                 }
             },
         }, iconSvg('smile', { size: 17, color: 'var(--chat-accent)' })),

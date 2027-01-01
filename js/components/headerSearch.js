@@ -54,10 +54,14 @@ export function renderSearchDropdown(dropdown, searchQuery, onDismiss = null) {
                             if (fresh) {
                                 fresh.classList.remove('hidden');
                                 fresh.closest('.search-shell')?.classList.add('expanded');
+                                const inp = document.getElementById('global-search-input');
+                                inp?.setAttribute('aria-expanded', 'true');
+                                inp?.removeAttribute('aria-activedescendant');
                                 const dismissFresh = () => {
                                     fresh.classList.add('hidden');
                                     fresh.closest('.search-shell')?.classList.remove('expanded');
-                                    document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'false');
+                                    inp?.setAttribute('aria-expanded', 'false');
+                                    inp?.removeAttribute('aria-activedescendant');
                                 };
                                 renderSearchDropdown(fresh, '', dismissFresh);
                             }

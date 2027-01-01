@@ -154,7 +154,9 @@ export function renderGamingView() {
     }
     const state = store.getState();
     const locale = state.locale || 'en';
-    const streams = state.gamingStreams || [];
+    const showActive = state.settings?.showActiveStatus !== false;
+    const blocked = new Set(state.blockedUserIds || []);
+    const streams = (state.gamingStreams || []).filter((s) => !blocked.has(s.hostUserId));
     const games = ['All Games', ...Array.from(new Set(streams.map((s) => s.game)))];
     const q = gamingSearch.trim().toLowerCase();
 
@@ -229,7 +231,7 @@ export function renderGamingView() {
                     ]),
                     el('div', { className: 'listing-card-body', style: 'display:flex;flex-direction:column;gap:8px;flex:1;' }, [
                         el('div', { className: 'post-author-row' }, [
-                            avatarEl(host, { size: 'sm', showOnline: stream.isLive }),
+                            avatarEl(host, { size: 'sm', showOnline: showActive && stream.isLive }),
                             el('div', { style: 'min-width:0;' }, [
                                 el('div', { style: 'font-weight:700;font-size:14px;' }, stream.title),
                                 el('div', { className: 'search-result-meta' }, `${stream.streamer} · ${stream.game}`),

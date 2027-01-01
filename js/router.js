@@ -34,6 +34,7 @@ export function parseHash(rawHash) {
     const cleaned = withoutQuery.replace(/^#\/?/, '').trim();
     if (!cleaned) return { name: 'feed', param: null };
     const [segment, ...rest] = cleaned.split('/').filter(Boolean);
+    if (!segment) return { name: 'feed', param: null };
     const name = segment.toLowerCase();
     if (!VALID_ROUTES.has(name)) {
         return { name: 'feed', param: null };

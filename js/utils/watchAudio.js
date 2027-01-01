@@ -49,6 +49,9 @@ export function createAmbientPlayer() {
     function setMuted(muted) {
         if (!gainNode) return;
         try {
+            if (!muted && ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                ctx.resume().catch(() => {});
+            }
             const targetGain = muted ? 0 : 0.025;
             if (ctx && gainNode.gain.setTargetAtTime) {
                 gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.03);

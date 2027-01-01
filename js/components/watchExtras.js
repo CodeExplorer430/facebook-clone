@@ -25,10 +25,11 @@ export function closeWatchMiniPlayer() {
     document.getElementById('watch-mini-player')?.remove();
 }
 
-export function openWatchMiniPlayer(vid, startSec = 0) {
+export function openWatchMiniPlayer(vid, startSec = 0, { muted: initialMuted = false, onReturn = null } = {}) {
     closeWatchMiniPlayer();
     const locale = store.getState().locale || 'en';
     let playing = true;
+    let muted = Boolean(initialMuted);
     let sec = Math.max(0, Number(startSec) || 0);
     const total = Math.max(1, Number(vid.durationSec) || 120);
     const audio = createAmbientPlayer();
@@ -41,7 +42,7 @@ export function openWatchMiniPlayer(vid, startSec = 0) {
     let timer = null;
     function startTick() {
         if (timer) clearInterval(timer);
-        audio.start(false);
+        audio.start(muted);
         timer = setInterval(() => {
             sec = (sec + 1) % total;
             clockEl.textContent = `${formatDuration(sec)} / ${formatDuration(total)}`;
@@ -73,6 +74,21 @@ export function openWatchMiniPlayer(vid, startSec = 0) {
         },
     }, iconSvg('pause', { size: 14 }));
 
+    const muteBtn = el('button', {
+        type: 'button',
+        className: 'icon-btn icon-btn-sm',
+        'aria-label': muted ? 'Unmute mini-player' : 'Mute mini-player',
+        'aria-pressed': String(muted),
+        onClick: () => {
+            muted = !muted;
+            audio.setMuted(muted);
+            while (muteBtn.firstChild) muteBtn.removeChild(muteBtn.firstChild);
+            muteBtn.appendChild(iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 14 }));
+            muteBtn.setAttribute('aria-label', muted ? 'Unmute mini-player' : 'Mute mini-player');
+            muteBtn.setAttribute('aria-pressed', String(muted));
+        },
+    }, iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 14 }));
+
     const mini = el('aside', {
         id: 'watch-mini-player',
         className: 'watch-mini-player card',
@@ -81,16 +97,21 @@ export function openWatchMiniPlayer(vid, startSec = 0) {
         el('img', { src: vid.thumbnail, alt: vid.title, className: 'watch-mini-thumb', decoding: 'async' }),
         el('div', { className: 'watch-mini-body' }, [
             el('div', { className: 'watch-mini-title' }, vid.title),
-            el('div', { style: 'height:3px;background:var(--bg-subtle);border-radius:2px;overflow:hidden;' }, progressFill),
+            el('div', { style: 'height:3px;background:var(--bg-input);border-radius:2px;overflow:hidden;' }, progressFill),
             el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between;' }, [
                 clockEl,
                 el('div', { style: 'display:flex;gap:4px;align-items:center;' }, [
                     toggleBtn,
+                    muteBtn,
                     el('button', {
                         type: 'button',
                         className: 'btn btn-secondary',
                         style: 'min-height:28px;padding:0 10px;font-size:12px;',
-                        onClick: () => { closeWatchMiniPlayer(); navigateTo('watch', vid.id); },
+                        onClick: () => {
+                            onReturn?.(vid.id, sec, muted);
+                            closeWatchMiniPlayer();
+                            navigateTo('watch', vid.id);
+                        },
                     }, t('open', {}, locale)),
                     el('button', {
                         type: 'button',
@@ -113,8 +134,10 @@ export function renderReelsMode(state) {
         reelCommentDrafts.clear();
     }
     const locale = state.locale || 'en';
-    const videos = state.videos || [];
-    const current = videos[reelIndex % videos.length];
+    const blocked = new Set(state.blockedUserIds || []);
+    const snoozed = new Set(state.snoozedAuthorIds || []);
+    const videos = (state.videos || []).filter((v) => !blocked.has(v.authorId) && !snoozed.has(v.authorId));
+    const current = videos.length ? videos[reelIndex % videos.length] : null;
     if (!current) return el('div', { className: 'card empty-state' }, 'No reels available.');
     const author = state.users[current.authorId] || state.users[state.currentUserId];
     const isSaved = state.savedItems.some((i) => i.type === 'video' && i.refId === current.id);
@@ -148,9 +171,9 @@ export function renderReelsMode(state) {
                     el('span', { style: 'font-size:12px;opacity:0.85;' }, `${current.views} · ${current.commentsCount || comments.length} comments`),
                 ]),
                 el('div', { className: 'reel-side-actions' }, [
-                    el('button', { type: 'button', className: `icon-btn${current.likedByMe ? ' active' : ''}`, 'aria-label': 'Like reel', onClick: () => store.toggleWatchLike(current.id) }, iconSvg('thumbsUp', { size: 19 })),
+                    el('button', { type: 'button', className: `icon-btn${current.likedByMe ? ' active' : ''}`, 'aria-label': 'Like reel', 'aria-pressed': String(Boolean(current.likedByMe)), onClick: () => store.toggleWatchLike(current.id) }, iconSvg('thumbsUp', { size: 19 })),
                     el('span', { style: 'font-size:12px;font-weight:700;' }, String(current.likes)),
-                    el('button', { type: 'button', className: `icon-btn${isSaved ? ' active' : ''}`, 'aria-label': 'Save reel', onClick: () => { const nowSaved = store.toggleSave('video', current.id); showToast(nowSaved ? 'Reel saved!' : 'Removed from Saved.'); } }, iconSvg('saved', { size: 18, filled: isSaved })),
+                    el('button', { type: 'button', className: `icon-btn${isSaved ? ' active' : ''}`, 'aria-label': 'Save reel', 'aria-pressed': String(Boolean(isSaved)), onClick: () => { const nowSaved = store.toggleSave('video', current.id); showToast(nowSaved ? 'Reel saved!' : 'Removed from Saved.'); } }, iconSvg('saved', { size: 18, filled: isSaved })),
                 ]),
             ]),
         ]),

@@ -18,6 +18,7 @@ const editingCommentKeys = new Set();
 const commentSortMap = new Map();
 const commentDrafts = new Map();
 const replyDrafts = new Map();
+const editDrafts = new Map();
 let lastResetGen = -1;
 
 function syncCommentsReset() {
@@ -30,6 +31,7 @@ function syncCommentsReset() {
     commentSortMap.clear();
     commentDrafts.clear();
     replyDrafts.clear();
+    editDrafts.clear();
 }
 
 export function expandCommentsForPost(postId) {
@@ -62,6 +64,7 @@ function buildCommentNode(post, comment, state) {
                         el('button', {
                             type: 'button',
                             className: reply.likedByMe ? 'liked' : '',
+                            'aria-pressed': String(Boolean(reply.likedByMe)),
                             onClick: () => store.toggleReplyLike(post.id, comment.id, reply.id),
                         }, 'Like'),
                         isOwnReply ? el('button', {
@@ -85,6 +88,7 @@ function buildCommentNode(post, comment, state) {
             'aria-label': `Reply to ${author.name}`,
             onInput: (e) => replyDrafts.set(key, e.target.value),
         });
+        attachMentionAutocomplete(replyInput, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId));
         repliesNode.appendChild(el('form', {
             className: 'comment-form',
             onSubmit: (event) => {
@@ -108,13 +112,15 @@ function buildCommentNode(post, comment, state) {
             type: 'text',
             className: 'field-input',
             dataset: { focusKey: `edit-comment-${key}` },
-            value: comment.text,
+            value: editDrafts.has(key) ? editDrafts.get(key) : comment.text,
             style: 'padding:6px 10px;font-size:13.5px;',
             'aria-label': 'Edit comment text',
+            onInput: (e) => editDrafts.set(key, e.target.value),
             onKeydown: (e) => {
                 if (e.key === 'Escape') {
                     e.stopPropagation();
                     editingCommentKeys.delete(key);
+                    editDrafts.delete(key);
                     requestViewRender();
                 }
             },
@@ -126,6 +132,7 @@ function buildCommentNode(post, comment, state) {
                 if (!editInput.value.trim()) return;
                 const res = store.editComment(post.id, comment.id, editInput.value);
                 editingCommentKeys.delete(key);
+                editDrafts.delete(key);
                 if (res.ok) showToast('Comment updated.');
             },
         }, [
@@ -135,7 +142,7 @@ function buildCommentNode(post, comment, state) {
                 type: 'button',
                 className: 'btn btn-ghost',
                 style: 'min-height:30px;padding:0 8px;font-size:12.5px;',
-                onClick: () => { editingCommentKeys.delete(key); requestViewRender(); },
+                onClick: () => { editingCommentKeys.delete(key); editDrafts.delete(key); requestViewRender(); },
             }, 'Cancel'),
         ]);
     } else {
@@ -151,7 +158,7 @@ function buildCommentNode(post, comment, state) {
         el('div', { className: 'comment-bubble-wrap' }, [
             bubbleContent,
             el('div', { className: 'comment-meta' }, [
-                el('button', { type: 'button', className: comment.likedByMe ? 'liked' : '', onClick: () => store.toggleCommentLike(post.id, comment.id) }, 'Like'),
+                el('button', { type: 'button', className: comment.likedByMe ? 'liked' : '', 'aria-pressed': String(Boolean(comment.likedByMe)), onClick: () => store.toggleCommentLike(post.id, comment.id) }, 'Like'),
                 el('button', {
                     type: 'button',
                     onClick: () => {
@@ -209,6 +216,7 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
             el('button', {
                 type: 'button',
                 className: 'comments-view-more',
+                'aria-label': `Comment sort order: ${sortMode === 'newest' ? 'Newest first' : 'Most relevant'}`,
                 onClick: () => {
                     commentSortMap.set(post.id, sortMode === 'newest' ? 'relevant' : 'newest');
                     requestViewRender();

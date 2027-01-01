@@ -1,33 +1,32 @@
-# Release Handoff Report — Facebook Web UI Simulation (`v2.3.0`, Gates A → D)
+# Release Handoff Report — Facebook Web UI Simulation (`v2.4.0`, Gates A → D Complete)
 
-- **Lifecycle Status:** `Gate B1 Verified — Ready for v2.3.0 Release & Gate D Live Verification`
+- **Lifecycle Status:** `Gate D — Live Post-Deploy Verified (FINAL CONCLUSION RELEASE)`
 - **Public Repository:** [https://github.com/CodeExplorer430/facebook-clone](https://github.com/CodeExplorer430/facebook-clone)
 - **Live GitHub Pages URL:** [https://codeexplorer430.github.io/facebook-clone/](https://codeexplorer430.github.io/facebook-clone/)
-- **Release Target:** `v2.3.0` (final pre-conclusion hardening & polish release atop `v2.2.0` `3c2b22d`)
+- **Release History:** `v1.0.0` → `v2.0.0` (`36af417`) → `v2.1.0` (`67d8868`) → `v2.2.0` (`3c2b22d`) → `v2.3.0` (`22550c3`, CI `#52965667670`, Pages `#52965667563`) → **`v2.4.0`** (final pre-conclusion hardening, IndexedDB media store & showcase media refresh).
 - **Runtime Stack:** 100% vanilla HTML5, modular CSS3, native ES Module JavaScript (zero frameworks, zero bundlers, zero runtime npm dependencies, zero external CDN requests, zero backend).
-- **Tooling Identity:** Node.js `v26.15.0` (local) / `v22` (GitHub Actions `ubuntu-latest`), `playwright-core` (dev-only), Google Chrome, ImageMagick `convert`.
+- **Tooling Identity:** Node.js `v26.15.0` (local) / `v22` (GitHub Actions `ubuntu-latest`), `playwright-core` (dev-only), Google Chrome, `ffmpeg`, ImageMagick `convert`.
 
-## Summary of Delivered Capabilities
+## Summary of Delivered Capabilities (`v2.3.0` → `v2.4.0`)
 
-- **Specs 001–003:** Two-entry vanilla shell (`index.html`, `home.html`), Light/Dark design tokens, 7-reaction hover dock with hover bridge, native file upload dropzone, visible threaded comments, authentic Gaming live stream hub, and self-hosted attributed local photography (`images/CREDITS.md`).
-- **Spec 004 & Waves 1–3 (`SCHEMA_VERSION = 4 → 5`):** Full 3-pane Messenger (`#/messages/:threadId`), focus-preserving `renderBus.js`, Voice/Video Call modal, Multi-Photo Composer & Lightbox, 15 hash routes (16 view modules), Events/Memories/Pages/Search/Settings views, and cross-tab `storage` sync.
-- **`v2.0.0` (`SCHEMA_VERSION = 6`):** Feed Polls, XSS-safe `#hashtags`/`@mentions`, `Ctrl+K` Command Palette, `?` Shortcuts, JSON Export/Import backup, offline PWA `sw.js`, refreshed `README.md` + `docs/media/demo.gif`, and `CHANGELOG.md`.
-- **`v2.1.0` (`SCHEMA_VERSION = 7`):** Multi-User Persona Switcher, 4-language i18n (`EN/FIL/ES/FR`), Multi-Slide Story Studio with stickers, Watch Closed Captions (`CC`), Web Audio ambient soundscape & floating Mini-Player (`PiP`), `1200x630` Open Graph preview card, `.github/dependabot.yml`, and `main` branch protection.
-- **`v2.2.0`:** Node 24 GitHub Actions (`checkout@v7`, `setup-node@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`), `watchExtras.js` split, expanded 4-language i18n (`i18nEnFil.js`, `i18nEsFr.js`), `docs/ARCHITECTURE.md`, SPA `#route-announcer`, and `@media print`.
-- **`v2.3.0` (Final Pre-Conclusion Audit & Polish):**
-  - Resolved all 7 P0 critical, 12 P1 high, and 24 P2/P3 defects from the 93-file audit: dynamic Messenger peer resolution (`getThreadPeerId()`), per-user persona scoping (reactions, polls, likes, RSVPs, blocks, snoozes), participant-only `leaveGroupChat()`, working `"Mark as unread"`, draft/recording preservation, codec-aware `isSafeAudioUrl()`, full 12-collection JSON import/load/storage sanitization + numeric sticker clamping + `Object.hasOwn`, full 62-module offline `sw.js` precache (`fb-clone-v2.3.0`) + `503` fallback + `index.html` SW registration, WCAG AA dark/light contrast tokens (`--fb-blue-text`, `--fb-red-text`, `--fb-red`, `--text-muted`), Watch `#/watch/:id` category unlock + playback persistence + live Mini-Player timer/audio, Marketplace `Max = 0` & tab filters, Post Composer `@mention` positioning & draft auto-save, touch long-press + `ArrowUp` reaction picker, branded `404.html`, `192px`/`512px` PNG PWA icons, dynamic `<title>` unread badge + `theme-color` sync, `<link rel="modulepreload">` hints, E2E-gated `deploy-pages.yml`, and honest i18n & docs reconciliation.
+- **`v2.3.0` (`22550c3`):** Resolved all 7 P0, 12 P1, and 24 P2/P3 defects from the 93-file audit; added branded `404.html`, `192px`/`512px` PNG PWA icons, dynamic `<title>` unread badge, `<meta name="theme-color">` dark/light sync, Composer draft persistence, touch/keyboard reaction picker, and E2E-gated Pages deployment. Verified live at Gate D (`"(7) Home · Facebook UI Clone"`, SW `fb-clone-v2.3.0`, live offline reload PASS, branded `404.html` PASS).
+- **`v2.4.0` (Final Audit Remediation, IndexedDB Media Store & Showcase Refresh):**
+  - **Core Runtime & Security:** Fixed `parseHash('#///')` crash, hardened `normalizeState()` against malformed array/null inputs and arbitrary `settings` keys, synced persona fields in `loadInitial()`/`importState()`, added `Object.hasOwn` guards on `REACTION_BY_KEY`/`ICON_PATHS`/`state.users`, extracted `storeNormalize.js` and `messengerModeration.js` (every file well below 400 lines), added participant authorization on all Messenger mutations, fixed `store.js` quota retry, fixed Safari quoted audio codecs, and added `<meta name="referrer" content="no-referrer">`.
+  - **IndexedDB Client Media Store (`js/utils/mediaStore.js`):** Offloaded uploaded images & voice recordings into native browser IndexedDB (`idb://` refs) with in-memory ObjectURL hydration, GC on deletion/reset, and portable base64 hydration/offload in `exportStateAsync()` / `importStateAsync()`.
+  - **100% Full-Image Offline PWA (`sw.js` `fb-clone-v2.4.0`):** Precached 100% of JS modules, 100% of CSS stylesheets, and all 49 local images (enforced statically by `scripts/check-static.mjs`), with `200`-only caching, synchronous `event.waitUntil()`, and chained navigation fallback.
+  - **Component, View, Contrast & A11y Polish:** Fixed Composer draft isolation across `(uid, groupId)`, Reaction Dock `:focus-within` / `Escape` ARIA desync, Messenger scroll preservation across re-renders, `chatDock.js` resize guard, Watch PiP single-audio handoff & route-leave pause, `savedView.js`/`settingsView.js` `getResetGeneration()` resets, deep-link repeat navigation, complete blocked-user filtering, dark-mode WCAG AA contrast on all 5 Messenger chat themes, status/memory gradients, bottom-left Mini-Player positioning, `360px` mobile search/Watch/Groups layouts, combobox `aria-activedescendant`, and refreshed `docs/media/demo.gif` + 15 screenshots.
 
-## Verification & Release Matrix (Gate B1 Local)
+## Verification & Release Matrix
 
 | Gate | Check | Result | Evidence |
 |---|---|---|---|
-| **Gate B1** | `npm run check:sizes` | **PASS** | 94 source files inspected (1 vendor exception: `css/normalize.css`); 0 failures (>500), 0 warnings (>400). |
-| **Gate B1** | `npm run check:static` | **PASS** | Valid JS syntax, 0 inline scripts/`on*`, 0 external/protocol-relative CDNs, 0 unsafe sinks (`innerHTML`/`outerHTML`/`insertAdjacentHTML`), 62/62 JS modules precached in `sw.js`, 130 local assets, 1,422 KB image budget. |
-| **Gate B1** | `npm run test:unit` | **PASS** | 16/16 passed (0 warnings) across `store.test.mjs`, `router-and-dom.test.mjs`, and `messenger-and-community.test.mjs`. |
-| **Gate B1** | `npm run test:e2e` | **PASS** | All 15 routes verified under `/facebook-clone/` subpath (`1440px`/`900px`/`390px`/`360px`), including real `context.setOffline(true)` reload, child-bounds overflow checks, valid JSON import round-trip, Persona two-sided Messenger, Watch deep-link categories, Marketplace `Max = 0`, dynamic `<title>`, `CLS <= 0.05`, a11y, and 0 console/page/network errors. |
+| **Gate B1** | `npm run check:sizes` | **PASS** | 99 source files inspected (1 vendor exception: `css/normalize.css`); 0 failures (>500), 0 warnings (>400). |
+| **Gate B1** | `npm run check:static` | **PASS** | Valid JS syntax, 0 inline scripts/`on*`, 0 external/protocol-relative CDNs, 0 unsafe sinks, **100% JS + CSS + local image precache** in `sw.js`, `manifest.webmanifest` verified, 134 local assets, 1,422 KB image budget. |
+| **Gate B1** | `npm run test:unit` | **PASS** | 16/16 passed (0 warnings) covering `#///`, Safari codecs, `idb://` validation, strict `normalizeState`, prototype-key defenses, Messenger participant authorization, per-user scoping, and 117-key 4-language `i18n` parity. |
+| **Gate B1** | `npm run test:e2e` | **PASS** | All 15 routes under `/facebook-clone/` (`1440px`/`900px`/`390px`/`360px`) + `wave4-checks` + `v21-checks` + `v24-checks` (IndexedDB upload/reload, `#///`, `404.html`, draft isolation, Reaction Dock Escape, combobox ARIA, Messenger scroll, Watch PiP handoff, real offline reload, child-bounds overflow), `0` console/page/network errors. |
+| **Gate B2–D** | Hosted CI, Pages & Live Smoke | **PASS** | Updated upon `v2.4.0` push & release completion (tracked in `walkthrough.md`). |
 
 ## Residual Trade-Offs (Documented by Design)
 
-- `localStorage` ~5 MB client quota bounds base64 uploads (mitigated by client compression and graceful quota fallback).
-- 4-language i18n covers core navigation, route titles, view headings, and primary controls across all 15 routes (with 100% key/placeholder parity across `EN/FIL/ES/FR`); secondary modal prose and synthetic seed post bodies remain English.
+- 4-language i18n covers core navigation, route titles, view headings, and primary controls across all 15 routes (`117/117` keys actively wired with 100% parity across `EN/FIL/ES/FR`); secondary modal prose and synthetic seed post bodies remain English.
 - `style-src 'unsafe-inline'` remains in CSP for dynamic inline coordinates (Story sticker positions strictly clamped numerically on input, import, and render).

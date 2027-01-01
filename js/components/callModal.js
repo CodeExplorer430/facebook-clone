@@ -58,9 +58,11 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
                 return;
             }
             stream = acquired;
+            for (const t of stream.getAudioTracks()) t.enabled = !micMuted;
+            for (const t of stream.getVideoTracks()) t.enabled = !camOff;
             if (video && stream.getVideoTracks().length > 0) {
                 localVideo.srcObject = stream;
-                localVideo.classList.remove('hidden');
+                localVideo.classList.toggle('hidden', camOff);
             }
             mediaBadge.textContent = video ? 'Live camera & mic active' : 'Live microphone active';
         } catch {

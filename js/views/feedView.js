@@ -143,6 +143,7 @@ export function renderFeedView() {
             ].map((opt) => el('button', {
                 type: 'button',
                 className: `pill${feedSort === opt.id ? ' active' : ''}`,
+                'aria-pressed': String(feedSort === opt.id),
                 style: 'font-size:12.5px;padding:4px 10px;',
                 onClick: () => { feedSort = opt.id; requestViewRender(); },
             }, opt.label))),

@@ -142,7 +142,7 @@ export function iconSvg(name, { size = 20, filled = false, color = 'currentColor
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
 
-    const paths = ICON_PATHS[name] || ICON_PATHS.globe;
+    const paths = Object.prototype.hasOwnProperty.call(ICON_PATHS, name) ? ICON_PATHS[name] : ICON_PATHS.globe;
     for (const d of paths) {
         const path = document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', d);
@@ -162,10 +162,10 @@ export const REACTIONS = [
     { key: 'angry', label: 'Angry', emoji: '😡', color: '#e9710f' },
 ];
 
-export const REACTION_BY_KEY = Object.fromEntries(REACTIONS.map((r) => [r.key, r]));
+export const REACTION_BY_KEY = Object.assign(Object.create(null), Object.fromEntries(REACTIONS.map((r) => [r.key, r])));
 
 export function reactionBadge(key) {
-    const meta = REACTION_BY_KEY[key] || REACTION_BY_KEY.like;
+    const meta = (key && REACTION_BY_KEY[key]) || REACTION_BY_KEY.like;
     const badge = document.createElement('span');
     badge.setAttribute('aria-hidden', 'true');
     badge.style.width = '18px';

@@ -207,6 +207,9 @@ function init() {
     });
 
     demoBtn?.addEventListener('click', () => {
+        if (store.getState().currentUserId !== 'user1') {
+            store.switchUser('user1');
+        }
         store.login('john.doe@example.com');
         window.location.href = './home.html#/feed';
     });

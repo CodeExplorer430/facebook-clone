@@ -11,11 +11,14 @@ import { requestViewRender } from '../utils/renderBus.js';
 import { showToast } from '../components/modals.js';
 
 let savedFilter = 'all';
+let lastResetGen = -1;
 
 function resolveSaved(item, state) {
+    const blocked = new Set(state.blockedUserIds || []);
+    const snoozed = new Set(state.snoozedAuthorIds || []);
     if (item.type === 'post') {
         const post = state.posts.find((p) => p.id === item.refId);
-        if (!post) return null;
+        if (!post || state.hiddenPostIds.includes(post.id) || blocked.has(post.authorId) || snoozed.has(post.authorId)) return null;
         const author = state.users[post.authorId];
         return {
             title: post.text.slice(0, 90) || 'Saved Post',
@@ -27,7 +30,7 @@ function resolveSaved(item, state) {
     }
     if (item.type === 'video') {
         const vid = state.videos.find((v) => v.id === item.refId);
-        if (!vid) return null;
+        if (!vid || blocked.has(vid.authorId) || snoozed.has(vid.authorId)) return null;
         return {
             title: vid.title,
             sub: `Video · ${vid.views} · Saved ${formatRelativeTime(item.savedAt)}`,
@@ -38,7 +41,7 @@ function resolveSaved(item, state) {
     }
     if (item.type === 'marketplace') {
         const mkt = state.marketplace.find((m) => m.id === item.refId);
-        if (!mkt) return null;
+        if (!mkt || blocked.has(mkt.sellerId)) return null;
         return {
             title: `${mkt.title} ($${mkt.price})`,
             sub: `Marketplace · ${mkt.location}`,
@@ -51,6 +54,11 @@ function resolveSaved(item, state) {
 }
 
 export function renderSavedView() {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        savedFilter = 'all';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const resolved = state.savedItems

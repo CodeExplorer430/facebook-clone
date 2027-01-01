@@ -8,6 +8,7 @@ import { store } from './state/store.js';
 import { startRouter, navigateTo } from './router.js';
 import { clear, el } from './utils/dom.js';
 import { t } from './utils/i18n.js';
+import { preloadMediaCache } from './utils/mediaStore.js';
 import { captureFocusState, restoreFocusState, subscribeViewRender } from './utils/renderBus.js';
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
 import { renderChatDock, saveChatDockDrafts } from './components/chatDock.js';
@@ -90,10 +91,10 @@ function updateDocumentTitle(routeName) {
     const state = store.getState();
     const locale = state.locale || 'en';
     const label = t(ROUTE_TITLE_KEYS[routeName] || 'navHome', {}, locale);
-    const unreadNotifs = (state.notifications || []).filter((n) => !n.read).length;
+    const unreadNotifs = (state.notifications || []).filter((n) => n && !n.read).length;
     const unreadMsgs = Object.values(state.threads || {})
-        .filter((th) => !th.archived && (th.participants || [th.userId]).includes(state.currentUserId))
-        .reduce((sum, th) => sum + Number(th.unread || 0), 0);
+        .filter((th) => th && !th.archived && !th.muted && (th.participants || [th.userId]).includes(state.currentUserId))
+        .reduce((sum, th) => sum + (Number.isFinite(Number(th.unread)) ? Math.max(0, Number(th.unread)) : 0), 0);
     const totalUnread = unreadNotifs + unreadMsgs;
     const prefix = totalUnread > 0 ? `(${totalUnread}) ` : '';
     document.title = `${prefix}${label} · Facebook UI Clone`;
@@ -134,6 +135,10 @@ function renderActiveView() {
     } else if (result) {
         main.appendChild(result);
     }
+    if (currentRoute.name === 'feed' && focusedPostIdx >= 0) {
+        const cards = main.querySelectorAll('.post-card');
+        if (cards[focusedPostIdx]) cards[focusedPostIdx].classList.add('post-card-focused');
+    }
 }
 
 function renderAll() {
@@ -166,7 +171,8 @@ function moveFocusedPost(delta) {
         : Math.max(0, Math.min(cards.length - 1, focusedPostIdx + delta));
     const card = cards[focusedPostIdx];
     card.classList.add('post-card-focused');
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const reduced = Boolean(store.getState().settings?.reducedMotion);
+    card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
 }
 
 function getFocusedPostCard() {
@@ -198,20 +204,19 @@ function registerServiceWorker() {
     });
 }
 
-function init() {
+async function init() {
     applyDisplayPreferences();
     bindHeaderGlobalDismiss();
     bindOfflineBanner();
     registerServiceWorker();
+    await preloadMediaCache(store.getState()).catch(() => {});
 
     store.onQuotaError(() => {
         showToast('Browser storage quota reached — changes stay active in memory until you reset demo data.', 4500);
     });
 
     subscribeViewRender(() => {
-        const focusSnap = captureFocusState();
         renderActiveView();
-        restoreFocusState(focusSnap);
     });
 
     store.subscribe(() => {
@@ -226,7 +231,8 @@ function init() {
             return;
         }
         if (event.key === 'Escape') {
-            closePopovers();
+            const hadPopover = Boolean(document.querySelector('#popover-root .popover-panel'));
+            closePopovers({ restoreFocus: hadPopover });
             closeModal();
             return;
         }

@@ -20,17 +20,24 @@ const NAV_TABS = [
 ];
 
 let activePopover = null;
+let lastPopoverTriggerKey = null;
 let currentRouteName = 'feed';
 let searchQuery = '';
+let lastResetGen = -1;
 
-export function closePopovers() {
+export function closePopovers({ restoreFocus = false } = {}) {
+    const prevKey = lastPopoverTriggerKey;
     activePopover = null;
+    lastPopoverTriggerKey = null;
     const root = document.getElementById('popover-root');
     if (root) clear(root);
     document.querySelectorAll('.header-right .icon-btn').forEach((btn) => {
         btn.classList.remove('active');
         btn.setAttribute('aria-expanded', 'false');
     });
+    if (restoreFocus && prevKey) {
+        document.querySelector(`[data-focus-key="${prevKey}"]`)?.focus();
+    }
 }
 
 function showActivePopover() {
@@ -40,12 +47,25 @@ function showActivePopover() {
 }
 
 function togglePopover(name) {
-    activePopover = activePopover === name ? null : name;
+    const opening = activePopover !== name;
+    activePopover = opening ? name : null;
+    lastPopoverTriggerKey = opening ? `hdr-${name}` : null;
     renderHeader(currentRouteName);
     showActivePopover();
+    if (opening) {
+        const panel = document.querySelector('#popover-root .popover-panel');
+        panel?.querySelector('input, button, a[href]')?.focus();
+    } else {
+        document.querySelector(`[data-focus-key="hdr-${name}"]`)?.focus();
+    }
 }
 
 export function renderHeader(routeName = currentRouteName) {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        searchQuery = '';
+    }
     currentRouteName = routeName;
     const header = document.getElementById('app-header');
     const mobileNav = document.getElementById('mobile-bottom-nav');
@@ -74,7 +94,23 @@ export function renderHeader(routeName = currentRouteName) {
         searchDropdown.classList.add('hidden');
         searchShell.classList.remove('expanded');
         searchInput.setAttribute('aria-expanded', 'false');
+        searchInput.removeAttribute('aria-activedescendant');
         activeOptionIdx = -1;
+    }
+
+    function syncActiveOption(options) {
+        options.forEach((opt, i) => {
+            if (!opt.id) opt.id = `global-search-opt-${i}`;
+            const isActive = i === activeOptionIdx;
+            opt.classList.toggle('active', isActive);
+            opt.setAttribute('aria-selected', String(isActive));
+        });
+        if (activeOptionIdx >= 0 && options[activeOptionIdx]) {
+            searchInput.setAttribute('aria-activedescendant', options[activeOptionIdx].id);
+            options[activeOptionIdx].scrollIntoView?.({ block: 'nearest' });
+        } else {
+            searchInput.removeAttribute('aria-activedescendant');
+        }
     }
 
     function openSearchDropdown() {
@@ -83,6 +119,7 @@ export function renderHeader(routeName = currentRouteName) {
         searchDropdown.classList.remove('hidden');
         searchInput.setAttribute('aria-expanded', 'true');
         activeOptionIdx = -1;
+        syncActiveOption(Array.from(searchDropdown.querySelectorAll('[role="option"]')));
     }
 
     const searchInput = el('input', {
@@ -110,13 +147,13 @@ export function renderHeader(routeName = currentRouteName) {
             if (event.key === 'ArrowDown' && options.length) {
                 event.preventDefault();
                 activeOptionIdx = (activeOptionIdx + 1) % options.length;
-                options.forEach((opt, i) => opt.classList.toggle('active', i === activeOptionIdx));
+                syncActiveOption(options);
                 return;
             }
             if (event.key === 'ArrowUp' && options.length) {
                 event.preventDefault();
                 activeOptionIdx = (activeOptionIdx - 1 + options.length) % options.length;
-                options.forEach((opt, i) => opt.classList.toggle('active', i === activeOptionIdx));
+                syncActiveOption(options);
                 return;
             }
             if (event.key === 'Enter') {
@@ -158,15 +195,19 @@ export function renderHeader(routeName = currentRouteName) {
     const right = el('div', { className: 'header-right' }, [
         el('button', {
             type: 'button',
+            dataset: { focusKey: 'hdr-menu' },
             className: `icon-btn${activePopover === 'menu' ? ' active' : ''}`,
             'aria-label': 'Menu',
+            'aria-controls': 'popover-root',
             'aria-expanded': String(activePopover === 'menu'),
             onClick: (e) => { e.stopPropagation(); togglePopover('menu'); },
         }, iconSvg('menuGrid', { size: 19 })),
         el('button', {
             type: 'button',
+            dataset: { focusKey: 'hdr-messenger' },
             className: `icon-btn${activePopover === 'messenger' ? ' active' : ''}`,
             'aria-label': unreadMsgs ? `Messenger, ${unreadMsgs} unread` : 'Messenger',
+            'aria-controls': 'popover-root',
             'aria-expanded': String(activePopover === 'messenger'),
             onClick: (e) => { e.stopPropagation(); togglePopover('messenger'); },
         }, [
@@ -175,8 +216,10 @@ export function renderHeader(routeName = currentRouteName) {
         ]),
         el('button', {
             type: 'button',
+            dataset: { focusKey: 'hdr-notifications' },
             className: `icon-btn${activePopover === 'notifications' ? ' active' : ''}`,
             'aria-label': unreadNotifs ? `Notifications, ${unreadNotifs} unread` : 'Notifications',
+            'aria-controls': 'popover-root',
             'aria-expanded': String(activePopover === 'notifications'),
             onClick: (e) => { e.stopPropagation(); togglePopover('notifications'); },
         }, [
@@ -186,8 +229,10 @@ export function renderHeader(routeName = currentRouteName) {
         el('button', {
             type: 'button',
             id: 'account-menu-btn',
+            dataset: { focusKey: 'hdr-account' },
             className: `icon-btn account-avatar-btn${activePopover === 'account' ? ' active' : ''}`,
             'aria-label': 'Account controls and settings',
+            'aria-controls': 'popover-root',
             'aria-expanded': String(activePopover === 'account'),
             onClick: (e) => { e.stopPropagation(); togglePopover('account'); },
         }, [

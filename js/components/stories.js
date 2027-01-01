@@ -5,9 +5,9 @@
  */
 
 import { store } from '../state/store.js';
-import { el, clear, avatarEl, formatRelativeTime, trapFocus } from '../utils/dom.js';
+import { el, clear, avatarEl, formatRelativeTime, trapFocus, isSafeImageUrl } from '../utils/dom.js';
 import { iconSvg, REACTIONS } from '../utils/icons.js';
-import { openModal, closeModal, registerModalCleanup, showToast } from './modals.js';
+import { closeModal, registerModalCleanup, showToast } from './modals.js';
 import { openCreateStoryModal } from './storyStudio.js';
 
 export { openCreateStoryModal };
@@ -80,16 +80,18 @@ export function openStoryViewer(startStoryIndex) {
         renderSlide();
     }
 
-    function renderSlide() {
+    function renderSlide(isInitial = false) {
         if (closed) return;
+        const hadFocusInside = Boolean(root.contains(document.activeElement));
         clear(root);
         const latest = store.getState();
         const story = latest.stories[storyIdx];
         if (!story) { stopViewer(); return; }
-        if (!story.viewed) store.markStoryViewed(story.id);
+        if (!story.viewed) queueMicrotask(() => store.markStoryViewed(story.id));
         const author = latest.users[story.authorId] || latest.users[latest.currentUserId];
         const isOwn = story.authorId === latest.currentUserId;
         const slide = story.slides[slideIdx] || story.slides[0];
+        const safeImg = isSafeImageUrl(slide.image) ? slide.image : './images/stories/story1.jpg';
 
         const bars = story.slides.map((_, idx) => {
             const fill = el('div', { className: 'story-progress-fill' });
@@ -114,9 +116,10 @@ export function openStoryViewer(startStoryIndex) {
 
         const mediaNode = slide.bgPreset
             ? el('div', { className: `story-text-canvas ${slide.bgPreset}` }, slide.caption)
-            : el('img', { src: slide.image, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' });
+            : el('img', { src: safeImg, alt: slide.caption || `${author.name}'s story`, className: 'story-viewer-media' });
         mediaNode.addEventListener('pointerdown', () => { holdingPause = true; });
         mediaNode.addEventListener('pointerup', () => { holdingPause = false; });
+        mediaNode.addEventListener('pointercancel', () => { holdingPause = false; });
         mediaNode.addEventListener('pointerleave', () => { holdingPause = false; });
 
         const stickerNodes = (slide.stickers || []).map((st) => {
@@ -173,12 +176,16 @@ export function openStoryViewer(startStoryIndex) {
                         stopViewer();
                     },
                 }, [replyInput]) : null,
-                !isOwn ? el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => el('button', {
-                    type: 'button',
-                    className: 'icon-btn icon-btn-sm',
-                    'aria-label': `React ${r.label} to story`,
-                    onClick: () => { store.reactToStory(story.id, r.emoji); showToast(`Sent ${r.emoji} to ${author.name}'s story.`); },
-                }, r.emoji))) : null,
+                !isOwn ? el('div', { className: 'story-react-bar' }, REACTIONS.slice(0, 6).map((r) => {
+                    const reacted = (story.reactions || []).some((x) => x.userId === latest.currentUserId && x.emoji === r.emoji);
+                    return el('button', {
+                        type: 'button',
+                        className: `icon-btn icon-btn-sm${reacted ? ' active' : ''}`,
+                        'aria-label': `React ${r.label} to story`,
+                        'aria-pressed': String(reacted),
+                        onClick: () => { store.reactToStory(story.id, r.emoji); showToast(`Sent ${r.emoji} to ${author.name}'s story.`); },
+                    }, r.emoji);
+                })) : null,
             ]),
         ]);
 
@@ -188,11 +195,14 @@ export function openStoryViewer(startStoryIndex) {
         }, stage);
 
         root.appendChild(backdrop);
-        if (releaseTrap) releaseTrap();
-        releaseTrap = trapFocus(stage, stopViewer);
+        if (isInitial || !releaseTrap) {
+            releaseTrap = trapFocus(stage, stopViewer);
+        } else if (hadFocusInside) {
+            pauseBtnRef?.focus();
+        }
     }
 
-    renderSlide();
+    renderSlide(true);
     timer = setInterval(() => {
         if (closed || paused || typingPause || holdingPause) return;
         progress += 4;

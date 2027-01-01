@@ -6,6 +6,7 @@
  */
 
 import { isSafeImageUrl } from '../utils/dom.js';
+import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { uid } from './socialActions.js';
 
 const ALLOWED_SETTINGS_KEYS = new Set([
@@ -76,7 +77,8 @@ export function createCommunityActions(getState, commit) {
         },
 
         snoozeAuthor(authorId) {
-            if (!getState().users[authorId] || authorId === getState().currentUserId) return;
+            const users = getState().users;
+            if (!users || !Object.prototype.hasOwnProperty.call(users, authorId) || authorId === getState().currentUserId) return;
             commit((s) => {
                 if (!Array.isArray(s.snoozedAuthorIds)) s.snoozedAuthorIds = [];
                 if (!s.snoozedAuthorIds.includes(authorId)) s.snoozedAuthorIds.push(authorId);
@@ -128,6 +130,7 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 s.stories = s.stories.filter((item) => !(item.id === storyId && item.authorId === s.currentUserId));
             });
+            pruneUnusedMedia(getState()).catch(() => {});
         },
 
         updateFullProfile({ name, bio, work, education, location, relationship, hobbies, avatar, cover }) {
@@ -197,6 +200,7 @@ export function createCommunityActions(getState, commit) {
                 s.marketplace = s.marketplace.filter((m) => !(m.id === listingId && m.sellerId === s.currentUserId));
                 s.savedItems = s.savedItems.filter((i) => !(i.type === 'marketplace' && i.refId === listingId));
             });
+            pruneUnusedMedia(getState()).catch(() => {});
         },
 
         createGroup({ name, category, privacy = 'Public', description = '', avatar = '' }) {

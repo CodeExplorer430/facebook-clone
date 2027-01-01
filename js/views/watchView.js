@@ -6,6 +6,7 @@
  */
 
 import { store } from '../state/store.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el, avatarEl, formatRelativeTime, formatDuration } from '../utils/dom.js';
 import { requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
@@ -40,7 +41,7 @@ function activeCaptionText(vid, sec) {
     return hit ? hit.text : list[0].text;
 }
 
-function drawFrame(canvas, video, tSec, playing, thumbImg) {
+function drawFrame(canvas, video, tSec, playing, thumbImg, captionsOn = false) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const { width: w, height: h } = canvas;
@@ -71,12 +72,14 @@ function drawFrame(canvas, video, tSec, playing, thumbImg) {
     ctx.fillStyle = scrim;
     ctx.fillRect(0, h * 0.48, w, h * 0.52);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 20px system-ui, sans-serif';
-    ctx.fillText(video.title.slice(0, 48), 20, h - 76);
-    ctx.font = '500 13px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.fillText(playing ? 'Playing video preview' : 'Paused — press Play to watch', 20, h - 54);
+    if (!captionsOn) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 20px system-ui, sans-serif';
+        ctx.fillText(video.title.slice(0, 48), 20, h - 76);
+        ctx.font = '500 13px system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillText(playing ? 'Playing video preview' : 'Paused — press Play to watch', 20, h - 54);
+    }
 }
 
 export function renderWatchView(targetVideoId = null) {
@@ -97,7 +100,12 @@ export function renderWatchView(targetVideoId = null) {
         ...categories.map((cat) => el('button', {
             type: 'button',
             className: `side-item${activeCategory === cat ? ' active' : ''}`,
-            onClick: () => { activeCategory = cat; requestViewRender(); },
+            onClick: () => {
+                activeCategory = cat;
+                for (const st of playbackState.values()) st.playing = false;
+                if (targetVideoId) navigateTo('watch');
+                else requestViewRender();
+            },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('watch', { size: 18 })),
             el('span', {}, cat === 'Reels' ? t('reels', {}, locale) : cat),
@@ -111,7 +119,10 @@ export function renderWatchView(targetVideoId = null) {
         };
     }
 
+    const blocked = new Set(state.blockedUserIds || []);
+    const snoozed = new Set(state.snoozedAuthorIds || []);
     let filtered = state.videos.filter((v) => {
+        if (blocked.has(v.authorId) || snoozed.has(v.authorId)) return false;
         if (activeCategory === 'All') return true;
         if (activeCategory === 'Live') return v.isLive;
         return v.category === activeCategory;
@@ -143,13 +154,14 @@ export function renderWatchView(targetVideoId = null) {
 
         const canvas = el('canvas', { className: 'video-canvas', width: '640', height: '360' });
         const thumbImg = new Image();
-        thumbImg.onload = () => drawFrame(canvas, vid, currentSec, playing, thumbImg);
+        thumbImg.onload = () => drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
         if (vid.thumbnail) thumbImg.src = vid.thumbnail;
 
+        const safeDuration = Math.max(1, Number(vid.durationSec) || 60);
         const initCaption = activeCaptionText(vid, currentSec);
         const captionBar = el('div', { className: `video-caption-bar${captionsOn && initCaption ? '' : ' hidden'}`, 'aria-live': 'off' }, initCaption);
-        const timeLabel = el('span', { style: 'font-size:12px;min-width:74px;' }, `${formatDuration(currentSec)} / ${formatDuration(vid.durationSec)}`);
-        const scrubber = el('input', { type: 'range', min: '0', max: String(vid.durationSec), value: String(Math.floor(currentSec)), className: 'video-scrubber', 'aria-label': `Seek ${vid.title}` });
+        const timeLabel = el('span', { style: 'font-size:12px;min-width:74px;' }, `${formatDuration(currentSec)} / ${formatDuration(safeDuration)}`);
+        const scrubber = el('input', { type: 'range', min: '0', max: String(safeDuration), value: String(Math.floor(currentSec)), className: 'video-scrubber', 'aria-label': `Seek ${vid.title}` });
         const playBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': playing ? `Pause ${vid.title}` : `Play ${vid.title}`, 'aria-pressed': String(playing) }, iconSvg(playing ? 'pause' : 'play', { size: 15 }));
         const ccBtn = el('button', { type: 'button', className: `pill${captionsOn ? ' active' : ''}`, style: 'padding:3px 7px;font-size:11.5px;', 'aria-label': 'Toggle closed captions', 'aria-pressed': String(captionsOn) }, 'CC');
         const pipBtn = el('button', {
@@ -157,7 +169,27 @@ export function renderWatchView(targetVideoId = null) {
             className: 'pill',
             style: 'padding:3px 7px;font-size:11.5px;',
             'aria-label': 'Open floating mini-player',
-            onClick: () => { openWatchMiniPlayer(vid, currentSec); showToast('Pinned video to Mini-Player.'); },
+            onClick: () => {
+                if (playing) {
+                    playing = false;
+                    savePlayback();
+                    stopVideoTimer();
+                    while (playBtn.firstChild) playBtn.removeChild(playBtn.firstChild);
+                    playBtn.appendChild(iconSvg('play', { size: 15 }));
+                    playBtn.setAttribute('aria-label', `Play ${vid.title}`);
+                    playBtn.setAttribute('aria-pressed', 'false');
+                    drawFrame(canvas, vid, currentSec, false, thumbImg, captionsOn);
+                }
+                openWatchMiniPlayer(vid, currentSec, {
+                    muted,
+                    onReturn: (vidId, returnedSec, returnedMuted) => {
+                        const prev = playbackState.get(vidId) || { playing: false, muted: false, captionsOn: false, speed: 1, currentSec: 0 };
+                        playbackState.set(vidId, { ...prev, currentSec: returnedSec, muted: returnedMuted, playing: false });
+                        lastTargetVideoId = null;
+                    },
+                });
+                showToast('Pinned video to Mini-Player.');
+            },
         }, 'PiP');
         const speedBtn = el('button', { type: 'button', className: 'pill', style: 'padding:3px 8px;font-size:12px;' }, `${speed}x`);
         const muteBtn = el('button', { type: 'button', className: 'icon-btn icon-btn-sm', 'aria-label': muted ? 'Unmute video' : 'Mute video', 'aria-pressed': String(muted) }, iconSvg(muted ? 'volumeOff' : 'volumeOn', { size: 15 }));
@@ -181,12 +213,12 @@ export function renderWatchView(targetVideoId = null) {
             stopVideoTimer();
             audio.start(muted);
             vidTimer = setInterval(() => {
-                currentSec = (currentSec + 0.25 * speed) % vid.durationSec;
+                currentSec = (currentSec + 0.25 * speed) % safeDuration;
                 savePlayback();
                 scrubber.value = String(Math.floor(currentSec));
-                timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(vid.durationSec)}`;
+                timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(safeDuration)}`;
                 syncCaption();
-                drawFrame(canvas, vid, currentSec, true, thumbImg);
+                drawFrame(canvas, vid, currentSec, true, thumbImg, captionsOn);
             }, 250);
             activeTimers.add(vidTimer);
         }
@@ -198,7 +230,7 @@ export function renderWatchView(targetVideoId = null) {
             playBtn.appendChild(iconSvg(playing ? 'pause' : 'play', { size: 15 }));
             playBtn.setAttribute('aria-label', playing ? `Pause ${vid.title}` : `Play ${vid.title}`);
             playBtn.setAttribute('aria-pressed', String(playing));
-            drawFrame(canvas, vid, currentSec, playing, thumbImg);
+            drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
             if (playing) startPlaybackLoop();
             else stopVideoTimer();
         });
@@ -208,6 +240,7 @@ export function renderWatchView(targetVideoId = null) {
             ccBtn.classList.toggle('active', captionsOn);
             ccBtn.setAttribute('aria-pressed', String(captionsOn));
             syncCaption();
+            drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
         });
         speedBtn.addEventListener('click', () => {
             speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
@@ -226,12 +259,12 @@ export function renderWatchView(targetVideoId = null) {
         scrubber.addEventListener('input', () => {
             currentSec = Number(scrubber.value);
             savePlayback();
-            timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(vid.durationSec)}`;
+            timeLabel.textContent = `${formatDuration(currentSec)} / ${formatDuration(safeDuration)}`;
             syncCaption();
-            drawFrame(canvas, vid, currentSec, playing, thumbImg);
+            drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
         });
 
-        drawFrame(canvas, vid, currentSec, playing, thumbImg);
+        drawFrame(canvas, vid, currentSec, playing, thumbImg, captionsOn);
         if (playing) startPlaybackLoop();
 
         const commentsOpen = openCommentVideos.has(vid.id) || (vid.comments && vid.comments.length > 0);
@@ -281,7 +314,7 @@ export function renderWatchView(targetVideoId = null) {
                 el('button', { type: 'button', className: 'post-action-btn', onClick: () => showToast(`Link copied: #/watch/${vid.id}`) }, [iconSvg('share', { size: 18 }), t('share', {}, locale)]),
             ]),
             commentsOpen ? el('div', { className: 'comments-section' }, [
-                ...(vid.comments || []).map((c) => {
+                ...(vid.comments || []).filter((c) => !blocked.has(c.authorId)).map((c) => {
                     const ca = state.users[c.authorId] || author;
                     return el('div', { className: 'comment-row' }, [
                         avatarEl(ca, { size: 'sm' }),
@@ -320,6 +353,9 @@ export function renderWatchView(targetVideoId = null) {
             activeTimers.clear();
             for (const a of activeAudios) a.stop();
             activeAudios.clear();
+            if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'watch') {
+                for (const st of playbackState.values()) st.playing = false;
+            }
         },
     };
 }

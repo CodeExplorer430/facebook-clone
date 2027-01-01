@@ -1,9 +1,9 @@
 /**
  * Zero-dependency offline-capable Service Worker for GitHub Pages subpath (/facebook-clone/)
- * and root local development. Network-first for HTML navigations; stale-while-revalidate for assets.
+ * and root local development. Precaches 100% of JS modules, CSS stylesheets, and local images.
  */
 
-const CACHE_NAME = 'fb-clone-v2.3.0';
+const CACHE_NAME = 'fb-clone-v2.4.0';
 
 const CORE_ASSETS = [
     './',
@@ -11,10 +11,54 @@ const CORE_ASSETS = [
     './home.html',
     './404.html',
     './manifest.webmanifest',
-    './images/icons/logo.svg',
-    './images/icons/login_logo.svg',
+    './images/avatars/user1.jpg',
+    './images/avatars/user2.jpg',
+    './images/avatars/user3.jpg',
+    './images/avatars/user4.jpg',
+    './images/avatars/user5.jpg',
+    './images/avatars/user6.jpg',
+    './images/avatars/user7.jpg',
+    './images/avatars/user8.jpg',
+    './images/avatars/user9.jpg',
+    './images/avatars/user10.jpg',
+    './images/gaming/cozy-minecraft.jpg',
+    './images/gaming/esports-arena.jpg',
+    './images/gaming/fps-clutch.jpg',
+    './images/gaming/mobile-esports.jpg',
+    './images/gaming/racing-cup.jpg',
+    './images/gaming/rpg-setup.jpg',
     './images/icons/icon-192.png',
     './images/icons/icon-512.png',
+    './images/icons/login_logo.svg',
+    './images/icons/logo.svg',
+    './images/marketplace/bike.jpg',
+    './images/marketplace/camera.jpg',
+    './images/marketplace/chair.jpg',
+    './images/marketplace/guitar.jpg',
+    './images/marketplace/jacket.jpg',
+    './images/marketplace/keyboard.jpg',
+    './images/marketplace/monitor.jpg',
+    './images/marketplace/pourover.jpg',
+    './images/marketplace/scooter.jpg',
+    './images/marketplace/shoes.jpg',
+    './images/og-preview.jpg',
+    './images/posts/baguio-pines.jpg',
+    './images/posts/cookies.jpg',
+    './images/posts/desk-setup.jpg',
+    './images/posts/golden-wall.jpg',
+    './images/posts/running-10k.jpg',
+    './images/posts/vinyl-records.jpg',
+    './images/sponsored/ad1.jpg',
+    './images/sponsored/ad2.jpg',
+    './images/sponsored/backpack.jpg',
+    './images/sponsored/coffee-beans.jpg',
+    './images/stories/story1.jpg',
+    './images/stories/story2.jpg',
+    './images/stories/story3.jpg',
+    './images/watch/desk-lighting.jpg',
+    './images/watch/ramen.jpg',
+    './images/watch/running-drills.jpg',
+    './images/watch/street-walk.jpg',
     './css/normalize.css',
     './css/tokens.css',
     './css/base.css',
@@ -67,14 +111,17 @@ const CORE_ASSETS = [
     './js/data/seedUsers.js',
     './js/state/communityActions.js',
     './js/state/messengerActions.js',
+    './js/state/messengerModeration.js',
     './js/state/platformActions.js',
     './js/state/socialActions.js',
     './js/state/store.js',
+    './js/state/storeNormalize.js',
     './js/utils/dom.js',
     './js/utils/i18n.js',
     './js/utils/i18nEnFil.js',
     './js/utils/i18nEsFr.js',
     './js/utils/icons.js',
+    './js/utils/mediaStore.js',
     './js/utils/renderBus.js',
     './js/utils/richText.js',
     './js/utils/watchAudio.js',
@@ -102,6 +149,14 @@ function offlineResponse() {
         statusText: 'Service Unavailable',
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
+}
+
+function safeCachePut(req, res) {
+    if (!res || res.status !== 200 || res.type !== 'basic') return Promise.resolve();
+    const copy = res.clone();
+    return caches.open(CACHE_NAME)
+        .then((cache) => cache.put(req, copy))
+        .catch(() => {});
 }
 
 self.addEventListener('install', (event) => {
@@ -134,35 +189,35 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             fetch(req)
                 .then((res) => {
-                    if (res.ok) {
-                        const copy = res.clone();
-                        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)));
+                    if (res.status === 200 && res.type === 'basic') {
+                        safeCachePut(req, res);
                     }
                     return res;
                 })
-                .catch(() => caches.match(req)
-                    .then((hit) => hit || caches.match('./home.html') || caches.match('./index.html'))
-                    .then((hit) => hit || offlineResponse()))
+                .catch(async () => (
+                    (await caches.match(req))
+                    || (await caches.match('./home.html'))
+                    || (await caches.match('./index.html'))
+                    || offlineResponse()
+                ))
         );
         return;
     }
 
+    const revalidatePromise = fetch(req)
+        .then((res) => {
+            if (res.status === 200 && res.type === 'basic') {
+                return safeCachePut(req, res).then(() => res);
+            }
+            return res;
+        })
+        .catch(() => null);
+
+    event.waitUntil(revalidatePromise);
     event.respondWith(
         caches.match(req).then((cached) => {
-            const networkFetch = fetch(req)
-                .then((res) => {
-                    if (res.ok && res.type === 'basic') {
-                        const copy = res.clone();
-                        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)));
-                    }
-                    return res;
-                })
-                .catch(() => cached || offlineResponse());
-            if (cached) {
-                event.waitUntil(networkFetch);
-                return cached;
-            }
-            return networkFetch;
+            if (cached) return cached;
+            return revalidatePromise.then((res) => res || offlineResponse());
         })
     );
 });

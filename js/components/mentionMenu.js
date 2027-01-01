@@ -5,10 +5,18 @@
 
 import { el, clear, avatarEl } from '../utils/dom.js';
 
+let mentionSeq = 0;
+
 export function attachMentionAutocomplete(inputEl, getUsers) {
     if (!inputEl) return () => {};
 
-    const menu = el('div', { className: 'mention-dropdown hidden', role: 'listbox', 'aria-label': 'Mention a friend' });
+    const menuId = `mention-listbox-${++mentionSeq}`;
+    inputEl.setAttribute('role', 'combobox');
+    inputEl.setAttribute('aria-autocomplete', 'list');
+    inputEl.setAttribute('aria-expanded', 'false');
+    inputEl.setAttribute('aria-controls', menuId);
+
+    const menu = el('div', { id: menuId, className: 'mention-dropdown hidden', role: 'listbox', 'aria-label': 'Mention a friend' });
     let matches = [];
     let activeIdx = 0;
     let activeTokenStart = -1;
@@ -26,6 +34,8 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
         matches = [];
         activeTokenStart = -1;
         menu.classList.add('hidden');
+        inputEl.setAttribute('aria-expanded', 'false');
+        inputEl.removeAttribute('aria-activedescendant');
         clear(menu);
     }
 
@@ -47,13 +57,15 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
     function renderMenu() {
         clear(menu);
         if (!matches.length) {
-            menu.classList.add('hidden');
+            hide();
             return;
         }
         mountMenu();
         matches.forEach((user, idx) => {
+            const optId = `${menuId}-opt-${idx}`;
             menu.appendChild(el('button', {
                 type: 'button',
+                id: optId,
                 role: 'option',
                 'aria-selected': String(idx === activeIdx),
                 className: `mention-item${idx === activeIdx ? ' active' : ''}`,
@@ -61,11 +73,17 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
                     event.preventDefault();
                     insertUser(user);
                 },
+                onClick: (event) => {
+                    event.preventDefault();
+                    insertUser(user);
+                },
             }, [
                 avatarEl(user, { size: 'xs' }),
                 el('span', { style: 'font-weight:600;font-size:13.5px;' }, user.name),
             ]));
+            if (idx === activeIdx) inputEl.setAttribute('aria-activedescendant', optId);
         });
+        inputEl.setAttribute('aria-expanded', 'true');
         menu.classList.remove('hidden');
     }
 

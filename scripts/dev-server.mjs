@@ -43,6 +43,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
     const normalizedBase = basePath ? `/${basePath.replace(/^\/|\/$/g, '')}` : '';
 
     const server = http.createServer(async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+            res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' });
+            res.end('Method Not Allowed');
+            return;
+        }
         try {
             const urlObj = new URL(req.url || '/', `http://${host}`);
             let reqPath = decodeURIComponent(urlObj.pathname);
@@ -55,7 +60,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
                 }
                 if (!reqPath.startsWith(`${normalizedBase}/`)) {
                     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-                    res.end('Not Found');
+                    res.end(req.method === 'HEAD' ? undefined : 'Not Found');
                     return;
                 }
                 reqPath = reqPath.slice(normalizedBase.length);
@@ -64,7 +69,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
 
             const cleanSegments = reqPath.split('/').filter(Boolean);
-            const blockedTop = new Set(['scripts', 'tests', 'node_modules', 'specs']);
+            const blockedTop = new Set([
+                'scripts', 'tests', 'node_modules', 'specs', 'docs',
+                'package.json', 'package-lock.json', 'AGENTS.md', 'README.md',
+                'CHANGELOG.md', 'PLANS.md', 'SECURITY.md', 'CONTRIBUTING.md', 'LICENSE',
+            ]);
             if (cleanSegments.some((seg) => seg.startsWith('.')) || blockedTop.has(cleanSegments[0])) {
                 res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
                 res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
@@ -80,9 +89,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
 
             const stat = await fs.stat(resolved);
             if (!stat.isFile()) {
-                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-                res.end(req.method === 'HEAD' ? undefined : 'Not Found');
-                return;
+                throw new Error('Not a file');
             }
 
             const ext = path.extname(resolved).toLowerCase();
@@ -97,8 +104,20 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             });
             res.end(req.method === 'HEAD' ? undefined : content);
         } catch {
-            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end(req.method === 'HEAD' ? undefined : 'Not Found');
+            try {
+                const fallback404 = await fs.readFile(path.join(ROOT_DIR, '404.html'));
+                res.writeHead(404, {
+                    'Content-Type': 'text/html; charset=utf-8',
+                    'Content-Length': String(fallback404.length),
+                    'X-Content-Type-Options': 'nosniff',
+                    'Referrer-Policy': 'no-referrer',
+                    'Content-Security-Policy': CSP_HEADER,
+                });
+                res.end(req.method === 'HEAD' ? undefined : fallback404);
+            } catch {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end(req.method === 'HEAD' ? undefined : 'Not Found');
+            }
         }
     });
 

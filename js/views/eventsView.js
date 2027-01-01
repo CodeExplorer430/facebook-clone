@@ -5,6 +5,7 @@
  */
 
 import { store } from '../state/store.js';
+import { navigateTo } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -86,7 +87,8 @@ export function renderEventsView(eventId = null) {
     }
     const state = store.getState();
     const locale = state.locale || 'en';
-    const events = state.events || [];
+    const blocked = new Set(state.blockedUserIds || []);
+    const events = (state.events || []).filter((ev) => !blocked.has(ev.hostId));
 
     let filtered = events.filter((ev) => {
         if (eventsTab === 'going') return ev.rsvp === 'going';
@@ -117,7 +119,8 @@ export function renderEventsView(eventId = null) {
             className: `side-item${eventsTab === tab.id ? ' active' : ''}`,
             onClick: () => {
                 eventsTab = tab.id;
-                requestViewRender();
+                if (eventId) navigateTo('events');
+                else requestViewRender();
             },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('calendar', { size: 18 })),

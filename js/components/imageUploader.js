@@ -4,32 +4,45 @@
  */
 
 import { el, clear, isSafeImageUrl } from '../utils/dom.js';
+import { storeDataUrlAsMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_RAW_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 1100;
 
 export function compressImageFile(file) {
     return new Promise((resolve, reject) => {
-        if (!file || !file.type || !file.type.startsWith('image/')) {
-            reject(new Error('Please select a valid image file (JPG, PNG, WebP, or GIF).'));
+        if (!file || !file.type || !ALLOWED_IMAGE_MIMES.has(file.type.toLowerCase())) {
+            reject(new Error('Please select a valid JPG, PNG, WebP, or GIF image file.'));
             return;
         }
         if (file.size > MAX_RAW_BYTES) {
             reject(new Error('Image is larger than 10 MB. Choose a smaller photo.'));
             return;
         }
+        const finalize = async (dataUrl) => {
+            try {
+                const stored = await storeDataUrlAsMedia(dataUrl, 'img');
+                if (!isSafeImageUrl(stored)) {
+                    reject(new Error('Compressed image is still too large. Please choose a smaller photo.'));
+                    return;
+                }
+                resolve(stored);
+            } catch {
+                reject(new Error('Could not store the selected image.'));
+            }
+        };
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Could not read the selected image file.'));
         reader.onload = () => {
             const rawDataUrl = String(reader.result || '');
-            // Preserve animated GIFs when within storage budget
-            if (file.type === 'image/gif' && rawDataUrl.length <= 700_000) {
-                resolve(rawDataUrl);
+            if (file.type === 'image/gif') {
+                finalize(rawDataUrl);
                 return;
             }
             const img = new Image();
-            img.onerror = () => resolve(rawDataUrl);
+            img.onerror = () => reject(new Error('Selected file could not be decoded as an image.'));
             img.onload = () => {
                 try {
                     const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width || 1, img.height || 1));
@@ -48,9 +61,9 @@ export function compressImageFile(file) {
                     const mime = keepAlpha ? 'image/webp' : 'image/jpeg';
                     const compressed = canvas.toDataURL(mime, 0.8);
                     const chosen = compressed.length < rawDataUrl.length ? compressed : rawDataUrl;
-                    resolve(chosen);
+                    finalize(chosen);
                 } catch {
-                    resolve(rawDataUrl);
+                    finalize(rawDataUrl);
                 }
             };
             img.src = rawDataUrl;
@@ -81,6 +94,7 @@ export function createImageUploader({
     const fileInput = el('input', {
         id: inputId,
         type: 'file',
+        tabindex: '-1',
         multiple: multiple || null,
         accept: 'image/jpeg,image/png,image/webp,image/gif',
         className: 'sr-only',
@@ -139,21 +153,29 @@ export function createImageUploader({
     const urlApplyBtn = el('button', { type: 'button', className: 'btn btn-secondary', onClick: applyUrl }, 'Use URL');
     urlWrap.append(urlInput, urlApplyBtn);
 
+    let busy = false;
     async function handleFiles(fileList) {
         const files = Array.from(fileList || []);
-        if (!files.length) return;
+        if (!files.length || busy) return;
+        busy = true;
         clearError();
         try {
             const limit = multiple ? Math.max(0, maxFiles - values.length) : 1;
             for (const file of files.slice(0, limit)) {
-                const dataUrl = await compressImageFile(file);
-                if (multiple) values.push(dataUrl);
-                else values = [dataUrl];
+                if (multiple && values.length >= maxFiles) break;
+                const mediaRef = await compressImageFile(file);
+                if (multiple) {
+                    if (values.length < maxFiles) values.push(mediaRef);
+                } else {
+                    values = [mediaRef];
+                }
             }
             renderStage();
             emitChange();
         } catch (err) {
             showError(err.message);
+        } finally {
+            busy = false;
         }
     }
 

@@ -11,6 +11,7 @@ import { requestViewRender } from '../utils/renderBus.js';
 import { confirmDialog, showToast } from '../components/modals.js';
 
 let settingsTab = 'general';
+let lastResetGen = -1;
 
 function renderToggleRow(label, sub, checked, onChange) {
     return el('div', { className: 'setting-toggle-row' }, [
@@ -45,6 +46,11 @@ function renderManagedUsers(title, userIds, usersMap, emptyMsg, btnLabel, onActi
 }
 
 export function renderSettingsView() {
+    const gen = store.getResetGeneration();
+    if (gen !== lastResetGen) {
+        lastResetGen = gen;
+        settingsTab = 'general';
+    }
     const state = store.getState();
     const locale = state.locale || 'en';
     const me = state.users[state.currentUserId];
@@ -205,7 +211,7 @@ export function renderSettingsView() {
                 if (!file) return;
                 try {
                     const text = await file.text();
-                    const res = store.importState(text);
+                    const res = await store.importStateAsync(text);
                     if (!res.ok) {
                         importError.textContent = res.error;
                         importError.classList.remove('hidden');
@@ -259,8 +265,9 @@ export function renderSettingsView() {
                         type: 'button',
                         id: 'export-backup-btn',
                         className: 'btn btn-secondary',
-                        onClick: () => {
-                            const blob = new Blob([store.exportState()], { type: 'application/json' });
+                        onClick: async () => {
+                            const json = await store.exportStateAsync();
+                            const blob = new Blob([json], { type: 'application/json' });
                             const url = URL.createObjectURL(blob);
                             const a = el('a', { href: url, download: `facebook-clone-backup-${new Date().toISOString().slice(0, 10)}.json` });
                             document.body.appendChild(a);

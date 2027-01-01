@@ -83,8 +83,12 @@ function openListingDetailModal(item) {
                     return;
                 }
                 const cleanAmt = Math.round(offerAmt);
+                const res = store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?` });
+                if (!res.ok) {
+                    showToast(res.error || 'Could not send offer to this seller.');
+                    return;
+                }
                 closeModal();
-                store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, would you accept $${cleanAmt} for "${item.title}"?` });
                 store.openChat(seller.id);
                 showToast(`Sent $${cleanAmt} offer to ${seller.name}.`);
             },
@@ -98,8 +102,12 @@ function openListingDetailModal(item) {
                 className: 'btn btn-primary',
                 style: 'flex:1;',
                 onClick: () => {
+                    const res = store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, is "${item.title}" ($${item.price}) still available?` });
+                    if (!res.ok) {
+                        showToast(res.error || 'Could not message this seller.');
+                        return;
+                    }
                     closeModal();
-                    store.sendMessage(seller.id, { text: `Hi ${seller.name.split(' ')[0]}, is "${item.title}" ($${item.price}) still available?` });
                     store.openChat(seller.id);
                 },
             }, [iconSvg('messenger', { size: 16, color: '#fff' }), 'Message Seller']) : null,
@@ -168,6 +176,10 @@ export function openCreateListingModal() {
                 return;
             }
             const chosenCategory = categorySel.value;
+            const prevTab = marketTab;
+            const prevCat = selectedCategory;
+            marketTab = 'browse';
+            selectedCategory = chosenCategory;
             const res = store.createListing({
                 title: titleInput.value,
                 price: priceVal,
@@ -177,11 +189,14 @@ export function openCreateListingModal() {
                 description: descInput.value,
                 image: uploader.getValue(),
             });
-            if (!res.ok) { errorBox.textContent = res.error; errorBox.classList.remove('hidden'); return; }
-            marketTab = 'browse';
-            selectedCategory = chosenCategory;
+            if (!res.ok) {
+                marketTab = prevTab;
+                selectedCategory = prevCat;
+                errorBox.textContent = res.error;
+                errorBox.classList.remove('hidden');
+                return;
+            }
             closeModal();
-            requestViewRender();
             showToast(`Published "${titleInput.value.trim()}" in ${chosenCategory}.`);
         },
     }, [
@@ -222,7 +237,9 @@ export function renderMarketplaceView(listingId = null) {
     const minVal = minPriceFilter !== '' && Number.isFinite(Number(minPriceFilter)) ? Number(minPriceFilter) : null;
     const maxVal = maxPriceFilter !== '' && Number.isFinite(Number(maxPriceFilter)) ? Number(maxPriceFilter) : null;
 
+    const blocked = new Set(state.blockedUserIds || []);
     let filtered = state.marketplace.filter((item) => {
+        if (blocked.has(item.sellerId)) return false;
         if (marketTab === 'buying' && !savedIds.has(item.id)) return false;
         if (marketTab === 'selling' && item.sellerId !== state.currentUserId) return false;
         if (marketTab === 'browse' && selectedCategory !== 'All' && item.category !== selectedCategory) return false;

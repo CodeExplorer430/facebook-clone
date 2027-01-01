@@ -12,8 +12,8 @@ import { openModal, closeModal, showToast } from './modals.js';
 import { openPostComposerModal } from './postComposer.js';
 import { openShortcutsModal } from './shortcutsModal.js';
 
-function triggerJsonExport() {
-    const json = store.exportState();
+async function triggerJsonExport() {
+    const json = await store.exportStateAsync();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 10);
@@ -121,10 +121,14 @@ export function openCommandPalette() {
     let filtered = allItems.slice(0, 10);
     let activeIdx = 0;
 
-    const listEl = el('div', { className: 'cmd-palette-list', role: 'listbox', 'aria-label': 'Quick jump results' });
+    const listEl = el('div', { id: 'cmd-palette-listbox', className: 'cmd-palette-list', role: 'listbox', 'aria-label': 'Quick jump results' });
     const searchInput = el('input', {
         type: 'search',
         id: 'command-palette-input',
+        role: 'combobox',
+        'aria-autocomplete': 'list',
+        'aria-expanded': 'true',
+        'aria-controls': 'cmd-palette-listbox',
         className: 'field-input cmd-palette-input',
         placeholder: 'Jump to a view, friend, group, or action...',
         'aria-label': 'Command palette search',
@@ -139,12 +143,15 @@ export function openCommandPalette() {
     function renderList() {
         clear(listEl);
         if (!filtered.length) {
+            searchInput.removeAttribute('aria-activedescendant');
             listEl.appendChild(el('div', { className: 'empty-state', style: 'padding:20px;' }, 'No matching commands or views.'));
             return;
         }
         filtered.forEach((item, idx) => {
-            listEl.appendChild(el('button', {
+            const optId = `cmd-opt-${idx}`;
+            const optEl = el('button', {
                 type: 'button',
+                id: optId,
                 role: 'option',
                 'aria-selected': String(idx === activeIdx),
                 className: `cmd-palette-item${idx === activeIdx ? ' active' : ''}`,
@@ -153,7 +160,12 @@ export function openCommandPalette() {
                 el('span', { className: 'side-icon-circle' }, iconSvg(item.icon, { size: 16 })),
                 el('span', { style: 'flex:1;text-align:left;font-weight:600;font-size:14px;' }, item.label),
                 el('span', { className: 'search-result-meta' }, item.meta),
-            ]));
+            ]);
+            listEl.appendChild(optEl);
+            if (idx === activeIdx) {
+                searchInput.setAttribute('aria-activedescendant', optId);
+                optEl.scrollIntoView?.({ block: 'nearest' });
+            }
         });
     }
 

@@ -4,6 +4,7 @@
  */
 
 import { store } from '../state/store.js';
+import { navigateTo } from '../router.js';
 import { el } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -32,6 +33,8 @@ export function openCreatePageModal() {
         className: 'login-form',
         onSubmit: (event) => {
             event.preventDefault();
+            const prevTab = pagesTab;
+            pagesTab = 'owned';
             const res = store.createPage({
                 name: nameInput.value,
                 category: catSel.value,
@@ -39,13 +42,12 @@ export function openCreatePageModal() {
                 avatar: uploader.getValue(),
             });
             if (!res.ok) {
+                pagesTab = prevTab;
                 errBox.textContent = res.error;
                 errBox.classList.remove('hidden');
                 return;
             }
             closeModal();
-            pagesTab = 'owned';
-            requestViewRender();
             showToast(`Page "${nameInput.value.trim()}" created!`);
         },
     }, [
@@ -102,7 +104,8 @@ export function renderPagesView(pageId = null) {
             className: `side-item${pagesTab === tab.id ? ' active' : ''}`,
             onClick: () => {
                 pagesTab = tab.id;
-                requestViewRender();
+                if (pageId) navigateTo('pages');
+                else requestViewRender();
             },
         }, [
             el('span', { className: 'side-icon-circle' }, iconSvg('flag', { size: 18 })),

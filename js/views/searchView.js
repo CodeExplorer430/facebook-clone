@@ -48,9 +48,9 @@ export function renderSearchView(queryParam = '') {
         && (matches(p.text) || matches(state.users[p.authorId]?.name))
     ));
     const groups = state.groups.filter((g) => matches(g.name) || matches(g.description) || matches(g.category));
-    const listings = state.marketplace.filter((m) => matches(m.title) || matches(m.description) || matches(m.category));
-    const videos = state.videos.filter((v) => matches(v.title) || matches(v.category) || matches(state.users[v.authorId]?.name));
-    const events = (state.events || []).filter((e) => matches(e.title) || matches(e.location) || matches(e.description));
+    const listings = state.marketplace.filter((m) => !blocked.has(m.sellerId) && (matches(m.title) || matches(m.description) || matches(m.category)));
+    const videos = state.videos.filter((v) => !blocked.has(v.authorId) && !snoozed.has(v.authorId) && (matches(v.title) || matches(v.category) || matches(state.users[v.authorId]?.name)));
+    const events = (state.events || []).filter((e) => !blocked.has(e.hostId) && (matches(e.title) || matches(e.location) || matches(e.description)));
     const pages = (state.pages || []).filter((p) => matches(p.name) || matches(p.bio) || matches(p.category));
 
     const queryInput = el('input', {

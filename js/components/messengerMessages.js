@@ -5,7 +5,8 @@
  */
 
 import { store } from '../state/store.js';
-import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
+import { el, avatarEl, formatRelativeTime, isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
+import { hydrateMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { openModal, closeModal, openLightbox, showToast } from './modals.js';
 
@@ -78,6 +79,7 @@ function openEditMsgModal(threadId, msg) {
         },
     }, [errBox, input, el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, 'Save Edit')]);
     openModal({ title: 'Edit Message', body: form });
+    input.focus();
 }
 
 export function renderMessageList({ thread, peer, state, searchQ, onReply, resolveThreadDisplay }) {
@@ -104,7 +106,7 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
         if (msg.unsent) {
             contentNodes.push(el('div', { className: 'msg-bubble unsent' }, isOut ? 'You unsent a message' : `${sender.name.split(' ')[0]} unsent a message`));
         } else {
-            if (msg.image) {
+            if (msg.image && isSafeImageUrl(msg.image)) {
                 contentNodes.push(el('button', {
                     type: 'button',
                     className: 'media-thumb-btn',
@@ -119,26 +121,39 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                 ]));
             }
             if (msg.voice) {
-                contentNodes.push(el('button', {
+                const dur = Number.isFinite(Number(msg.voice.durationSec)) ? Math.max(1, Math.round(Number(msg.voice.durationSec))) : 1;
+                const voicePill = el('button', {
                     type: 'button',
                     className: 'msg-voice-pill',
-                    onClick: () => {
+                    'aria-pressed': String(activeAudioMsgId === msg.id),
+                    onClick: async () => {
                         if (activeAudio && activeAudioMsgId === msg.id) {
                             stopActiveVoicePlayback();
+                            voicePill.setAttribute('aria-pressed', 'false');
                             showToast('Voice note paused.');
                             return;
                         }
                         stopActiveVoicePlayback();
-                        if (msg.voice.audioUrl) {
-                            activeAudio = new Audio(msg.voice.audioUrl);
+                        const rawUrl = msg.voice.audioUrl && isSafeAudioUrl(msg.voice.audioUrl) ? msg.voice.audioUrl : '';
+                        const playableUrl = rawUrl ? await hydrateMediaRef(rawUrl) : '';
+                        if (playableUrl) {
+                            const audio = new Audio(playableUrl);
+                            activeAudio = audio;
                             activeAudioMsgId = msg.id;
-                            activeAudio.onended = () => { activeAudio = null; activeAudioMsgId = null; };
-                            activeAudio.play().catch(() => showToast('Playing voice note...'));
+                            voicePill.setAttribute('aria-pressed', 'true');
+                            const clearPlaying = () => {
+                                if (activeAudio === audio) { activeAudio = null; activeAudioMsgId = null; }
+                                voicePill.setAttribute('aria-pressed', 'false');
+                            };
+                            audio.onended = clearPlaying;
+                            audio.onerror = () => { clearPlaying(); showToast('Could not play this voice note.'); };
+                            audio.play().catch(() => { clearPlaying(); showToast('Audio playback blocked by browser.'); });
                         } else {
-                            showToast(`Playing voice note (0:${String(msg.voice.durationSec).padStart(2, '0')}).`);
+                            showToast(`Playing voice note (0:${String(dur).padStart(2, '0')}).`);
                         }
                     },
-                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · 0:${String(msg.voice.durationSec).padStart(2, '0')}`]));
+                }, [iconSvg('play', { size: 14, color: '#fff' }), `Voice note · 0:${String(dur).padStart(2, '0')}`]);
+                contentNodes.push(voicePill);
             }
             if (msg.text) {
                 contentNodes.push(el('div', { className: `msg-bubble${matchesSearch ? ' highlight-match' : ''}`, title: formatRelativeTime(msg.createdAt) }, [

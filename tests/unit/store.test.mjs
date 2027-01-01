@@ -227,7 +227,16 @@ test('feed polls validate options and vote/switch/undo accurately, and JSON back
     assert.equal(s.importState('{bad-json').ok, false);
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 1 })).ok, false);
     assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'constructor', users: {}, posts: [] })).ok, false);
+    assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'length', users: [], posts: [] })).ok, false);
+    assert.equal(s.importState(JSON.stringify({ schemaVersion: 7, currentUserId: 'user1', users: { user1: null }, posts: [] })).ok, false);
     assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
+
+    // Prototype key on reaction/openChat cannot corrupt state
+    s.setReaction(pollPostId, 'toString');
+    assert.equal(s.getState().posts[0].userReaction, 'like');
+    assert.equal(Object.prototype.hasOwnProperty.call(s.getState().posts[0].reactions, 'toString'), false);
+    s.openChat('toString');
+    assert.equal(Object.prototype.hasOwnProperty.call(s.getState().threads, 'user1__toString'), false);
     assert.equal(s.getState().posts[0].id, pollPostId);
     assert.equal(s.getState().posts[0].image, '');
     assert.equal(s.getState().marketplace[0].image, './images/marketplace/jacket.jpg');

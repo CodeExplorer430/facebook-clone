@@ -22,14 +22,26 @@ function closeAllPostMenus() {
     document.querySelectorAll('.post-menu-trigger[aria-expanded="true"]').forEach((btn) => btn.setAttribute('aria-expanded', 'false'));
 }
 
+function closeAllReactionDocks() {
+    document.querySelectorAll('.reaction-dock.open').forEach((dock) => {
+        dock.classList.remove('open');
+        dock.setAttribute('aria-hidden', 'true');
+        dock.querySelectorAll('.reaction-choice').forEach((b) => b.setAttribute('tabindex', '-1'));
+    });
+}
+
 function ensureGlobalMenuDismiss() {
     if (menuDismissBound || typeof document === 'undefined') return;
     menuDismissBound = true;
     document.addEventListener('click', (event) => {
         if (!event.target?.closest?.('.post-menu-wrap')) closeAllPostMenus();
+        if (!event.target?.closest?.('.post-action-item')) closeAllReactionDocks();
     });
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeAllPostMenus();
+        if (event.key === 'Escape') {
+            closeAllPostMenus();
+            closeAllReactionDocks();
+        }
     });
 }
 
@@ -59,7 +71,7 @@ function renderMediaBlock(post, author, eagerMedia = false) {
 
     if (list.length === 1) {
         let clickTimer = null;
-        return el('button', {
+        const mediaBtn = el('button', {
             type: 'button',
             className: 'post-media-btn',
             'aria-label': 'View post image full screen (double-click to like)',
@@ -75,6 +87,7 @@ function renderMediaBlock(post, author, eagerMedia = false) {
                 }
                 clickTimer = setTimeout(() => {
                     clickTimer = null;
+                    if (!document.contains(mediaBtn)) return;
                     openLightbox(list, post.text.slice(0, 80), 0);
                 }, 220);
             },
@@ -86,6 +99,7 @@ function renderMediaBlock(post, author, eagerMedia = false) {
             fetchpriority: eagerMedia ? 'high' : null,
             decoding: 'async',
         }));
+        return mediaBtn;
     }
 
     return el('div', { className: `post-media-grid count-${Math.min(4, list.length)}` }, list.slice(0, 4).map((src, i) =>
@@ -169,6 +183,22 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
         }, [iconSvg('clock', { size: 17 }), el('span', {}, `Snooze ${author.name.split(' ')[0]}`)]) : null,
     ]);
 
+    menuDropdown.addEventListener('keydown', (event) => {
+        const items = Array.from(menuDropdown.querySelectorAll('[role="menuitem"]'));
+        const idx = items.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown' && items.length) {
+            event.preventDefault();
+            items[(idx + 1) % items.length]?.focus();
+        } else if (event.key === 'ArrowUp' && items.length) {
+            event.preventDefault();
+            items[(idx - 1 + items.length) % items.length]?.focus();
+        } else if (event.key === 'Escape') {
+            event.stopPropagation();
+            closeAllPostMenus();
+            menuTrigger.focus();
+        }
+    });
+
     const menuTrigger = el('button', {
         type: 'button',
         className: 'icon-btn icon-btn-sm btn-ghost post-menu-trigger',
@@ -182,6 +212,7 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
             if (opening) {
                 menuDropdown.classList.remove('hidden');
                 menuTrigger.setAttribute('aria-expanded', 'true');
+                menuDropdown.querySelector('[role="menuitem"]')?.focus();
             }
         },
     }, iconSvg('moreHoriz', { size: 18 }));

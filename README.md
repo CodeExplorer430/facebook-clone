@@ -21,11 +21,11 @@
 
 ## Interactive Demo
 
-End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &rarr; Interactive Feed Poll &rarr; `Ctrl+K` Quick-Jump Palette &rarr; 3-Pane Messenger (Light &amp; Dark + Berry Theme + Voice Note) &rarr; Video Call Modal &rarr; Marketplace &rarr; Events.
+End-to-end walkthrough: Login &rarr; Home News Feed &amp; Polls &rarr; Persona Switcher &rarr; Multi-Slide Story Studio with Stickers &rarr; Watch Closed Captions &amp; PiP Mini-Player &rarr; Marketplace &rarr; Events &rarr; 3-Pane Messenger (Light &amp; Dark Berry Theme + Voice Note) &rarr; Video Call Modal.
 
 <div align="center">
   <a href="https://codeexplorer430.github.io/facebook-clone/">
-    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation v2.3.0 showing Login, Feed, Polls, Command Palette, Dark Mode, 3-Pane Messenger, Video Call modal, Marketplace, and Events" width="900">
+    <img src="./docs/media/demo.gif" alt="Interactive walkthrough of Facebook Web UI Simulation v2.4.0 showing Login, Feed, Polls, Persona Switcher, Story Studio, Watch CC & PiP, Marketplace, Events, Dark Mode 3-Pane Messenger, and Video Call modal" width="900">
   </a>
 </div>
 
@@ -44,6 +44,16 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
     <td align="center" width="50%">
       <img src="./docs/media/feed-light.jpg" alt="Home News Feed in Light Mode with Stories, Composer, Trending Topics, Posts, Birthdays, and Contacts">
       <br><sub><b>Home News Feed (Light Mode)</b> — Stories, Multi-Photo Composer, 7-Reaction dock, Trending <code>#hashtags</code> &amp; Contacts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/media/persona-i18n.jpg" alt="Account menu displaying the Multi-User Persona Switcher and display preferences">
+      <br><sub><b>Multi-User Persona Switcher &amp; 4-Language i18n</b> — Switch active accounts live with per-user reaction/poll/RSVP/block scoping</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/media/story-studio.jpg" alt="Multi-Slide Story Studio modal with draggable emoji and text stickers on a 9:16 preview stage">
+      <br><sub><b>Multi-Slide Story Studio</b> — 1–4 Photo/Text slides with pointer-draggable &amp; Arrow-key-nudgeable stickers</sub>
     </td>
   </tr>
   <tr>
@@ -133,12 +143,12 @@ End-to-end walkthrough: Login &rarr; Home News Feed &amp; Trending `#hashtags` &
   - **Touch &amp; Keyboard 7-Reaction Picker + Multi-Photo Lightbox:** Hover, long-press (touch), or press `ArrowUp` on `Like` to choose any of 7 reactions; upload up to 4 photos per post (PNG/WebP alpha &amp; GIF preservation) and browse full-screen with `Prev`/`Next` &amp; arrow keys.
   - **Rich `#hashtags` &amp; `@mentions`:** XSS-safe clickable `#hashtag` links (Unicode &amp; alphanumeric, ignoring URL fragments), Trending Topics sidebar, and keyboard-navigable `@mention` autocomplete in composer &amp; comments.
   - **`Ctrl+K` Quick-Jump Command Palette &amp; `?` Keyboard Shortcuts:** Instant navigation (`j`/`k`/`l`/`c`/`n`/`d`/`/`/`g f`/`g m`/`g p`/`g w`/`g k`/`g e`/`g s`).
-  - **JSON Session Export/Import &amp; Cross-Tab Sync:** Download/restore local sessions with strict 12-collection URL sanitization, numeric sticker clamping, prototype guards, and real-time `localStorage` sync across tabs.
-- **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, participant-only leave), photo/file/persistent codec-aware voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG-checked Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
+  - **IndexedDB Media Store &amp; JSON Session Export/Import:** Uploaded photos and voice recordings are offloaded to native browser IndexedDB (`js/utils/mediaStore.js`) via `idb://` refs to bypass the ~5 MB `localStorage` cap, with portable base64 hydration on async JSON export/import, garbage collection on delete/reset, and real-time cross-tab sync.
+- **Full 3-Pane Messenger (`#/messages/:threadId`) &amp; Floating Chat Dock:** 1-on-1 &amp; Group Chats (create, rename, member list, participant-only leave, participant authorization), photo/file/IndexedDB voice notes, inline reactions, Reply/Quote, Forward, Edit, Unsend, date dividers, timestamps, Seen receipts, Emoji Picker, 5 WCAG AA Light &amp; Dark Chat Themes, nicknames, Mute/Archive/Mark Unread/Block, scroll preservation across re-renders, responsive slide-over Info Drawer, and Voice/Video Call modal (`getUserMedia` + simulated fallback).
 - **15 Hash-Routed Views &amp; Deep Links (16 View Modules):**
   - `Feed` (`#/feed`) · `Post Permalink` (`#/post/:id`) · `Messenger` (`#/messages/:id`) · `Profile` (`#/profile/:id`) · `Friends` (`#/friends`) · `Watch & Reels` (`#/watch/:id`) · `Marketplace` (`#/marketplace/:id`) · `Groups & Detail` (`#/groups/:id`) · `Gaming` (`#/gaming`) · `Events` (`#/events/:id`) · `Memories` (`#/memories`) · `Pages` (`#/pages/:id`) · `Full Search` (`#/search/:query`) · `Saved` (`#/saved`) · `Settings & Privacy` (`#/settings`).
-- **Offline-Capable Vanilla PWA &amp; Branded `404.html`:** Subpath-safe `manifest.webmanifest` (SVG + `192px`/`512px` PNG icons), zero-dependency `sw.js` precaching all 62 ES modules + core CSS/HTML/icons (`fb-clone-v2.3.0`, verified offline reload), live online/offline banner, and relative `404.html`.
-- **Self-Hosted Free-Licensed Media:** 130 verified local runtime assets (`1,422 KB` image footprint including `192px`/`512px` PWA icons and `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
+- **100% Offline-Capable Vanilla PWA &amp; Branded `404.html`:** Subpath-safe `manifest.webmanifest` (SVG + separate `any`/`maskable` `192px`/`512px` PNG icons), zero-dependency `sw.js` precaching 100% of JS modules, CSS stylesheets, and all 49 local images (`fb-clone-v2.4.0`, verified live offline reload), live online/offline banner, and relative `404.html`.
+- **Self-Hosted Free-Licensed Media:** 134 verified local runtime assets (`1,422 KB` image footprint including `192px`/`512px` PWA icons and `1200x630` Open Graph preview card) with zero external runtime image requests and full attributions in [images/CREDITS.md](./images/CREDITS.md).
 
 ## Keyboard Shortcuts
 
@@ -173,10 +183,10 @@ npm run verify
 
 ## Architecture
 
-- `index.html`, `home.html`, `404.html`, `manifest.webmanifest`, `sw.js` — Semantic two-entry HTML shells, branded 404 fallback, PWA manifest (`192px`/`512px` PNG + SVG icons), and subpath-safe offline Service Worker precaching all 62 ES modules with strict CSP (`script-src 'self'`, `worker-src 'self'`, strictly relative paths).
-- `css/` — Modular design tokens (`tokens.css`), base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, polish, wave4, v21, and responsive stylesheets.
-- `js/utils/` — XSS-safe DOM helpers (`dom.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), 4-language i18n (`i18n.js`, `i18nEnFil.js`, `i18nEsFr.js`), Web Audio ambient player (`watchAudio.js`), and inline SVG icon registry (`icons.js`).
-- `js/state/` &amp; `js/data/` — Reactive `localStorage`-persisted store (`store.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `communityActions.js`) with per-user persona scoping, JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
+- `index.html`, `home.html`, `404.html`, `manifest.webmanifest`, `sw.js` — Semantic two-entry HTML shells, branded 404 fallback, PWA manifest (`192px`/`512px` PNG + SVG icons), and subpath-safe offline Service Worker precaching 100% of JS modules, CSS, and local images with strict CSP (`script-src 'self'`, `worker-src 'self'`, `no-referrer`, strictly relative paths).
+- `css/` — Modular design tokens (`tokens.css`), `normalize.css`, base, login, shell, feed, stories, comments, views, gaming, messenger, community, overlays, polish, wave4, v21, and responsive stylesheets.
+- `js/utils/` — XSS-safe DOM helpers (`dom.js`), IndexedDB client media store (`mediaStore.js`), focus-preserving render bus (`renderBus.js`), `#hashtag`/`@mention` tokenizer (`richText.js`), 4-language i18n (`i18n.js`, `i18nEnFil.js`, `i18nEsFr.js`), Web Audio ambient player (`watchAudio.js`), and inline SVG icon registry (`icons.js`).
+- `js/state/` &amp; `js/data/` — Reactive `localStorage` + IndexedDB store (`store.js`, `storeNormalize.js`, `socialActions.js`, `platformActions.js`, `messengerActions.js`, `messengerModeration.js`, `communityActions.js`) with per-user persona scoping, portable async JSON Export/Import + cross-tab sync, and synthetic fixtures (`seed*.js`).
 - `js/components/` &amp; `js/views/` — Reusable UI components (`postCard`, `postPoll`, `postComments`, `postComposer`, `mentionMenu`, `commandPalette`, `shortcutsModal`, `storyStudio`, `watchExtras`, `emojiPicker`, `messengerMessages`, etc.) and 16 view modules serving all 15 hash routes.
 - `docs/` — Technical architecture guide ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)), README demo animation (`demo.gif`), and optimized showcase screenshots (excluded from runtime GitHub Pages `_site/` staging).
 - `scripts/` &amp; `tests/` — Zero-dependency dev server, deterministic verification gates, Node unit tests, and Playwright E2E + Wave 4/PWA suite.

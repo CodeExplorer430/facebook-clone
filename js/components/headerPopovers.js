@@ -138,8 +138,8 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             onInput: (e) => { msgSearch = e.target.value; rerender(); },
         }));
         panel.appendChild(el('div', { className: 'feed-filter-pills', style: 'margin-bottom:8px;' }, [
-            el('button', { type: 'button', className: `pill${msgFilter === 'inbox' ? ' active' : ''}`, onClick: () => { msgFilter = 'inbox'; rerender(); } }, t('inbox', {}, locale)),
-            el('button', { type: 'button', className: `pill${msgFilter === 'unread' ? ' active' : ''}`, onClick: () => { msgFilter = 'unread'; rerender(); } }, t('unread', {}, locale)),
+            el('button', { type: 'button', className: `pill${msgFilter === 'inbox' ? ' active' : ''}`, 'aria-pressed': String(msgFilter === 'inbox'), onClick: () => { msgFilter = 'inbox'; rerender(); } }, t('inbox', {}, locale)),
+            el('button', { type: 'button', className: `pill${msgFilter === 'unread' ? ' active' : ''}`, 'aria-pressed': String(msgFilter === 'unread'), onClick: () => { msgFilter = 'unread'; rerender(); } }, t('unread', {}, locale)),
         ]));
 
         const q = msgSearch.trim().toLowerCase();
@@ -202,8 +202,8 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             }, 'Mark all read'),
         ]));
         panel.appendChild(el('div', { className: 'feed-filter-pills', style: 'margin-bottom:8px;' }, [
-            el('button', { type: 'button', className: `pill${notifFilter === 'all' ? ' active' : ''}`, onClick: () => { notifFilter = 'all'; rerender(); } }, 'All'),
-            el('button', { type: 'button', className: `pill${notifFilter === 'unread' ? ' active' : ''}`, onClick: () => { notifFilter = 'unread'; rerender(); } }, 'Unread'),
+            el('button', { type: 'button', className: `pill${notifFilter === 'all' ? ' active' : ''}`, 'aria-pressed': String(notifFilter === 'all'), onClick: () => { notifFilter = 'all'; rerender(); } }, 'All'),
+            el('button', { type: 'button', className: `pill${notifFilter === 'unread' ? ' active' : ''}`, 'aria-pressed': String(notifFilter === 'unread'), onClick: () => { notifFilter = 'unread'; rerender(); } }, 'Unread'),
         ]));
 
         const list = state.notifications.filter((n) => notifFilter === 'all' || !n.read);
@@ -250,7 +250,6 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         }
     } else if (activePopover === 'account') {
         const isDark = state.theme === 'dark';
-        const locale = state.locale || 'en';
         const personas = ['user1', 'user2', 'user3', 'user8'].map((id) => state.users[id]).filter(Boolean);
         panel.appendChild(el('button', {
             type: 'button',

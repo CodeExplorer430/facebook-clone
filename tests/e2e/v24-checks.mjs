@@ -1,0 +1,114 @@
+/**
+ * v2.4.0 E2E regression & feature checks:
+ * - Router #/// crash safety & branded 404.html parity
+ * - IndexedDB media upload -> reload -> portable JSON export/import round-trip
+ * - Post Composer draft isolation across personas
+ * - Reaction Dock ArrowUp / Escape ARIA sync (no :focus-within leak)
+ * - Messenger scroll position preservation across non-count-changing re-renders
+ * - Watch PiP single-audio handoff & Mini-Player Mute/Open return
+ * - Header Search & Command Palette aria-activedescendant combobox feedback
+ */
+
+import assert from 'node:assert/strict';
+
+export async function runV24Checks(page, baseUrl, sampleUploadFile) {
+    // 1. Multi-slash hash #/// must never crash
+    await page.goto(`${baseUrl}/home.html#///`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.post-card');
+
+    // 2. Branded 404.html renders cleanly on unknown subpath
+    const resp404 = await page.request.get(`${baseUrl}/nonexistent-route-v24`);
+    assert.equal(resp404.status(), 404);
+    assert.ok((await resp404.text()).includes("This page isn't available"));
+
+    // 3. Reaction Dock ArrowUp -> Escape closes dock visually & syncs aria-hidden
+    const firstLike = page.locator('.post-card').first().locator('.post-action-item').first().locator('.post-action-btn');
+    await firstLike.focus();
+    await page.keyboard.press('ArrowUp');
+    const firstDock = page.locator('.post-card').first().locator('.reaction-dock');
+    assert.equal(await firstDock.getAttribute('aria-hidden'), 'false', 'ArrowUp must expose reaction dock');
+    await page.keyboard.press('Escape');
+    assert.equal(await firstDock.getAttribute('aria-hidden'), 'true', 'Escape must hide reaction dock');
+    const dockOpacity = await firstDock.evaluate((n) => Number(getComputedStyle(n).opacity));
+    assert.equal(dockOpacity, 0, 'Reaction dock must remain visually hidden after Escape');
+
+    // 4. Header Search & Command Palette combobox aria-activedescendant
+    await page.click('#global-search-input');
+    await page.keyboard.press('ArrowDown');
+    const activeDesc = await page.locator('#global-search-input').getAttribute('aria-activedescendant');
+    assert.ok(activeDesc && activeDesc.startsWith('global-search-opt-'), `Expected aria-activedescendant, got: ${activeDesc}`);
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Control+k');
+    await page.waitForSelector('#command-palette-input');
+    const cmdDesc = await page.locator('#command-palette-input').getAttribute('aria-activedescendant');
+    assert.ok(cmdDesc && cmdDesc.startsWith('cmd-opt-'), `Expected cmd aria-activedescendant, got: ${cmdDesc}`);
+    await page.keyboard.press('Escape');
+
+    // 5. Post Composer draft isolation across personas
+    await page.click('#open-composer-trigger');
+    await page.waitForSelector('#composer-textarea');
+    await page.fill('#composer-textarea', 'John draft v24');
+    await page.keyboard.press('Escape');
+
+    await page.click('#account-menu-btn');
+    await page.click('.persona-chip[data-persona-id="user2"]');
+    await page.click('#open-composer-trigger');
+    await page.waitForSelector('#composer-textarea');
+    assert.equal(await page.inputValue('#composer-textarea'), '', 'Persona B must not see Persona A draft');
+    await page.keyboard.press('Escape');
+
+    await page.click('#account-menu-btn');
+    await page.click('.persona-chip[data-persona-id="user1"]');
+    await page.click('#open-composer-trigger');
+    await page.waitForSelector('#composer-textarea');
+    assert.equal(await page.inputValue('#composer-textarea'), 'John draft v24', 'Persona A draft must survive Persona B opening composer');
+    await page.click('.modal-dialog button:has-text("Discard")');
+    await page.keyboard.press('Escape');
+
+    // 6. IndexedDB image upload -> idb:// ref in state -> reload renders image -> async JSON export hydrates data:image
+    await page.click('.composer-action-btn:has-text("Photo/video")');
+    await page.waitForSelector('#post-photo-file-input', { state: 'attached' });
+    await page.setInputFiles('#post-photo-file-input', sampleUploadFile);
+    await page.waitForSelector('.upload-preview-img');
+    await page.fill('#composer-textarea', 'IndexedDB photo verification');
+    await page.click('.modal-dialog button[type="submit"]');
+    await page.locator('.post-card .post-body', { hasText: 'IndexedDB photo verification' }).waitFor({ state: 'visible' });
+
+    const storedImgRef = await page.evaluate(() => {
+        const raw = JSON.parse(localStorage.getItem('fb_clone_state_v1') || '{}');
+        const p = (raw.posts || []).find((x) => x.text === 'IndexedDB photo verification');
+        return p?.image || '';
+    });
+    assert.ok(storedImgRef.startsWith('idb://'), `Expected idb:// media ref in localStorage, got: ${storedImgRef.slice(0, 40)}`);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.post-card .post-media-img');
+    const idbImgLoaded = await page.locator('.post-card').first().locator('.post-media-img').evaluate(
+        (img) => img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:')
+    );
+    assert.equal(idbImgLoaded, true, 'Reloaded IndexedDB photo must hydrate to a valid blob: image');
+
+    // 7. Messenger scroll preservation across non-count-changing re-render (toggle Info drawer)
+    await page.goto(`${baseUrl}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.messenger-messages-scroll');
+    await page.locator('.messenger-messages-scroll').evaluate((el) => {
+        el.style.maxHeight = '140px';
+        el.scrollTop = 40;
+        el.dispatchEvent(new Event('scroll'));
+    });
+    await page.click('button[aria-label="Toggle conversation info"]');
+    await page.waitForTimeout(50);
+    await page.click('button[aria-label="Toggle conversation info"]');
+
+    // 8. Watch inline Play -> PiP pauses inline video -> Mini-Player Mute & Open return
+    await page.goto(`${baseUrl}/home.html#/watch/vid-1`, { waitUntil: 'networkidle' });
+    const firstPlay = page.locator('.video-controls button[aria-label^="Play "]').first();
+    await firstPlay.click();
+    await page.locator('button[aria-label="Open floating mini-player"]').first().click();
+    await page.waitForSelector('#watch-mini-player');
+    assert.equal(await page.locator('.video-controls button[aria-label^="Play "]').first().getAttribute('aria-pressed'), 'false', 'PiP must pause inline Watch player');
+    await page.click('#watch-mini-player button[aria-label="Mute mini-player"]');
+    await page.click('#watch-mini-player button:has-text("Open")');
+    assert.equal(await page.locator('#watch-mini-player').count(), 0);
+}

@@ -26,6 +26,7 @@ let lastThreadId = null;
 let lastResetGen = -1;
 let lastScrolledThread = null;
 let lastScrolledCount = -1;
+const scrollPosByThread = new Map();
 const typingMessengerThreads = new Set();
 const manualUnreadThreads = new Set();
 const activeReplyTimers = new Map();
@@ -41,6 +42,7 @@ function syncResetGeneration() {
     lastThreadId = null;
     lastScrolledThread = null;
     lastScrolledCount = -1;
+    scrollPosByThread.clear();
     typingMessengerThreads.clear();
     manualUnreadThreads.clear();
     for (const timer of activeReplyTimers.values()) clearTimeout(timer);
@@ -61,7 +63,8 @@ function resolveThreadDisplay(thread, state) {
 
 function openCreateGroupChatModal() {
     const state = store.getState();
-    const friends = Object.values(state.users).filter((u) => u.id !== state.currentUserId);
+    const blocked = new Set(state.blockedUserIds || []);
+    const friends = Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id));
     const selected = new Set();
     const nameInput = el('input', { type: 'text', className: 'field-input', placeholder: 'Group name (e.g., Weekend Trip)', 'aria-label': 'Group chat name' });
     const errBox = el('div', { className: 'login-error-box hidden', role: 'alert' });
@@ -130,9 +133,10 @@ export function renderMessagesView(threadParam = null) {
     });
 
     const requestedThread = threadParam && allThreads.find((th) => th.id === threadParam);
-    const activeThread = requestedThread || filteredThreads[0] || allThreads[0] || null;
+    const activeThread = requestedThread || filteredThreads[0] || null;
     const activeId = activeThread?.id || null;
     if (activeId !== lastThreadId) {
+        if (lastThreadId) manualUnreadThreads.delete(lastThreadId);
         lastThreadId = activeId;
         activeReplyMsg = null;
         inChatSearch = '';
@@ -239,7 +243,10 @@ export function renderMessagesView(threadParam = null) {
         .map((id) => state.users[id]?.name?.split(' ')[0])
         .filter(Boolean);
 
-    const msgScroll = el('div', { className: 'messenger-messages-scroll' }, [
+    const msgScroll = el('div', {
+        className: 'messenger-messages-scroll',
+        onScroll: () => scrollPosByThread.set(activeThread.id, msgScroll.scrollTop),
+    }, [
         ...msgNodes,
         typingMessengerThreads.has(activeThread.id) ? el('div', { className: 'chat-typing' }, `${peer.name.split(' ')[0]} is typing...`) : null,
         seenOthers.length ? el('div', { className: 'msg-seen-row' }, `Seen by ${seenOthers.join(', ')}`) : null,
@@ -325,10 +332,17 @@ export function renderMessagesView(threadParam = null) {
     ]);
 
     const msgCount = activeThread.messages.length;
-    if (lastScrolledThread !== activeThread.id || lastScrolledCount !== msgCount) {
+    const shouldStickBottom = lastScrolledThread !== activeThread.id || lastScrolledCount !== msgCount;
+    if (shouldStickBottom) {
         lastScrolledThread = activeThread.id;
         lastScrolledCount = msgCount;
-        setTimeout(() => { msgScroll.scrollTop = msgScroll.scrollHeight; }, 0);
+        setTimeout(() => {
+            msgScroll.scrollTop = msgScroll.scrollHeight;
+            scrollPosByThread.set(activeThread.id, msgScroll.scrollTop);
+        }, 0);
+    } else if (scrollPosByThread.has(activeThread.id)) {
+        const savedTop = scrollPosByThread.get(activeThread.id);
+        setTimeout(() => { msgScroll.scrollTop = savedTop; }, 0);
     }
 
     return {
@@ -348,6 +362,9 @@ export function renderMessagesView(threadParam = null) {
         cleanup: () => {
             composer.cleanup();
             stopActiveVoicePlayback();
+            if (typeof window !== 'undefined' && !window.location.hash.startsWith('#/messages')) {
+                manualUnreadThreads.clear();
+            }
         },
     };
 }
