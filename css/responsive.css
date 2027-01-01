@@ -91,12 +91,18 @@
         grid-template-columns: 1fr;
     }
 
+    .app-header {
+        grid-template-columns: auto minmax(200px, 1fr) auto;
+        padding: 0 10px;
+        gap: 6px;
+    }
+
     .search-shell {
-        width: 160px;
+        width: 148px;
     }
 
     .search-shell.expanded {
-        width: 210px;
+        width: 180px;
     }
 }
 

@@ -15,8 +15,10 @@ let reelIndex = 0;
 let lastResetGen = -1;
 const reelCommentDrafts = new Map();
 let miniCleanup = null;
+let miniAuthorId = null;
 
 export function closeWatchMiniPlayer() {
+    miniAuthorId = null;
     if (miniCleanup) {
         const fn = miniCleanup;
         miniCleanup = null;
@@ -25,8 +27,16 @@ export function closeWatchMiniPlayer() {
     document.getElementById('watch-mini-player')?.remove();
 }
 
+export function syncWatchMiniPlayer(state) {
+    if (!miniAuthorId) return;
+    if ((state.blockedUserIds || []).includes(miniAuthorId) || (state.snoozedAuthorIds || []).includes(miniAuthorId)) {
+        closeWatchMiniPlayer();
+    }
+}
+
 export function openWatchMiniPlayer(vid, startSec = 0, { muted: initialMuted = false, onReturn = null } = {}) {
     closeWatchMiniPlayer();
+    miniAuthorId = vid?.authorId || null;
     const locale = store.getState().locale || 'en';
     let playing = true;
     let muted = Boolean(initialMuted);

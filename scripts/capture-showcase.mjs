@@ -31,6 +31,10 @@ const gifFrames = [];
 let browser = null;
 
 async function snap(page, name, { addToGif = false, quality = 82 } = {}) {
+    await page.evaluate(() => {
+        const root = document.getElementById('toast-root');
+        if (root) root.replaceChildren();
+    });
     await page.screenshot({ path: path.join(MEDIA_DIR, `${name}.jpg`), type: 'jpeg', quality });
     if (addToGif) {
         const idx = String(gifFrames.length + 1).padStart(2, '0');
@@ -95,6 +99,8 @@ try {
     await page.waitForSelector('.modal-dialog button:has-text("Make Offer")');
     await page.click('.modal-dialog button:has-text("Make Offer")');
     await page.waitForSelector('.chat-offer-chip');
+    const closeChat = page.locator('.chat-window button[aria-label^="Close chat"]');
+    if (await closeChat.count()) await closeChat.first().click();
 
     // 8. Gaming Stream Modal
     await page.goto(`${base}/home.html#/gaming`, { waitUntil: 'networkidle' });

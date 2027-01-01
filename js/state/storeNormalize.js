@@ -1,12 +1,16 @@
 /**
- * Defensive state normalization, 12-collection URL/sticker sanitization,
- * and per-persona field synchronization for store.js.
+ * Defensive state normalization and 12-collection URL/sticker sanitization for store.js.
+ * Persona snapshot & synchronization live in storePersona.js.
  */
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { isValidLocale } from '../utils/i18n.js';
+import { cleanFriendshipsMap, savePersonaSnapshot, syncPersonaFields } from './storePersona.js';
 
+export { savePersonaSnapshot, syncPersonaFields };
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_SETTINGS_KEYS = new Set([
     'defaultPrivacy',
     'showActiveStatus',
@@ -14,61 +18,7 @@ const ALLOWED_SETTINGS_KEYS = new Set([
     'reducedMotion',
     'emailNotifications',
 ]);
-const VALID_FRIEND_STATUS = new Set(['friends', 'incoming', 'pending_sent', 'none']);
 const VALID_OFFER_STATUS = new Set(['pending', 'accepted', 'declined', 'countered']);
-
-function inverseFriendStatus(status) {
-    if (status === 'friends') return 'friends';
-    if (status === 'incoming') return 'pending_sent';
-    if (status === 'pending_sent') return 'incoming';
-    return 'none';
-}
-
-function cleanUserIdListMap(raw, validUserIds) {
-    if (!isPlainObject(raw)) return null;
-    const out = {};
-    for (const [uid, list] of Object.entries(raw)) {
-        if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype') continue;
-        if (validUserIds && !validUserIds.has(uid)) continue;
-        if (!Array.isArray(list)) continue;
-        out[uid] = list.filter((id) => typeof id === 'string' && id !== uid);
-    }
-    return out;
-}
-
-function cleanFriendshipsMap(raw, selfId) {
-    if (!isPlainObject(raw)) return null;
-    const out = {};
-    for (const [uid, status] of Object.entries(raw)) {
-        if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype' || uid === selfId) continue;
-        if (VALID_FRIEND_STATUS.has(status)) out[uid] = status;
-    }
-    return out;
-}
-
-function cleanFriendshipsByUser(raw, validUserIds) {
-    if (!isPlainObject(raw)) return null;
-    const out = {};
-    for (const [uid, map] of Object.entries(raw)) {
-        if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype') continue;
-        if (validUserIds && !validUserIds.has(uid)) continue;
-        const cleaned = cleanFriendshipsMap(map, uid);
-        if (cleaned) out[uid] = cleaned;
-    }
-    return out;
-}
-
-function cleanSavedByUser(raw, validUserIds) {
-    if (!isPlainObject(raw)) return null;
-    const out = {};
-    for (const [uid, list] of Object.entries(raw)) {
-        if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype') continue;
-        if (validUserIds && !validUserIds.has(uid)) continue;
-        if (!Array.isArray(list)) continue;
-        out[uid] = list.filter((it) => isPlainObject(it) && typeof it.type === 'string' && typeof it.refId === 'string');
-    }
-    return out;
-}
 
 function isPlainObject(val) {
     return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -80,6 +30,53 @@ function cleanObjectArray(arr, fallback) {
 
 function cleanStringArray(arr, fallback) {
     return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : fallback;
+}
+
+function cleanUserIdListMap(raw, validUserIds, excludeSelf = true) {
+    if (!isPlainObject(raw)) return null;
+    const out = {};
+    for (const [uid, list] of Object.entries(raw)) {
+        if (UNSAFE_KEYS.has(uid)) continue;
+        if (validUserIds && !validUserIds.has(uid)) continue;
+        if (!Array.isArray(list)) continue;
+        out[uid] = list.filter((id) => typeof id === 'string' && (!excludeSelf || id !== uid));
+    }
+    return out;
+}
+
+function cleanObjArrayByUser(raw, validUserIds, pred) {
+    if (!isPlainObject(raw)) return null;
+    const out = {};
+    for (const [uid, list] of Object.entries(raw)) {
+        if (UNSAFE_KEYS.has(uid)) continue;
+        if (validUserIds && !validUserIds.has(uid)) continue;
+        if (!Array.isArray(list)) continue;
+        out[uid] = list.filter((it) => isPlainObject(it) && (!pred || pred(it)));
+    }
+    return out;
+}
+
+function cleanFriendshipsByUser(raw, validUserIds) {
+    if (!isPlainObject(raw)) return null;
+    const out = {};
+    for (const [uid, map] of Object.entries(raw)) {
+        if (UNSAFE_KEYS.has(uid)) continue;
+        if (validUserIds && !validUserIds.has(uid)) continue;
+        const cleaned = cleanFriendshipsMap(map, uid);
+        if (cleaned) out[uid] = cleaned;
+    }
+    return out;
+}
+
+function cleanScalarByUser(raw, validUserIds, coerce) {
+    if (!isPlainObject(raw)) return undefined;
+    const out = {};
+    for (const [uid, val] of Object.entries(raw)) {
+        if (UNSAFE_KEYS.has(uid)) continue;
+        if (validUserIds && !validUserIds.has(uid)) continue;
+        out[uid] = coerce(val);
+    }
+    return out;
 }
 
 function cleanSettings(raw, defaults) {
@@ -96,9 +93,53 @@ function cleanSettings(raw, defaults) {
     return out;
 }
 
+function cleanPosts(rawPosts, fallback) {
+    if (!Array.isArray(rawPosts)) return fallback;
+    const out = [];
+    for (const p of rawPosts) {
+        if (!isPlainObject(p) || typeof p.id !== 'string' || !p.id.trim()) continue;
+        const cleanReactions = {};
+        if (isPlainObject(p.reactions)) {
+            for (const [rk, rv] of Object.entries(p.reactions)) {
+                if (UNSAFE_KEYS.has(rk)) continue;
+                const n = Number(rv);
+                if (Number.isFinite(n) && n > 0) cleanReactions[rk] = Math.floor(n);
+            }
+        }
+        const cleanComments = Array.isArray(p.comments)
+            ? p.comments.filter(isPlainObject).map((c) => ({
+                ...c,
+                likes: Number.isFinite(Number(c.likes)) ? Math.max(0, Math.floor(Number(c.likes))) : 0,
+                replies: Array.isArray(c.replies) ? c.replies.filter(isPlainObject) : [],
+            }))
+            : [];
+        out.push({
+            ...p,
+            text: typeof p.text === 'string' ? p.text : '',
+            image: typeof p.image === 'string' ? p.image : '',
+            images: Array.isArray(p.images) ? p.images.filter((x) => typeof x === 'string') : [],
+            taggedUserIds: Array.isArray(p.taggedUserIds) ? p.taggedUserIds.filter((x) => typeof x === 'string') : [],
+            reactions: cleanReactions,
+            userReaction: typeof p.userReaction === 'string' ? p.userReaction : null,
+            shares: Number.isFinite(Number(p.shares)) ? Math.max(0, Math.floor(Number(p.shares))) : 0,
+            comments: cleanComments,
+        });
+    }
+    return out;
+}
+
+function cleanGamingStreams(rawStreams, fallback) {
+    if (!Array.isArray(rawStreams)) return fallback;
+    return rawStreams.filter(isPlainObject).map((s) => ({
+        ...s,
+        chat: Array.isArray(s.chat) ? s.chat.filter(isPlainObject) : [],
+    }));
+}
+
 export function normalizeState(candidate) {
     if (!isPlainObject(candidate) || candidate.schemaVersion !== SCHEMA_VERSION) return null;
     if (!isPlainObject(candidate.users) || typeof candidate.currentUserId !== 'string') return null;
+    if (UNSAFE_KEYS.has(candidate.currentUserId)) return null;
     if (!Object.prototype.hasOwnProperty.call(candidate.users, candidate.currentUserId)) return null;
     const activeUser = candidate.users[candidate.currentUserId];
     if (!isPlainObject(activeUser) || typeof activeUser.name !== 'string' || !activeUser.name.trim()) return null;
@@ -106,6 +147,7 @@ export function normalizeState(candidate) {
 
     const cleanUsers = {};
     for (const [uid, u] of Object.entries(candidate.users)) {
+        if (UNSAFE_KEYS.has(uid)) continue;
         if (isPlainObject(u) && typeof u.name === 'string') {
             cleanUsers[uid] = { ...u, id: typeof u.id === 'string' ? u.id : uid };
         }
@@ -113,32 +155,43 @@ export function normalizeState(candidate) {
     if (!Object.prototype.hasOwnProperty.call(cleanUsers, candidate.currentUserId)) return null;
 
     const defaults = createSeedState();
+    const cleanUserIdSet = new Set(Object.keys(cleanUsers));
     const cleanThreads = {};
     if (isPlainObject(candidate.threads)) {
         for (const [tid, th] of Object.entries(candidate.threads)) {
-            if (!isPlainObject(th)) continue;
+            if (UNSAFE_KEYS.has(tid) || !isPlainObject(th)) continue;
+            const unreadByUser = cleanScalarByUser(th.unreadByUser, cleanUserIdSet, (v) => Math.max(0, Math.floor(Number(v) || 0)));
+            const mutedByUser = cleanScalarByUser(th.mutedByUser, cleanUserIdSet, Boolean);
+            const archivedByUser = cleanScalarByUser(th.archivedByUser, cleanUserIdSet, Boolean);
             cleanThreads[tid] = {
                 ...th,
                 id: typeof th.id === 'string' ? th.id : tid,
                 participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string') : [],
                 messages: Array.isArray(th.messages) ? th.messages.filter(isPlainObject) : [],
                 unread: Number.isFinite(Number(th.unread)) ? Math.max(0, Math.floor(Number(th.unread))) : 0,
+                ...(unreadByUser ? { unreadByUser } : {}),
+                ...(mutedByUser ? { mutedByUser } : {}),
+                ...(archivedByUser ? { archivedByUser } : {}),
             };
         }
     }
 
-    const cleanUserIdSet = new Set(Object.keys(cleanUsers));
     const cleanedFriendships = cleanFriendshipsMap(candidate.friendships, candidate.currentUserId);
     const cleanedFriendshipsByUser = cleanFriendshipsByUser(candidate.friendshipsByUser, cleanUserIdSet);
-    const cleanedBlockedByUser = cleanUserIdListMap(candidate.blockedByUser, cleanUserIdSet);
-    const cleanedSnoozedByUser = cleanUserIdListMap(candidate.snoozedByUser, cleanUserIdSet);
-    const cleanedSavedByUser = cleanSavedByUser(candidate.savedByUser, cleanUserIdSet);
+    const cleanedBlockedByUser = cleanUserIdListMap(candidate.blockedByUser, cleanUserIdSet, true);
+    const cleanedSnoozedByUser = cleanUserIdListMap(candidate.snoozedByUser, cleanUserIdSet, true);
+    const cleanedHiddenByUser = cleanUserIdListMap(candidate.hiddenByUser, cleanUserIdSet, false);
+    const cleanedFollowedByUser = cleanUserIdListMap(candidate.followedCreatorsByUser, cleanUserIdSet, true);
+    const cleanedSearchesByUser = cleanUserIdListMap(candidate.recentSearchesByUser, cleanUserIdSet, false);
+    const cleanedSavedByUser = cleanObjArrayByUser(candidate.savedByUser, cleanUserIdSet, (it) => typeof it.type === 'string' && typeof it.refId === 'string');
+    const cleanedActivityByUser = cleanObjArrayByUser(candidate.activityByUser, cleanUserIdSet);
+    const cleanedNotifsByUser = cleanObjArrayByUser(candidate.notificationsByUser, cleanUserIdSet);
 
     return {
         ...defaults,
         ...candidate,
         users: cleanUsers,
-        posts: cleanObjectArray(candidate.posts, defaults.posts),
+        posts: cleanPosts(candidate.posts, defaults.posts),
         theme: candidate.theme === 'dark' ? 'dark' : 'light',
         locale: isValidLocale(candidate.locale) ? candidate.locale : 'en',
         hiddenPostIds: cleanStringArray(candidate.hiddenPostIds, defaults.hiddenPostIds),
@@ -152,22 +205,27 @@ export function normalizeState(candidate) {
         groups: cleanObjectArray(candidate.groups, defaults.groups),
         videos: cleanObjectArray(candidate.videos, defaults.videos),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
+        ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),
         birthdays: cleanStringArray(candidate.birthdays, defaults.birthdays),
         marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace),
-        gamingStreams: cleanObjectArray(candidate.gamingStreams, defaults.gamingStreams),
+        gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams),
         threads: Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads,
         events: cleanObjectArray(candidate.events, defaults.events),
         memories: cleanObjectArray(candidate.memories, defaults.memories),
         pages: cleanObjectArray(candidate.pages, defaults.pages),
         settings: cleanSettings(candidate.settings, defaults.settings),
         recentSearches: cleanStringArray(candidate.recentSearches, defaults.recentSearches),
+        ...(cleanedSearchesByUser ? { recentSearchesByUser: cleanedSearchesByUser } : { recentSearchesByUser: undefined }),
         followedCreatorIds: cleanStringArray(candidate.followedCreatorIds, defaults.followedCreatorIds),
+        ...(cleanedFollowedByUser ? { followedCreatorsByUser: cleanedFollowedByUser } : { followedCreatorsByUser: undefined }),
         snoozedAuthorIds: cleanStringArray(candidate.snoozedAuthorIds, []),
         blockedUserIds: cleanStringArray(candidate.blockedUserIds, []),
         ...(cleanedBlockedByUser ? { blockedByUser: cleanedBlockedByUser } : { blockedByUser: undefined }),
         ...(cleanedSnoozedByUser ? { snoozedByUser: cleanedSnoozedByUser } : { snoozedByUser: undefined }),
+        ...(cleanedHiddenByUser ? { hiddenByUser: cleanedHiddenByUser } : { hiddenByUser: undefined }),
         activityLog: cleanObjectArray(candidate.activityLog, defaults.activityLog),
+        ...(cleanedActivityByUser ? { activityByUser: cleanedActivityByUser } : { activityByUser: undefined }),
     };
 }
 
@@ -202,7 +260,7 @@ export function sanitizeImportedUrls(data) {
                 const o = msg.offer;
                 const hasSeller = typeof o.sellerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.sellerId);
                 const hasBuyer = typeof o.buyerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.buyerId);
-                if (!hasSeller || !hasBuyer) {
+                if (!hasSeller || !hasBuyer || o.sellerId === o.buyerId) {
                     msg.offer = null;
                 } else {
                     o.listingId = typeof o.listingId === 'string' ? o.listingId.trim().slice(0, 60) : '';
@@ -241,135 +299,4 @@ export function sanitizeImportedUrls(data) {
         if (typeof notif.route !== 'string' || !notif.route.startsWith('#/')) notif.route = '#/feed';
     }
     return data;
-}
-
-function saveUserFlag(list, flagKey, mapKey, uid) {
-    for (const item of list || []) {
-        if (!isPlainObject(item)) continue;
-        if (!isPlainObject(item[mapKey])) item[mapKey] = {};
-        if (item[flagKey]) item[mapKey][uid] = true;
-        else delete item[mapKey][uid];
-    }
-}
-
-function syncUserFlag(list, flagKey, mapKey, uid, switched) {
-    for (const item of list || []) {
-        if (!isPlainObject(item)) continue;
-        if (isPlainObject(item[mapKey])) item[flagKey] = Boolean(item[mapKey][uid]);
-        else if (switched) item[flagKey] = false;
-    }
-}
-
-export function savePersonaSnapshot(s, uid) {
-    if (!isPlainObject(s.blockedByUser)) s.blockedByUser = {};
-    if (!isPlainObject(s.snoozedByUser)) s.snoozedByUser = {};
-    if (!isPlainObject(s.friendshipsByUser)) s.friendshipsByUser = {};
-    if (!isPlainObject(s.savedByUser)) s.savedByUser = {};
-    s.blockedByUser[uid] = [...(s.blockedUserIds || [])].filter((id) => id !== uid);
-    s.snoozedByUser[uid] = [...(s.snoozedAuthorIds || [])].filter((id) => id !== uid);
-    s.savedByUser[uid] = [...(s.savedItems || [])];
-    saveUserFlag(s.groups, 'joined', 'joinedByUser', uid);
-    saveUserFlag(s.pages, 'following', 'followedByUser', uid);
-    saveUserFlag(s.gamingStreams, 'following', 'followedByUser', uid);
-    saveUserFlag(s.stories, 'viewed', 'viewedByUser', uid);
-    const mine = cleanFriendshipsMap(s.friendships, uid) || {};
-    s.friendshipsByUser[uid] = mine;
-    for (const [otherId, status] of Object.entries(mine)) {
-        if (!isPlainObject(s.friendshipsByUser[otherId])) s.friendshipsByUser[otherId] = {};
-        s.friendshipsByUser[otherId][uid] = inverseFriendStatus(status);
-    }
-    for (const post of s.posts || []) {
-        if (!isPlainObject(post)) continue;
-        if (!post.userReactions) post.userReactions = {};
-        if (post.userReaction) post.userReactions[uid] = post.userReaction;
-        else delete post.userReactions[uid];
-        if (post.poll) {
-            if (!post.poll.votesByUser) post.poll.votesByUser = {};
-            if (post.poll.userVoteId) post.poll.votesByUser[uid] = post.poll.userVoteId;
-            else delete post.poll.votesByUser[uid];
-        }
-        for (const c of post.comments || []) {
-            if (!isPlainObject(c)) continue;
-            if (!c.likedByUsers) c.likedByUsers = {};
-            if (c.likedByMe) c.likedByUsers[uid] = true;
-            else delete c.likedByUsers[uid];
-            for (const r of c.replies || []) {
-                if (!isPlainObject(r)) continue;
-                if (!r.likedByUsers) r.likedByUsers = {};
-                if (r.likedByMe) r.likedByUsers[uid] = true;
-                else delete r.likedByUsers[uid];
-            }
-        }
-    }
-    for (const vid of s.videos || []) {
-        if (!isPlainObject(vid)) continue;
-        if (!vid.likedByUsers) vid.likedByUsers = {};
-        if (vid.likedByMe) vid.likedByUsers[uid] = true;
-        else delete vid.likedByUsers[uid];
-    }
-    for (const ev of s.events || []) {
-        if (!isPlainObject(ev)) continue;
-        if (!ev.rsvpsByUser) ev.rsvpsByUser = {};
-        if (ev.rsvp && ev.rsvp !== 'none') ev.rsvpsByUser[uid] = ev.rsvp;
-        else delete ev.rsvpsByUser[uid];
-    }
-}
-
-export function syncPersonaFields(s, { switched = false } = {}) {
-    const uid = s.currentUserId;
-    for (const post of s.posts || []) {
-        if (!isPlainObject(post)) continue;
-        if (isPlainObject(post.userReactions)) {
-            post.userReaction = post.userReactions[uid] || null;
-        }
-        if (isPlainObject(post.poll?.votesByUser)) {
-            post.poll.userVoteId = post.poll.votesByUser[uid] || null;
-        }
-        for (const c of post.comments || []) {
-            if (!isPlainObject(c)) continue;
-            if (isPlainObject(c.likedByUsers)) c.likedByMe = Boolean(c.likedByUsers[uid]);
-            for (const r of c.replies || []) {
-                if (!isPlainObject(r)) continue;
-                if (isPlainObject(r.likedByUsers)) r.likedByMe = Boolean(r.likedByUsers[uid]);
-            }
-        }
-    }
-    for (const vid of s.videos || []) {
-        if (!isPlainObject(vid)) continue;
-        if (isPlainObject(vid.likedByUsers)) vid.likedByMe = Boolean(vid.likedByUsers[uid]);
-    }
-    for (const ev of s.events || []) {
-        if (!isPlainObject(ev)) continue;
-        if (isPlainObject(ev.rsvpsByUser)) ev.rsvp = ev.rsvpsByUser[uid] || 'none';
-    }
-    if (isPlainObject(s.blockedByUser) && Object.prototype.hasOwnProperty.call(s.blockedByUser, uid)) {
-        s.blockedUserIds = Array.isArray(s.blockedByUser[uid]) ? s.blockedByUser[uid].filter((id) => id !== uid) : [];
-    } else if (switched) {
-        s.blockedUserIds = [];
-    } else if (Array.isArray(s.blockedUserIds)) {
-        s.blockedUserIds = s.blockedUserIds.filter((id) => id !== uid);
-    }
-    if (isPlainObject(s.snoozedByUser) && Object.prototype.hasOwnProperty.call(s.snoozedByUser, uid)) {
-        s.snoozedAuthorIds = Array.isArray(s.snoozedByUser[uid]) ? s.snoozedByUser[uid].filter((id) => id !== uid) : [];
-    } else if (switched) {
-        s.snoozedAuthorIds = [];
-    } else if (Array.isArray(s.snoozedAuthorIds)) {
-        s.snoozedAuthorIds = s.snoozedAuthorIds.filter((id) => id !== uid);
-    }
-    if (isPlainObject(s.friendshipsByUser) && Object.prototype.hasOwnProperty.call(s.friendshipsByUser, uid)) {
-        s.friendships = cleanFriendshipsMap(s.friendshipsByUser[uid], uid) || {};
-    } else if (switched) {
-        s.friendships = {};
-    } else if (isPlainObject(s.friendships)) {
-        s.friendships = cleanFriendshipsMap(s.friendships, uid) || {};
-    }
-    if (isPlainObject(s.savedByUser) && Object.prototype.hasOwnProperty.call(s.savedByUser, uid)) {
-        s.savedItems = Array.isArray(s.savedByUser[uid]) ? s.savedByUser[uid].filter(isPlainObject) : [];
-    } else if (switched) {
-        s.savedItems = [];
-    }
-    syncUserFlag(s.groups, 'joined', 'joinedByUser', uid, switched);
-    syncUserFlag(s.pages, 'following', 'followedByUser', uid, switched);
-    syncUserFlag(s.gamingStreams, 'following', 'followedByUser', uid, switched);
-    syncUserFlag(s.stories, 'viewed', 'viewedByUser', uid, switched);
 }

@@ -15,6 +15,10 @@
     gap: 8px;
 }
 
+.app-header.search-open {
+    z-index: var(--z-popover);
+}
+
 .header-left {
     display: flex;
     align-items: center;
@@ -56,8 +60,14 @@
     color: var(--text-secondary);
 }
 
+.search-input-wrap:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
 .search-input-wrap input {
     width: 100%;
+    min-width: 0;
     border: none;
     background: transparent;
     outline: none;
@@ -270,9 +280,11 @@ body.has-offline-banner .sidebar-sticky {
     top: calc(var(--header-height) + 44px);
 }
 
-body.has-offline-banner .view-sidebar {
-    top: calc(var(--header-height) + 32px);
-    height: calc(100vh - var(--header-height) - 32px);
+@media (min-width: 861px) {
+    body.has-offline-banner .view-sidebar {
+        top: calc(var(--header-height) + 32px);
+        height: calc(100vh - var(--header-height) - 32px);
+    }
 }
 
 .three-col-layout {

@@ -88,7 +88,7 @@ export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
     closeModal();
 
     let idx = Math.max(0, Math.min(startIndex, list.length - 1));
-    const imgEl = el('img', { src: list[idx], alt: caption || 'Photo preview', className: 'lightbox-img' });
+    const imgEl = el('img', { alt: caption || 'Photo preview', className: 'lightbox-img' });
     const counterEl = list.length > 1
         ? el('div', { 'aria-live': 'polite', style: 'color:#e4e6eb;font-size:13px;font-weight:600;margin-top:8px;' }, `${idx + 1} / ${list.length}`)
         : null;
@@ -105,6 +105,7 @@ export function openLightbox(imagesOrSrc, caption = '', startIndex = 0) {
         }
         if (counterEl) counterEl.textContent = `${idx + 1} / ${list.length}`;
     }
+    go(0);
 
     function onKey(event) {
         if (list.length <= 1) return;

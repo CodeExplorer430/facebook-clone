@@ -159,6 +159,7 @@ export function createImageUploader({
         if (!files.length || busy) return;
         busy = true;
         clearError();
+        let changed = false;
         try {
             const limit = multiple ? Math.max(0, maxFiles - values.length) : 1;
             for (const file of files.slice(0, limit)) {
@@ -169,16 +170,19 @@ export function createImageUploader({
                     return;
                 }
                 if (multiple) {
-                    if (values.length < maxFiles) values.push(mediaRef);
+                    if (values.length < maxFiles) { values.push(mediaRef); changed = true; }
                 } else {
                     values = [mediaRef];
+                    changed = true;
                 }
             }
-            renderStage();
-            emitChange();
         } catch (err) {
             showError(err.message);
         } finally {
+            if (changed && container.isConnected) {
+                renderStage();
+                emitChange();
+            }
             busy = false;
         }
     }

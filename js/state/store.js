@@ -239,9 +239,8 @@ export function createStore(storage = null) {
             if (!normalized) {
                 return { ok: false, error: `Incompatible or corrupt backup (expected schema v${SCHEMA_VERSION}).` };
             }
-            const clean = sanitizeImportedUrls(normalized);
-            await importOffloadMedia(clean);
-            await applyImportedNormalized(clean, { awaitPreload: true });
+            await importOffloadMedia(normalized);
+            await applyImportedNormalized(normalized, { awaitPreload: true });
             return { ok: true };
         },
         ...createSocialActions(getState, commit),

@@ -250,10 +250,16 @@ try {
     await capture(page, '06-gaming-stream');
     await page.keyboard.press('Escape');
 
-    // 9. Watch Video Feed + Like (no crash) + Reels + Video Comments
+    // 9. Watch Video Feed + Like toggle + Video Comment + Reels
     await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(200);
-    await page.locator('.post-card .post-action-btn').first().click();
+    await page.waitForSelector('.post-card .post-action-btn');
+    const watchLikeBtn = page.locator('.post-card .post-action-btn').first();
+    const wasPressed = await watchLikeBtn.getAttribute('aria-pressed');
+    await watchLikeBtn.click();
+    assert.notEqual(await page.locator('.post-card .post-action-btn').first().getAttribute('aria-pressed'), wasPressed, 'Watch Like must toggle aria-pressed');
+    await page.locator('.post-card .comment-input-box input').first().fill('Great video cinematography!');
+    await page.locator('.post-card button[aria-label="Post video comment"]').first().click();
+    assert.ok((await page.locator('.post-card').first().textContent()).includes('Great video cinematography!'));
     await capture(page, '06b-watch-feed');
     await page.click('.view-sidebar button:has-text("Reels")');
     await page.waitForSelector('.reel-card');

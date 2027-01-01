@@ -77,10 +77,13 @@ for (const file of files) {
         if (!block) {
             errors.push('sw.js: missing CORE_ASSETS array');
         } else {
-            for (const match of block[1].matchAll(/['"](\.\/[^'"]+)['"]/g)) {
-                if (match[1] !== './') {
-                    referencedAssets.add(match[1]);
-                    swAssets.add(match[1]);
+            for (const match of block[1].matchAll(/['"]([^'"]+)['"]/g)) {
+                const entry = match[1];
+                if (!entry.startsWith('./')) {
+                    errors.push(`sw.js: CORE_ASSETS entry must be relative (./...): ${entry}`);
+                } else if (entry !== './') {
+                    referencedAssets.add(entry);
+                    swAssets.add(entry);
                 }
             }
         }
@@ -123,8 +126,11 @@ for (const file of files) {
         if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
             errors.push(`${file.rel}: unsafe innerHTML / outerHTML / insertAdjacentHTML / document.write forbidden`);
         }
-        for (const match of content.matchAll(/['"](\.\/images\/[^'"]+)['"]/g)) {
+        for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {
             referencedAssets.add(match[1]);
+        }
+        if (/['"`]\/(?:images|css|js|home\.html|index\.html)\b/.test(content)) {
+            errors.push(`${file.rel}: root-absolute asset/page path forbidden (must be relative ./...)`);
         }
     }
 
@@ -138,6 +144,15 @@ for (const file of files) {
         if (/@import\s+/i.test(content) || /url\(\s*["']?(?:https?:)?\/\//i.test(content)) {
             errors.push(`${file.rel}: external CSS @import or CDN url() forbidden`);
         }
+        if (/url\(\s*["']?\/(?!\/)/i.test(content)) {
+            errors.push(`${file.rel}: root-absolute url(/...) forbidden (must be relative)`);
+        }
+    }
+}
+
+for (const htmlShell of ['./index.html', './home.html', './404.html']) {
+    if (!swAssets.has(htmlShell)) {
+        errors.push(`sw.js: HTML shell missing from CORE_ASSETS offline precache: ${htmlShell}`);
     }
 }
 

@@ -80,17 +80,37 @@ export async function runWave4Checks(page, baseUrl, context = null) {
     });
     await page.locator('#toast-root', { hasText: /restored|imported/i }).waitFor({ state: 'visible' });
 
-    // 7. Service Worker registration, Real Offline Reload & low CLS verification
+    // 7. Service Worker registration, Real Offline Reload & real PerformanceObserver CLS verification
     const pwaMetrics = await page.evaluate(async () => {
         let swScope = '';
         if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.ready;
             swScope = reg.scope || '';
         }
-        const clsEntries = performance.getEntriesByType('layout-shift') || [];
-        const cls = clsEntries
-            .filter((e) => !e.hadRecentInput)
-            .reduce((sum, e) => sum + (e.value || 0), 0);
+        let cls = 0;
+        if (typeof PerformanceObserver !== 'undefined') {
+            cls = await new Promise((resolve) => {
+                let total = 0;
+                const po = new PerformanceObserver((list) => {
+                    for (const e of list.getEntries()) {
+                        if (!e.hadRecentInput) total += e.value || 0;
+                    }
+                });
+                try {
+                    po.observe({ type: 'layout-shift', buffered: true });
+                } catch {
+                    resolve(0);
+                    return;
+                }
+                setTimeout(() => {
+                    for (const e of po.takeRecords()) {
+                        if (!e.hadRecentInput) total += e.value || 0;
+                    }
+                    po.disconnect();
+                    resolve(total);
+                }, 50);
+            });
+        }
         return { swScope, cls };
     });
     assert.ok(pwaMetrics.swScope.includes('/facebook-clone/'), `SW must register under /facebook-clone/, got: ${pwaMetrics.swScope}`);

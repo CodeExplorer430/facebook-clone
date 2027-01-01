@@ -30,7 +30,7 @@
     min-height: 40px;
     padding: 8px 12px;
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border-input);
     background: var(--bg-surface);
     color: var(--text-primary);
     display: flex;
@@ -50,6 +50,10 @@
 .poll-option-btn.voted {
     border-color: var(--fb-blue);
     font-weight: 700;
+}
+
+.poll-option-btn.voted .poll-option-pct {
+    color: var(--text-primary);
 }
 
 .poll-option-btn.leading .poll-option-pct {

@@ -126,6 +126,14 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
         }
     }
 
+    function onWindowEscapeCapture(event) {
+        if (event.key !== 'Escape' || menu.classList.contains('hidden') || !matches.length) return;
+        if (document.activeElement !== inputEl) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        hide();
+    }
+
     function onBlur() {
         setTimeout(hide, 120);
     }
@@ -133,11 +141,13 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
     inputEl.addEventListener('input', onInput);
     inputEl.addEventListener('keydown', onKeydown);
     inputEl.addEventListener('blur', onBlur);
+    window.addEventListener('keydown', onWindowEscapeCapture, true);
 
     return () => {
         inputEl.removeEventListener('input', onInput);
         inputEl.removeEventListener('keydown', onKeydown);
         inputEl.removeEventListener('blur', onBlur);
+        window.removeEventListener('keydown', onWindowEscapeCapture, true);
         menu.remove();
     };
 }

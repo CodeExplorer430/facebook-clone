@@ -97,10 +97,10 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
 
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.post-card .post-media-img');
-    const idbImgLoaded = await page.locator('.post-card').first().locator('.post-media-img').evaluate(
-        (img) => img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:')
-    );
-    assert.equal(idbImgLoaded, true, 'Reloaded IndexedDB photo must hydrate to a valid blob: image');
+    await page.waitForFunction(() => {
+        const img = document.querySelector('.post-card .post-media-img');
+        return Boolean(img && img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:'));
+    }, { timeout: 10000 });
 
     // 6b. Async JSON export hydrates idb:// -> data:image and re-import offloads back to idb://
     const exportedRoundTrip = await page.evaluate(async () => {
@@ -214,5 +214,42 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.locator('.story-tile[aria-label="View John Doe\'s story"]').first().click();
     await page.waitForSelector('.story-progress-track');
     assert.equal(await page.locator('.story-progress-track').count(), 2, 'Appended story must display 2 progress tracks');
+    // 10. v2.9.0 regressions: Story slide 2 retains focus trap, repeat Marketplace deep-link, Chat Dock & Messenger input clearing, Comment edit close
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Tab');
+    const focusInsideStage = await page.evaluate(() => Boolean(document.querySelector('.story-viewer-stage')?.contains(document.activeElement)));
+    assert.equal(focusInsideStage, true, 'Story Viewer focus trap must remain active after advancing past slide 1');
     await page.keyboard.press('Escape');
+
+    // Repeat Marketplace deep-link after leaving route re-opens modal
+    await page.goto(`${baseUrl}/home.html#/marketplace/mkt-2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.modal-dialog');
+    await page.goto(`${baseUrl}/home.html#/saved`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/home.html#/marketplace/mkt-2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.modal-dialog');
+    await page.keyboard.press('Escape');
+
+    // Messenger composer clears input after Enter submit
+    await page.goto(`${baseUrl}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
+    const composerInp = page.locator('.messenger-composer-bar input[type="text"]');
+    await composerInp.fill('v29 input clear check');
+    await composerInp.press('Enter');
+    assert.equal(await page.locator('.messenger-composer-bar input[type="text"]').inputValue(), '', 'Messenger composer must clear after submit');
+
+    // Chat dock clears input after submit & Comment edit closes form after save
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
+    await page.waitForSelector('.chat-window .chat-input-bar input[type="text"]');
+    await page.fill('.chat-window .chat-input-bar input[type="text"]', 'Dock clear test');
+    await page.click('.chat-window button[aria-label="Send message"]');
+    assert.equal(await page.locator('.chat-window .chat-input-bar input[type="text"]').inputValue(), '', 'Chat dock input must clear after send');
+    await page.click('.chat-window button[aria-label^="Close chat"]');
+
+    await page.locator('.post-card').first().locator('.comment-input-box input').fill('Editable comment v29');
+    await page.locator('.post-card').first().locator('button[aria-label="Submit comment"]').click();
+    await page.locator('.post-card').first().locator('.comment-meta button:has-text("Edit")').last().click();
+    const editInp = page.locator('.post-card').first().locator('input[aria-label="Edit comment text"]');
+    await editInp.fill('Edited comment v29');
+    await editInp.press('Enter');
+    assert.equal(await page.locator('input[aria-label="Edit comment text"]').count(), 0, 'Comment edit form must close after saving');
 }

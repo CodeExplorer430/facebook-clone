@@ -5,7 +5,7 @@
  */
 
 import { store } from '../state/store.js';
-import { navigateTo } from '../router.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el, avatarEl } from '../utils/dom.js';
 import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
@@ -50,6 +50,7 @@ function openListingDetailModal(item) {
     const offerInput = el('input', {
         type: 'number',
         min: '1',
+        max: '999999',
         className: 'field-input',
         value: String(Math.max(1, Math.round(item.price * 0.9))),
         'aria-label': 'Your offer amount in USD',
@@ -79,8 +80,8 @@ function openListingDetailModal(item) {
             onSubmit: (e) => {
                 e.preventDefault();
                 const offerAmt = Number(offerInput.value);
-                if (!Number.isFinite(offerAmt) || offerAmt <= 0) {
-                    showToast('Enter a valid offer amount greater than $0.');
+                if (!Number.isFinite(offerAmt) || offerAmt < 1 || offerAmt > 999999) {
+                    showToast('Enter a valid offer between $1 and $999,999.');
                     offerInput.focus();
                     return;
                 }
@@ -374,14 +375,21 @@ export function renderMarketplaceView(listingId = null) {
 
     const heading = marketTab === 'buying' ? t('savedItems', {}, locale) : marketTab === 'selling' ? t('yourListings', {}, locale) : (selectedCategory === 'All' ? t('todaysPicks', {}, locale) : selectedCategory);
 
-    return el('div', { className: 'two-col-layout' }, [
-        sidebar,
-        el('div', { className: 'view-content' }, [
-            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;' }, [
-                el('h2', { style: 'font-size:20px;' }, heading),
-                sortSel,
+    return {
+        node: el('div', { className: 'two-col-layout' }, [
+            sidebar,
+            el('div', { className: 'view-content' }, [
+                el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;' }, [
+                    el('h2', { style: 'font-size:20px;' }, heading),
+                    sortSel,
+                ]),
+                grid,
             ]),
-            grid,
         ]),
-    ]);
+        cleanup: () => {
+            if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'marketplace') {
+                lastOpenedListingId = null;
+            }
+        },
+    };
 }

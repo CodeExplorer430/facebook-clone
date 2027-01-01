@@ -46,7 +46,7 @@ export function renderProfileView(targetUserId = null) {
     }
     const state = store.getState();
     const locale = state.locale || 'en';
-    const userId = targetUserId && state.users[targetUserId] ? targetUserId : state.currentUserId;
+    const userId = targetUserId && Object.prototype.hasOwnProperty.call(state.users, targetUserId) ? targetUserId : state.currentUserId;
     if (userId !== lastProfileId) {
         lastProfileId = userId;
         activeTab = 'posts';

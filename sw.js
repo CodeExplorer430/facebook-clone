@@ -3,7 +3,7 @@
  * and root local development. Precaches 100% of JS modules, CSS stylesheets, and local images.
  */
 
-const CACHE_NAME = 'fb-clone-v2.8.1';
+const CACHE_NAME = 'fb-clone-v2.9.0';
 
 const CORE_ASSETS = [
     './',
@@ -117,6 +117,7 @@ const CORE_ASSETS = [
     './js/state/socialActions.js',
     './js/state/store.js',
     './js/state/storeNormalize.js',
+    './js/state/storePersona.js',
     './js/utils/dom.js',
     './js/utils/i18n.js',
     './js/utils/i18nEnFil.js',

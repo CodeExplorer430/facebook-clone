@@ -8,6 +8,7 @@ import { store } from '../state/store.js';
 import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo, parseHash } from '../router.js';
 import { el, clear, avatarEl, debounce, formatDuration, isSafeImageUrl } from '../utils/dom.js';
+import { deleteMediaRef } from '../utils/mediaStore.js';
 import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
@@ -44,13 +45,22 @@ function sendWithReply(threadId, payload) {
 function peerForThread(threadId, state) {
     const thread = state.threads[threadId];
     if (thread?.isGroup) {
-        const firstOther = thread.participants.find((id) => id !== state.currentUserId);
-        return { id: threadId, name: thread.name || 'Group Chat', avatar: state.users[firstOther]?.avatar || './images/avatars/user2.jpg', online: true };
+        const blocked = new Set(state.blockedUserIds || []);
+        const firstOther = thread.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
+            || thread.participants.find((id) => id !== state.currentUserId);
+        return {
+            id: threadId,
+            name: thread.name || 'Group Chat',
+            avatar: state.users[firstOther]?.avatar || './images/avatars/user2.jpg',
+            online: false,
+            isGroup: true,
+            memberCount: thread.participants.length,
+        };
     }
     const otherId = getThreadPeerId(thread, state.currentUserId) || (threadId !== state.currentUserId ? threadId : null);
     const u = otherId ? state.users[otherId] : null;
     if (!u) return null;
-    return { id: u.id, name: thread?.nicknames?.[u.id] || u.name, avatar: u.avatar, online: u.online };
+    return { id: u.id, name: thread?.nicknames?.[u.id] || u.name, avatar: u.avatar, online: u.online, isGroup: false };
 }
 
 export function saveChatDockDrafts() {
@@ -157,7 +167,10 @@ export function renderChatDock() {
                 const genAtStart = store.getResetGeneration();
                 try {
                     const mediaRef = await compressImageFile(file);
-                    if (genAtStart !== store.getResetGeneration()) return;
+                    if (genAtStart !== store.getResetGeneration()) {
+                        deleteMediaRef(mediaRef).catch(() => {});
+                        return;
+                    }
                     sendWithReply(threadId, { image: mediaRef });
                 } catch (err) {
                     showToast(err.message || 'Could not send photo.');
@@ -177,10 +190,12 @@ export function renderChatDock() {
                     style: 'color:var(--text-primary);text-align:left;',
                     onClick: () => navigateTo('messages', threadId),
                 }, [
-                    avatarEl(contact, { size: 'sm', showOnline: showActive && contact.online }),
+                    avatarEl(contact, { size: 'sm', showOnline: showActive && !contact.isGroup && contact.online }),
                     el('div', {}, [
                         el('div', { style: 'font-weight:700;font-size:13.5px;' }, contact.name),
-                        el('div', { className: 'search-result-meta' }, contact.online ? 'Active now' : 'Offline'),
+                        el('div', { className: 'search-result-meta' }, contact.isGroup
+                            ? `${contact.memberCount} participants`
+                            : (showActive && contact.online ? 'Active now' : 'Offline')),
                     ]),
                 ]),
                 el('div', { style: 'display:flex;gap:2px;' }, [
@@ -224,9 +239,12 @@ export function renderChatDock() {
                     event.preventDefault();
                     if (!input.value.trim()) return;
                     const text = input.value;
-                    if (sendWithReply(threadId, { text })) {
-                        draftByThread.set(threadId, '');
-                        input.value = '';
+                    draftByThread.set(threadId, '');
+                    input.value = '';
+                    if (!sendWithReply(threadId, { text })) {
+                        draftByThread.set(threadId, text);
+                        const liveInput = document.querySelector(`[data-focus-key="dock-input-${threadId}"]`);
+                        if (liveInput) liveInput.value = text;
                     }
                 },
             }, [
@@ -267,7 +285,7 @@ export function renderChatDock() {
                 'aria-label': `Reopen chat with ${contact.name}`,
                 onClick: () => store.openChat(threadId),
             }, [
-                avatarEl(contact, { size: 'md', showOnline: showActive && contact.online }),
+                avatarEl(contact, { size: 'md', showOnline: showActive && !contact.isGroup && contact.online }),
                 unread > 0 ? el('span', { className: 'badge-count' }, String(unread)) : null,
             ]);
         }));

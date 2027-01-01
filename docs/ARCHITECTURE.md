@@ -1,6 +1,6 @@
 # Architecture & Engineering Design — Facebook Web UI Simulation
 
-This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.8.1`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
+This document describes the architecture, state model, security posture, offline PWA lifecycle, and verification gates of the **Facebook Web UI Simulation** (`v2.9.0`), built strictly on **vanilla HTML5, modular CSS3, and native ES Modules** (zero frontend frameworks, zero bundlers, zero runtime npm dependencies, zero external CDNs).
 
 ---
 
@@ -30,7 +30,7 @@ flowchart TB
     subgraph Storage["Browser Primitives"]
         LS["localStorage<br/>Schema v7 Lightweight JSON"]
         IDB["IndexedDB (mediaStore.js)<br/>Uploaded Photo & Voice Blobs (idb://)"]
-        SW["sw.js<br/>100% JS + CSS + Image Precache (fb-clone-v2.8.1)"]
+        SW["sw.js<br/>100% JS + CSS + Image Precache (fb-clone-v2.9.0)"]
     end
 
     IDX --> STORE
@@ -83,7 +83,7 @@ Full-view vanilla DOM re-renders normally destroy keyboard focus and caret posit
 ```mermaid
 sequenceDiagram
     participant B as Browser (/facebook-clone/)
-    participant SW as sw.js (fb-clone-v2.8.1)
+    participant SW as sw.js (fb-clone-v2.9.0)
     participant Net as GitHub Pages CDN
     participant Cache as Cache Storage
 

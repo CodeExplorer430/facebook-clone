@@ -270,13 +270,15 @@ export function renderFeedView() {
             el('div', { className: 'divider' }),
             el('div', { className: 'side-heading' }, 'Group conversations'),
             ...groupChats.map((gc) => {
-                const firstOther = state.users[gc.participants.find((id) => id !== state.currentUserId)];
+                const firstOtherId = gc.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
+                    || gc.participants.find((id) => id !== state.currentUserId);
+                const firstOther = state.users[firstOtherId];
                 return el('button', {
                     type: 'button',
                     className: 'side-item',
                     onClick: () => navigateTo('messages', gc.id),
                 }, [
-                    avatarEl(firstOther || me, { size: 'sm', showOnline: showActive }),
+                    avatarEl(firstOther || me, { size: 'sm', showOnline: false }),
                     el('span', {}, gc.name),
                 ]);
             }),

@@ -210,7 +210,7 @@
 }
 
 /* Dark-Mode WCAG AA Messenger Chat Theme Accents (icons >= 5.5:1 on #242526; bubbles >= 4.6:1 with #fff) */
-[data-theme="dark"] .chat-theme-classic { --chat-accent: #6ab0ff; --chat-bubble: #1b74e4; }
+[data-theme="dark"] .chat-theme-classic { --chat-accent: #6ab0ff; --chat-bubble: #1459b3; }
 [data-theme="dark"] .chat-theme-berry { --chat-accent: #ff7aa8; --chat-bubble: #c2185b; }
 [data-theme="dark"] .chat-theme-emerald { --chat-accent: #5eead4; --chat-bubble: #0f766e; }
 [data-theme="dark"] .chat-theme-violet { --chat-accent: #c4b5fd; --chat-bubble: #6d28d9; }
@@ -240,10 +240,16 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
     }
 }
 
-@media (hover: none), (max-width: 700px) {
-    .msg-hover-actions {
-        opacity: 0.85;
-    }
+.story-text-canvas.bg-preset-gold,
+.story-studio-bg.bg-preset-gold {
+    color: #1c1e21;
+}
+
+@media (hover: none), (max-width: 768px) {
+    .msg-col { max-width: calc(100% - 36px); }
+    .msg-row.outgoing .msg-col { max-width: 100%; }
+    .msg-hover-actions { opacity: 0.9; flex-basis: 100%; padding-left: 36px; flex-wrap: wrap; }
+    .msg-row.outgoing .msg-hover-actions { justify-content: flex-end; padding-left: 0; }
 }
 
 /* v2.7.0 Structured Marketplace Offer Cards in Messenger & Chat Dock */
@@ -332,6 +338,12 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
 .msg-offer-status.status-countered {
     background: var(--fb-blue-soft);
     color: var(--fb-blue-text);
+}
+
+[data-theme="dark"] .msg-offer-status.status-pending,
+[data-theme="dark"] .msg-offer-status.status-countered {
+    background: #18365c;
+    color: #93c5fd;
 }
 
 .msg-offer-status.status-accepted {

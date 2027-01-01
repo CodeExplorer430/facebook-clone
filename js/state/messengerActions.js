@@ -98,15 +98,15 @@ export function createMessengerActions(getState, commit, meta = {}) {
         if (rawOffer) {
             const amt = Number(rawOffer.amount);
             const ask = Number(rawOffer.askPrice);
-            const sellerId = hasUser(current.users, rawOffer.sellerId) ? rawOffer.sellerId : peerId;
-            if (Number.isFinite(amt) && amt >= 1 && amt <= 999999 && hasUser(current.users, sellerId)) {
+            const sellerMatchesPeer = !rawOffer.sellerId || rawOffer.sellerId === peerId;
+            if (sellerMatchesPeer && peerId !== current.currentUserId && hasUser(current.users, peerId) && Number.isFinite(amt) && amt >= 1 && amt <= 999999) {
                 offer = {
                     listingId: String(rawOffer.listingId || '').slice(0, 60),
                     title: String(rawOffer.title || 'Marketplace Listing').trim().slice(0, 80),
                     image: isSafeImageUrl(rawOffer.image) ? rawOffer.image.trim() : './images/marketplace/jacket.jpg',
                     askPrice: Number.isFinite(ask) && ask >= 0 ? Math.min(999999, Math.round(ask)) : Math.round(amt),
                     amount: Math.round(amt),
-                    sellerId,
+                    sellerId: peerId,
                     buyerId: current.currentUserId,
                     proposedBy: current.currentUserId,
                     status: 'pending',
@@ -134,6 +134,14 @@ export function createMessengerActions(getState, commit, meta = {}) {
             const thread = ensureAuthorizedThread(s, threadId);
             if (!thread) return;
             thread.archived = false;
+            if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+            thread.archivedByUser[s.currentUserId] = false;
+            if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+            for (const pid of thread.participants || []) {
+                if (pid !== s.currentUserId) {
+                    thread.unreadByUser[pid] = (Number(thread.unreadByUser[pid]) || 0) + 1;
+                }
+            }
             thread.messages.push(msg);
             thread.seenBy = thread.participants.filter((id) => id !== s.currentUserId);
         });
@@ -151,6 +159,10 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 const tid = thread.id;
                 thread.unread = 0;
                 thread.archived = false;
+                if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+                if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+                thread.unreadByUser[s.currentUserId] = 0;
+                thread.archivedByUser[s.currentUserId] = false;
                 s.minimizedChats = s.minimizedChats.filter((id) => id !== tid);
                 if (!s.openChats.includes(tid)) {
                     s.openChats.push(tid);
@@ -180,14 +192,22 @@ export function createMessengerActions(getState, commit, meta = {}) {
             if (!target || !isThreadParticipant(target, current.currentUserId) || Number(target.unread || 0) === 0) return;
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, key, { createIfMissing: false });
-                if (thread) thread.unread = 0;
+                if (thread) {
+                    thread.unread = 0;
+                    if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+                    thread.unreadByUser[s.currentUserId] = 0;
+                }
             });
         },
 
         markThreadUnread(threadId) {
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
-                if (thread) thread.unread = Math.max(1, Number(thread.unread) || 0);
+                if (thread) {
+                    thread.unread = Math.max(1, Number(thread.unread) || 0);
+                    if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+                    thread.unreadByUser[s.currentUserId] = thread.unread;
+                }
             });
         },
 

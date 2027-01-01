@@ -54,7 +54,9 @@ function syncResetGeneration() {
 
 function resolveThreadDisplay(thread, state) {
     if (thread.isGroup) {
-        const firstOther = thread.participants.find((id) => id !== state.currentUserId);
+        const blocked = new Set(state.blockedUserIds || []);
+        const firstOther = thread.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
+            || thread.participants.find((id) => id !== state.currentUserId);
         const avatar = state.users[firstOther]?.avatar || './images/avatars/user2.jpg';
         return { id: thread.id, name: thread.name || 'Group Chat', avatar, online: true };
     }
@@ -240,6 +242,7 @@ export function renderMessagesView(threadParam = null) {
     const peerId = getThreadPeerId(activeThread, state.currentUserId);
     const searchQ = inChatSearch.trim().toLowerCase();
     const isBlocked = !activeThread.isGroup && Boolean(peerId) && (state.blockedUserIds || []).includes(peerId);
+    if (isBlocked) typingMessengerThreads.delete(activeThread.id);
     const msgNodes = renderMessageList({
         thread: activeThread,
         peer,
@@ -259,7 +262,7 @@ export function renderMessagesView(threadParam = null) {
         onScroll: () => scrollPosByThread.set(activeThread.id, msgScroll.scrollTop),
     }, [
         ...msgNodes,
-        typingMessengerThreads.has(activeThread.id) ? el('div', { className: 'chat-typing' }, `${peer.name.split(' ')[0]} is typing...`) : null,
+        !isBlocked && typingMessengerThreads.has(activeThread.id) ? el('div', { className: 'chat-typing' }, `${peer.name.split(' ')[0]} is typing...`) : null,
         seenOthers.length ? el('div', { className: 'msg-seen-row' }, `Seen by ${seenOthers.join(', ')}`) : null,
     ]);
 
@@ -314,12 +317,12 @@ export function renderMessagesView(threadParam = null) {
                     'aria-pressed': String(mobileListOpen),
                     onClick: () => { mobileListOpen = !mobileListOpen; requestViewRender(); },
                 }, iconSvg(mobileListOpen ? 'chevronLeft' : 'messenger', { size: 17, color: 'var(--chat-accent)' })),
-                avatarEl(peer, { size: 'md', showOnline: showActive && !activeThread.isGroup && peer.online }),
+                avatarEl(peer, { size: 'md', showOnline: showActive && !activeThread.isGroup && !isBlocked && peer.online }),
                 el('div', {}, [
                     el('div', { style: 'font-weight:700;font-size:15px;' }, peer.name),
                     el('div', { className: 'search-result-meta' }, activeThread.isGroup
                         ? `${activeThread.participants.length} participants`
-                        : (peer.online ? 'Active now' : 'Offline')),
+                        : (showActive && !isBlocked && peer.online ? 'Active now' : 'Offline')),
                 ]),
             ]),
             el('div', { style: 'display:flex;gap:6px;' }, [
@@ -327,15 +330,17 @@ export function renderMessagesView(threadParam = null) {
                     type: 'button',
                     id: 'messenger-voice-call-btn',
                     className: 'icon-btn icon-btn-sm btn-ghost',
+                    disabled: isBlocked || null,
                     'aria-label': `Start voice call with ${peer.name}`,
-                    onClick: () => openCallModal({ peerName: peer.name, peerAvatar: peer.avatar, video: false }),
+                    onClick: () => { if (!isBlocked) openCallModal({ peerName: peer.name, peerAvatar: peer.avatar, video: false }); },
                 }, iconSvg('phone', { size: 18, color: 'var(--chat-accent)' })),
                 el('button', {
                     type: 'button',
                     id: 'messenger-video-call-btn',
                     className: 'icon-btn icon-btn-sm btn-ghost',
+                    disabled: isBlocked || null,
                     'aria-label': `Start video call with ${peer.name}`,
-                    onClick: () => openCallModal({ peerName: peer.name, peerAvatar: peer.avatar, video: true }),
+                    onClick: () => { if (!isBlocked) openCallModal({ peerName: peer.name, peerAvatar: peer.avatar, video: true }); },
                 }, iconSvg('videoCall', { size: 18, color: 'var(--chat-accent)' })),
                 el('button', {
                     type: 'button',

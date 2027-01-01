@@ -63,8 +63,16 @@ img {
 }
 
 :focus-visible {
-    outline: 2px solid var(--fb-blue);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
 }
 
 .sr-only {
@@ -227,6 +235,7 @@ img {
 
 .btn-ghost:hover:not(:disabled) {
     background: var(--bg-hover);
+    color: var(--text-primary);
 }
 
 .btn-block {
@@ -259,6 +268,21 @@ img {
 .icon-btn-sm {
     width: 32px;
     height: 32px;
+}
+
+.icon-btn.btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+}
+
+.icon-btn.btn-ghost:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.icon-btn.btn-ghost.active {
+    background: var(--fb-blue-soft);
+    color: var(--fb-blue-text);
 }
 
 .icon-svg {
@@ -325,7 +349,7 @@ img {
     width: 100%;
     max-width: 100%;
     padding: 10px 14px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border-input);
     border-radius: var(--radius-sm);
     background: var(--bg-surface);
     color: var(--text-primary);

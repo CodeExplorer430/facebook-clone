@@ -146,8 +146,10 @@ export function createSocialActions(getState, commit) {
                 if (Array.isArray(taggedUserIds)) {
                     post.taggedUserIds = taggedUserIds.filter((id) => hasUser(s.users, id) && id !== s.currentUserId).slice(0, 6);
                 }
-                if (bgPreset !== undefined) {
-                    post.bgPreset = (nextImage || hasPoll) ? '' : (VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '');
+                if (nextImage || hasPoll) {
+                    post.bgPreset = '';
+                } else if (bgPreset !== undefined) {
+                    post.bgPreset = VALID_BG_PRESETS.has(bgPreset) ? bgPreset : '';
                 }
             });
             pruneUnusedMedia(getState()).catch(() => {});
@@ -155,22 +157,29 @@ export function createSocialActions(getState, commit) {
         },
 
         deletePost(postId) {
+            let removed = false;
             commit((s) => {
+                if (!s.posts.some((p) => p.id === postId && p.authorId === s.currentUserId)) return;
+                removed = true;
                 s.posts = s.posts.filter((p) => !(p.id === postId && p.authorId === s.currentUserId));
-                s.savedItems = s.savedItems.filter((item) => !(item.type === 'post' && item.refId === postId));
-                if (s.savedByUser && typeof s.savedByUser === 'object') {
-                    for (const k of Object.keys(s.savedByUser)) {
-                        if (Array.isArray(s.savedByUser[k])) s.savedByUser[k] = s.savedByUser[k].filter((i) => !(i.type === 'post' && i.refId === postId));
-                    }
+                const notPost = (i) => !(i.type === 'post' && i.refId === postId);
+                s.savedItems = s.savedItems.filter(notPost);
+                for (const list of Object.values(s.savedByUser || {})) {
+                    if (Array.isArray(list)) list.splice(0, list.length, ...list.filter(notPost));
                 }
                 s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
+                for (const list of Object.values(s.hiddenByUser || {})) {
+                    if (Array.isArray(list)) list.splice(0, list.length, ...list.filter((id) => id !== postId));
+                }
             });
-            pruneUnusedMedia(getState()).catch(() => {});
+            if (removed) pruneUnusedMedia(getState()).catch(() => {});
         },
 
         hidePost(postId) {
             commit((s) => {
                 if (!s.hiddenPostIds.includes(postId)) s.hiddenPostIds.push(postId);
+                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object') s.hiddenByUser = {};
+                s.hiddenByUser[s.currentUserId] = [...s.hiddenPostIds];
             });
         },
 

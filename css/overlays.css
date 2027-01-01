@@ -171,6 +171,8 @@
 
 .story-reply-row input {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     padding: 8px 14px;
     border-radius: var(--radius-pill);
     border: 1px solid rgba(255, 255, 255, 0.65);
@@ -282,12 +284,19 @@
 
 .chat-input-bar input {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     padding: 8px 12px;
     border-radius: var(--radius-pill);
     border: none;
     background: var(--bg-input);
     font-size: 14px;
     outline: none;
+}
+
+.chat-input-bar input:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .chat-minimized-stack {

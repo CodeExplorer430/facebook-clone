@@ -40,7 +40,8 @@ const CSP_HEADER = [
 ].join('; ');
 
 export async function startServer({ port = 4173, host = '127.0.0.1', basePath = '' } = {}) {
-    const normalizedBase = basePath ? `/${basePath.replace(/^\/|\/$/g, '')}` : '';
+    const stripped = String(basePath || '').replace(/^\/+|\/+$/g, '');
+    const normalizedBase = stripped ? `/${stripped}` : '';
 
     const server = http.createServer(async (req, res) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') {

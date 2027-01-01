@@ -328,14 +328,6 @@
     margin-top: 14px;
 }
 
-/* Accessibility & Motion Preferences */
-html.reduced-motion *,
-html.reduced-motion *::before,
-html.reduced-motion *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-}
-
 .notif-row-wrap {
     display: flex;
     align-items: center;

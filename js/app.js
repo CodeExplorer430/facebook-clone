@@ -14,7 +14,7 @@ import { captureFocusState, restoreFocusState, subscribeViewRender } from './uti
 import { renderHeader, bindHeaderGlobalDismiss, closePopovers } from './components/header.js';
 import { renderChatDock, saveChatDockDrafts } from './components/chatDock.js';
 import { closeModal, showToast } from './components/modals.js';
-import { closeWatchMiniPlayer } from './components/watchExtras.js';
+import { closeWatchMiniPlayer, syncWatchMiniPlayer } from './components/watchExtras.js';
 import { openPostComposerModal } from './components/postComposer.js';
 import { openShortcutsModal } from './components/shortcutsModal.js';
 import { openCommandPalette } from './components/commandPalette.js';
@@ -153,6 +153,8 @@ function renderAll() {
     if (gen !== lastAppResetGen) {
         lastAppResetGen = gen;
         closeWatchMiniPlayer();
+    } else {
+        syncWatchMiniPlayer(store.getState());
     }
     const focusSnap = captureFocusState();
     applyDisplayPreferences();

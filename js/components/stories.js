@@ -38,11 +38,17 @@ function openStoryViewer(startStoryIdOrIdx) {
 
     function onViewerKey(event) {
         if (closed) return;
-        const tag = document.activeElement?.tagName;
+        const active = document.activeElement;
+        const tag = active?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (event.key === 'ArrowRight') { event.preventDefault(); advance(1); }
         else if (event.key === 'ArrowLeft') { event.preventDefault(); advance(-1); }
-        else if (event.key === ' ') { event.preventDefault(); paused = !paused; updatePauseBtn(); }
+        else if (event.key === ' ') {
+            if (tag === 'BUTTON' || tag === 'A' || active?.closest('button, a')) return;
+            event.preventDefault();
+            paused = !paused;
+            updatePauseBtn();
+        }
     }
 
     function teardownViewer() {
@@ -90,10 +96,22 @@ function openStoryViewer(startStoryIdOrIdx) {
         renderSlide();
     }
 
+    const stage = el('div', {
+        className: 'story-viewer-stage',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'Story viewer',
+    });
+    const backdrop = el('div', {
+        className: 'story-viewer-backdrop',
+        onClick: (event) => { if (event.target === backdrop) stopViewer(); },
+    }, stage);
+    root.appendChild(backdrop);
+
     function renderSlide(isInitial = false) {
         if (closed) return;
-        const hadFocusInside = Boolean(root.contains(document.activeElement));
-        clear(root);
+        const hadFocusInside = Boolean(stage.contains(document.activeElement));
+        clear(stage);
         const latest = store.getState();
         const story = getVisibleStories(latest)[storyIdx];
         if (!story) { stopViewer(); return; }
@@ -102,6 +120,7 @@ function openStoryViewer(startStoryIdOrIdx) {
         const isOwn = story.authorId === latest.currentUserId;
         const slide = story.slides[slideIdx] || story.slides[0];
         const safeImg = isSafeImageUrl(slide.image) ? slide.image : './images/stories/story1.jpg';
+        stage.setAttribute('aria-label', `${author.name}'s story`);
 
         const bars = story.slides.map((_, idx) => {
             const fill = el('div', { className: 'story-progress-fill' });
@@ -142,12 +161,7 @@ function openStoryViewer(startStoryIdOrIdx) {
             }, st.text);
         });
 
-        const stage = el('div', {
-            className: 'story-viewer-stage',
-            role: 'dialog',
-            'aria-modal': 'true',
-            'aria-label': `${author.name}'s story`,
-        }, [
+        stage.append(
             mediaNode,
             ...stickerNodes,
             el('div', { className: 'story-viewer-top' }, [
@@ -220,15 +234,9 @@ function openStoryViewer(startStoryIdOrIdx) {
                     }));
                     return bar;
                 })() : null,
-            ]),
-        ]);
+            ])
+        );
 
-        const backdrop = el('div', {
-            className: 'story-viewer-backdrop',
-            onClick: (event) => { if (event.target === backdrop) stopViewer(); },
-        }, stage);
-
-        root.appendChild(backdrop);
         if (isInitial || !releaseTrap) {
             releaseTrap = trapFocus(stage, stopViewer);
         } else if (hadFocusInside) {

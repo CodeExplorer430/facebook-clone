@@ -99,6 +99,7 @@ export function renderHeader(routeName = currentRouteName) {
     function closeSearchDropdown() {
         searchDropdown.classList.add('hidden');
         searchShell.classList.remove('expanded');
+        header.classList.remove('search-open');
         searchInput.setAttribute('aria-expanded', 'false');
         searchInput.removeAttribute('aria-activedescendant');
         activeOptionIdx = -1;
@@ -121,6 +122,7 @@ export function renderHeader(routeName = currentRouteName) {
 
     function openSearchDropdown() {
         searchShell.classList.add('expanded');
+        header.classList.add('search-open');
         renderSearchDropdown(searchDropdown, searchQuery, closeSearchDropdown);
         searchDropdown.classList.remove('hidden');
         searchInput.setAttribute('aria-expanded', 'true');
@@ -276,6 +278,7 @@ export function bindHeaderGlobalDismiss() {
         if (dropdown && shell && !inSearch) {
             dropdown.classList.add('hidden');
             shell.classList.remove('expanded');
+            document.getElementById('app-header')?.classList.remove('search-open');
             const inp = document.getElementById('global-search-input');
             inp?.setAttribute('aria-expanded', 'false');
             inp?.removeAttribute('aria-activedescendant');

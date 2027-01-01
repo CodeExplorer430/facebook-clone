@@ -72,11 +72,11 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
             el('button', { type: 'button', className: 'icon-btn icon-btn-sm btn-ghost', 'aria-label': 'Close info panel', onClick: onCloseDrawer }, iconSvg('close', { size: 16 })),
         ]) : null,
         el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;' }, [
-            avatarEl(peer, { size: 'lg', showOnline: showActive && !thread.isGroup && peer.online }),
+            avatarEl(peer, { size: 'lg', showOnline: showActive && !thread.isGroup && !isBlocked && peer.online }),
             el('h2', { style: 'font-size:17px;' }, thread.isGroup ? thread.name : peer.name),
             el('span', { className: 'search-result-meta' }, thread.isGroup
                 ? `${thread.participants.length} members`
-                : (peer.online ? 'Active now' : 'Offline')),
+                : (showActive && !isBlocked && peer.online ? 'Active now' : 'Offline')),
             el('div', { style: 'display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;justify-content:center;' }, [
                 !thread.isGroup ? el('a', { href: `#/profile/${peer.id}`, className: 'btn btn-secondary', style: 'font-size:13px;min-height:32px;' }, 'Profile') : null,
                 el('button', {

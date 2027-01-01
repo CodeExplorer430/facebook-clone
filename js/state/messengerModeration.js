@@ -84,12 +84,12 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
             const clean = String(nextName || '').trim().slice(0, 60);
             if (!clean) return { ok: false };
             const current = getState();
-            const target = current.threads[threadId];
+            const target = Object.prototype.hasOwnProperty.call(current.threads, threadId) ? current.threads[threadId] : null;
             if (!target || !target.isGroup || !isThreadParticipant(target, current.currentUserId)) {
                 return { ok: false };
             }
             commit((s) => {
-                const thread = s.threads[threadId];
+                const thread = Object.prototype.hasOwnProperty.call(s.threads, threadId) ? s.threads[threadId] : null;
                 if (thread && thread.isGroup && isThreadParticipant(thread, s.currentUserId)) {
                     thread.name = clean;
                 }
@@ -99,7 +99,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
 
         leaveGroupChat(threadId) {
             commit((s) => {
-                const thread = s.threads[threadId];
+                const thread = Object.prototype.hasOwnProperty.call(s.threads, threadId) ? s.threads[threadId] : null;
                 if (!thread || !thread.isGroup || !isThreadParticipant(thread, s.currentUserId)) return;
                 thread.participants = thread.participants.filter((id) => id !== s.currentUserId);
                 if (thread.participants.length < 2) delete s.threads[threadId];
@@ -139,7 +139,11 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
         toggleMuteThread(threadId) {
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId);
-                if (thread) thread.muted = !thread.muted;
+                if (thread) {
+                    thread.muted = !thread.muted;
+                    if (!thread.mutedByUser || typeof thread.mutedByUser !== 'object') thread.mutedByUser = {};
+                    thread.mutedByUser[s.currentUserId] = thread.muted;
+                }
             });
         },
 
@@ -148,6 +152,8 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (!thread) return;
                 thread.archived = !thread.archived;
+                if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+                thread.archivedByUser[s.currentUserId] = thread.archived;
                 if (thread.archived) {
                     s.openChats = s.openChats.filter((id) => id !== thread.id);
                     s.minimizedChats = s.minimizedChats.filter((id) => id !== thread.id);
@@ -158,7 +164,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
         deleteThread(threadId) {
             commit((s) => {
                 const key = resolveThreadKey(s, threadId);
-                const thread = s.threads[key];
+                const thread = key && Object.prototype.hasOwnProperty.call(s.threads, key) ? s.threads[key] : null;
                 if (!thread || !isThreadParticipant(thread, s.currentUserId)) return;
                 delete s.threads[key];
                 s.openChats = s.openChats.filter((id) => id !== key);
@@ -177,7 +183,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 } else {
                     s.blockedUserIds.push(userId);
                     const isBlockedDm = (tid) => {
-                        const t = s.threads[tid];
+                        const t = Object.prototype.hasOwnProperty.call(s.threads, tid) ? s.threads[tid] : null;
                         return tid === userId || (t && !t.isGroup && (t.participants || []).includes(userId));
                     };
                     s.openChats = s.openChats.filter((id) => !isBlockedDm(id));
@@ -194,7 +200,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
             }
             const current = getState();
             const key = resolveThreadKey(current, threadId);
-            const thread = current.threads[key];
+            const thread = key && Object.prototype.hasOwnProperty.call(current.threads, key) ? current.threads[key] : null;
             if (!isThreadParticipant(thread, current.currentUserId)) return;
             const responderId = thread.isGroup
                 ? thread.participants.find((id) => id !== current.currentUserId)
@@ -205,7 +211,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
             const index = thread.messages.length % AUTO_REPLIES.length;
             const isViewingNow = current.openChats.includes(key) || meta.getActiveMessengerThreadId?.() === key;
             commit((s) => {
-                const t = s.threads[key];
+                const t = Object.prototype.hasOwnProperty.call(s.threads, key) ? s.threads[key] : null;
                 if (!t) return;
                 t.messages.push({
                     id: uid('msg'),
@@ -214,7 +220,11 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                     reactions: {},
                     createdAt: Date.now(),
                 });
-                if (!isViewingNow) t.unread = (Number(t.unread) || 0) + 1;
+                if (!isViewingNow) {
+                    t.unread = (Number(t.unread) || 0) + 1;
+                    if (!t.unreadByUser || typeof t.unreadByUser !== 'object') t.unreadByUser = {};
+                    t.unreadByUser[s.currentUserId] = t.unread;
+                }
             });
         },
     };

@@ -6,7 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, formatDuration } from '../utils/dom.js';
-import { storeMediaBlob } from '../utils/mediaStore.js';
+import { storeMediaBlob, deleteMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
 import { compressImageFile } from './imageUploader.js';
@@ -46,12 +46,13 @@ export function createMessengerComposer({
     let emojiNode = null;
     let emojiBtnRef = null;
 
-    function closeEmoji() {
+    function closeEmoji({ restoreFocus = false } = {}) {
         if (emojiNode) {
             emojiNode.remove();
             emojiNode = null;
         }
         emojiBtnRef?.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) emojiBtnRef?.focus();
     }
 
     function onDocClick(event) {
@@ -61,7 +62,7 @@ export function createMessengerComposer({
     function onDocKey(event) {
         if (event.key === 'Escape' && emojiNode) {
             event.stopPropagation();
-            closeEmoji();
+            closeEmoji({ restoreFocus: true });
         }
     }
 
@@ -92,7 +93,10 @@ export function createMessengerComposer({
             if (!file) return;
             try {
                 const mediaRef = await compressImageFile(file);
-                if (disposed) return;
+                if (disposed) {
+                    deleteMediaRef(mediaRef).catch(() => {});
+                    return;
+                }
                 onSend({ image: mediaRef, replyToId: replyTarget?.id || null });
             } catch (err) {
                 if (!disposed) showToast(err.message || 'Could not attach image file.');
@@ -170,6 +174,8 @@ export function createMessengerComposer({
                 releaseStream();
                 if (sendIt && !disposed) {
                     onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null });
+                } else if (audioUrl) {
+                    deleteMediaRef(audioUrl).catch(() => {});
                 }
             };
             try { rec.stop(); } catch { releaseStream(); }
@@ -225,9 +231,12 @@ export function createMessengerComposer({
             event.preventDefault();
             if (!textInput.value.trim()) return;
             const val = textInput.value;
-            if (onSend({ text: val, replyToId: replyTarget?.id || null }) !== false) {
-                draftTextByThread.delete(thread.id);
-                textInput.value = '';
+            draftTextByThread.delete(thread.id);
+            textInput.value = '';
+            if (onSend({ text: val, replyToId: replyTarget?.id || null }) === false) {
+                draftTextByThread.set(thread.id, val);
+                const liveInput = document.querySelector(`[data-focus-key="msg-composer-${thread.id}"]`);
+                if (liveInput) liveInput.value = val;
             }
         },
     }, [

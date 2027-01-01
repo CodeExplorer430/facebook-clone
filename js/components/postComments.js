@@ -97,9 +97,10 @@ function buildCommentNode(post, comment, state, blocked) {
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!replyInput.value.trim()) return;
+                const val = replyInput.value;
                 replyDrafts.delete(key);
-                store.addReply(post.id, comment.id, replyInput.value);
                 activeReplyBoxes.delete(key);
+                store.addReply(post.id, comment.id, val);
             },
         }, [
             el('div', { className: 'comment-input-box' }, [
@@ -133,10 +134,17 @@ function buildCommentNode(post, comment, state, blocked) {
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!editInput.value.trim()) return;
-                const res = store.editComment(post.id, comment.id, editInput.value);
+                const val = editInput.value;
                 editingCommentKeys.delete(key);
                 editDrafts.delete(key);
-                if (res.ok) showToast('Comment updated.');
+                const res = store.editComment(post.id, comment.id, val);
+                if (res.ok) {
+                    showToast('Comment updated.');
+                } else {
+                    editingCommentKeys.add(key);
+                    editDrafts.set(key, val);
+                    requestViewRender();
+                }
             },
         }, [
             editInput,
@@ -233,9 +241,10 @@ export function renderPostCommentsSection(post, state, commentInput, { expandAll
             onSubmit: (event) => {
                 event.preventDefault();
                 if (!commentInput.value.trim()) return;
+                const val = commentInput.value;
                 commentDrafts.delete(post.id);
-                store.addComment(post.id, commentInput.value);
                 showAllCommentsPosts.add(post.id);
+                store.addComment(post.id, val);
             },
         }, [
             avatarEl(me, { size: 'sm' }),

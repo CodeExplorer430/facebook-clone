@@ -68,6 +68,8 @@ export function createCommunityActions(getState, commit) {
         unhidePost(postId) {
             commit((s) => {
                 s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
+                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object') s.hiddenByUser = {};
+                s.hiddenByUser[s.currentUserId] = [...s.hiddenPostIds];
             });
         },
 
@@ -215,6 +217,8 @@ export function createCommunityActions(getState, commit) {
                 } else {
                     s.followedCreatorIds.push(userId);
                 }
+                if (!s.followedCreatorsByUser || typeof s.followedCreatorsByUser !== 'object') s.followedCreatorsByUser = {};
+                s.followedCreatorsByUser[s.currentUserId] = [...s.followedCreatorIds];
             });
         },
 
@@ -226,7 +230,10 @@ export function createCommunityActions(getState, commit) {
         },
 
         deleteListing(listingId) {
+            let removed = false;
             commit((s) => {
+                if (!s.marketplace.some((m) => m.id === listingId && m.sellerId === s.currentUserId)) return;
+                removed = true;
                 s.marketplace = s.marketplace.filter((m) => !(m.id === listingId && m.sellerId === s.currentUserId));
                 s.savedItems = s.savedItems.filter((i) => !(i.type === 'marketplace' && i.refId === listingId));
                 if (s.savedByUser && typeof s.savedByUser === 'object') {
@@ -237,7 +244,7 @@ export function createCommunityActions(getState, commit) {
                     }
                 }
             });
-            pruneUnusedMedia(getState()).catch(() => {});
+            if (removed) pruneUnusedMedia(getState()).catch(() => {});
         },
 
         createGroup({ name, category, privacy = 'Public', description = '', avatar = '' }) {

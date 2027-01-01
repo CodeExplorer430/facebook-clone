@@ -96,6 +96,8 @@ test('full Messenger actions: rich payloads, react, reply, forward, edit, unsend
     s.leaveGroupChat(gc.threadId);
     assert.ok(s.getState().threads[gc.threadId], 'Group chat should persist for remaining 2 participants');
     assert.equal(s.getState().threads[gc.threadId].participants.includes('user1'), false);
+    s.deleteThread(tId);
+    assert.equal(s.getState().threads[tId], undefined, 'deleteThread must remove authorized thread');
 });
 
 test('community completeness: share post, pin, snooze/unhide, edit comment, story react/delete, profile, watch, market, groups, events, pages, settings', () => {

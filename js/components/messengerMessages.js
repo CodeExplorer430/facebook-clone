@@ -15,10 +15,15 @@ import { openModal, closeModal, openLightbox, showToast } from './modals.js';
 const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '😠', '👍'];
 let activeAudio = null;
 let activeAudioMsgId = null;
+let activeAudioPill = null;
 let playbackGen = 0;
 
 export function stopActiveVoicePlayback() {
     playbackGen += 1;
+    if (activeAudioPill) {
+        activeAudioPill.setAttribute('aria-pressed', 'false');
+        activeAudioPill = null;
+    }
     if (activeAudio) {
         activeAudio.pause();
         activeAudio = null;
@@ -236,9 +241,10 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
                             const audio = new Audio(playableUrl);
                             activeAudio = audio;
                             activeAudioMsgId = msg.id;
+                            activeAudioPill = voicePill;
                             voicePill.setAttribute('aria-pressed', 'true');
                             const clearPlaying = () => {
-                                if (activeAudio === audio) { activeAudio = null; activeAudioMsgId = null; }
+                                if (activeAudio === audio) { activeAudio = null; activeAudioMsgId = null; activeAudioPill = null; }
                                 voicePill.setAttribute('aria-pressed', 'false');
                             };
                             audio.onended = clearPlaying;

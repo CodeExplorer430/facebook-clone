@@ -340,12 +340,19 @@ export async function exportHydrateMedia(stateClone) {
     });
 }
 
+const SAFE_IMPORT_IMAGE_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
+const SAFE_IMPORT_AUDIO_DATA_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac)(?:;[a-z0-9=._"-]+)*;base64,/i;
+const MAX_IMPORT_IMAGE_DATA_LEN = 14_000_000;
+const MAX_IMPORT_AUDIO_DATA_LEN = 5_600_000;
+
 export async function importOffloadMedia(stateClone) {
     if (!hasIndexedDb()) return stateClone;
     return transformMediaFields(stateClone, async (val, prefix) => {
-        if (typeof val === 'string' && val.startsWith('data:')) {
-            return storeDataUrlAsMedia(val, prefix);
-        }
-        return val;
+        if (typeof val !== 'string' || !val.startsWith('data:')) return val;
+        const isVoice = prefix === 'voice';
+        const re = isVoice ? SAFE_IMPORT_AUDIO_DATA_RE : SAFE_IMPORT_IMAGE_DATA_RE;
+        const maxLen = isVoice ? MAX_IMPORT_AUDIO_DATA_LEN : MAX_IMPORT_IMAGE_DATA_LEN;
+        if (!re.test(val) || val.length > maxLen) return val;
+        return storeDataUrlAsMedia(val, prefix);
     });
 }

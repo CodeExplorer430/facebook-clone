@@ -94,7 +94,7 @@ function openStreamModal(streamId) {
         },
     }, [
         chatInput,
-        el('button', { type: 'submit', className: 'icon-btn icon-btn-sm btn-ghost', 'aria-label': 'Send chat message' }, iconSvg('send', { size: 16, color: 'var(--fb-blue)' })),
+        el('button', { type: 'submit', className: 'icon-btn icon-btn-sm btn-ghost', 'aria-label': 'Send chat message' }, iconSvg('send', { size: 16, color: 'var(--fb-blue-text)' })),
     ]);
 
     const body = el('div', { className: 'stream-modal-layout' }, [
@@ -169,6 +169,7 @@ export function renderGamingView() {
     const blocked = new Set(state.blockedUserIds || []);
     const streams = (state.gamingStreams || []).filter((s) => !blocked.has(s.hostUserId));
     const games = ['All Games', ...Array.from(new Set(streams.map((s) => s.game)))];
+    if (!games.includes(selectedGame)) selectedGame = 'All Games';
     const q = gamingSearch.trim().toLowerCase();
 
     const filtered = streams.filter((item) => {
@@ -212,7 +213,7 @@ export function renderGamingView() {
         featured && gamingTab === 'for_you' && selectedGame === 'All Games' && !q ? el('section', { className: 'gaming-featured-card' }, [
             el('div', { className: 'gaming-featured-media' }, [
                 el('img', { src: featured.thumbnail, alt: featured.title, decoding: 'async' }),
-                el('span', { className: 'live-pill' }, 'LIVE'),
+                featured.isLive ? el('span', { className: 'live-pill' }, 'LIVE') : null,
                 el('span', { className: 'viewer-pill' }, featured.viewers),
             ]),
             el('div', { className: 'gaming-featured-info' }, [
@@ -220,7 +221,7 @@ export function renderGamingView() {
                 el('h2', { style: 'font-size:22px;line-height:1.25;' }, featured.title),
                 el('p', { style: 'font-size:14px;opacity:0.86;' }, `${featured.streamer} · ${featured.description}`),
                 el('div', { style: 'display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;' }, [
-                    el('button', { type: 'button', id: 'watch-featured-stream-btn', className: 'btn btn-primary', onClick: () => openStreamModal(featured.id) }, [iconSvg('play', { size: 15, color: '#fff' }), t('watchLive', {}, locale)]),
+                    el('button', { type: 'button', id: 'watch-featured-stream-btn', className: 'btn btn-primary', onClick: () => openStreamModal(featured.id) }, [iconSvg('play', { size: 15, color: '#fff' }), featured.isLive ? t('watchLive', {}, locale) : 'Watch Now']),
                     el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => store.toggleFollowStreamer(featured.id) }, featured.following ? t('following', {}, locale) : t('follow', {}, locale)),
                 ]),
             ]),

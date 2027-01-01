@@ -112,7 +112,7 @@ test('mediaStore validates idb:// refs, decodes base64 data URLs, and collects r
         users: { u1: { avatar: 'idb://img-11111111', cover: 'idb://img-22222222' } },
         posts: [{ image: 'idb://img-33333333', images: ['idb://img-44444444'] }],
         stories: [{ slides: [{ image: 'idb://img-55555555' }] }],
-        threads: { t1: { messages: [{ image: 'idb://img-66666666', voice: { audioUrl: 'idb://voice-77777777' } }] } },
+        threads: { t1: { messages: [{ image: 'idb://img-66666666', voice: { audioUrl: 'idb://voice-77777777' }, offer: { image: 'idb://img-12345678' } }] } },
         marketplace: [{ image: 'idb://img-88888888' }],
         groups: [{ avatar: 'idb://img-99999999' }],
         videos: [{ thumbnail: 'idb://img-aaaaaaaa' }],
@@ -122,5 +122,5 @@ test('mediaStore validates idb:// refs, decodes base64 data URLs, and collects r
         pages: [{ avatar: 'idb://img-eeeeeeee' }],
         sponsored: [{ image: 'idb://img-ffffffff' }],
     });
-    assert.equal(refs.size, 15);
+    assert.equal(refs.size, 16);
 });

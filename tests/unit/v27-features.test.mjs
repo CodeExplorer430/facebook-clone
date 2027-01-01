@@ -171,3 +171,73 @@ test('v2.8.0 complete per-persona isolation: pages.following, gamingStreams.foll
     assert.equal(s.switchUser('user2').ok, true);
     assert.equal(s.getState().stories.find((st) => st.id === ownId).viewed, false, 'Appending slide must reset viewed state for other personas');
 });
+
+test('v2.9.0 hardening: __proto__ guard, non-owner delete isolation, deep import normalization, full persona scoping & offer sellerId check', () => {
+    const s = createStore(createMemoryStorage());
+
+    // 1. __proto__ keys in imported users/threads must not alter prototype chain
+    const rawBackup = JSON.parse(s.exportState());
+    const protoJson = JSON.stringify(rawBackup)
+        .replace('"users":{', '"users":{"__proto__":{"name":"Bad","pollutedUser":true},')
+        .replace('"threads":{', '"threads":{"__proto__":{"participants":["evil"]},');
+    assert.equal(s.importState(protoJson).ok, true);
+    assert.equal(s.getState().users.pollutedUser, undefined);
+    assert.equal(s.getState().threads.participants, undefined);
+
+    // 2. Non-owner deletePost & deleteListing must not wipe other users' savedItems or hiddenPostIds
+    const ownPost = s.createPost({ text: 'Owned by user1', bgPreset: 'bg-preset-blue' });
+    assert.equal(ownPost.ok, true);
+    // editPost adding an image clears bgPreset even when bgPreset is omitted
+    assert.equal(s.editPost(ownPost.post.id, { image: './images/posts/cookies.jpg' }).ok, true);
+    assert.equal(s.getState().posts.find((p) => p.id === ownPost.post.id).bgPreset, '');
+    s.toggleSave('post', ownPost.post.id);
+    const listing = s.getState().marketplace.find((m) => m.sellerId === 'user2');
+    s.toggleSave('marketplace', listing.id);
+    s.switchUser('user3');
+    s.deletePost(ownPost.post.id);
+    s.deleteListing(listing.id);
+    s.switchUser('user1');
+    assert.ok(s.getState().savedItems.some((i) => i.type === 'post' && i.refId === ownPost.post.id));
+    assert.ok(s.getState().savedItems.some((i) => i.type === 'marketplace' && i.refId === listing.id));
+
+    // 3. Complete persona isolation: hiddenPostIds, followedCreatorIds, recentSearches, activityLog, notifications, thread flags
+    s.hidePost('post-1');
+    s.addRecentSearch('Makati Coffee');
+    s.toggleMuteThread('user2');
+    s.switchUser('user2');
+    assert.equal(s.getState().hiddenPostIds.includes('post-1'), false);
+    assert.equal(s.getState().followedCreatorIds.includes('user2'), false);
+    assert.equal(s.getState().recentSearches.includes('Makati Coffee'), false);
+    assert.equal(s.getState().threads.user2.muted, false);
+    s.switchUser('user1');
+    assert.equal(s.getState().hiddenPostIds.includes('post-1'), true);
+    assert.equal(s.getState().threads.user2.muted, true);
+
+    // 4. Offer sellerId must match DM peer (reject third-party or self offer) and import drops invalid buyer/seller
+    const badSeller = s.sendMessage('user2', { text: 'Offer text', offer: { amount: 50, sellerId: 'user3', title: 'Mismatch' } });
+    assert.equal(badSeller.ok, true);
+    assert.equal(badSeller.message.offer, null);
+    const selfOffer = s.sendMessage('user2', { text: 'Self', offer: { amount: 50, sellerId: 'user1', title: 'Self' } });
+    assert.equal(selfOffer.message.offer, null);
+
+    const malformedOfferBackup = JSON.parse(s.exportState());
+    malformedOfferBackup.threads.user2.messages.push({
+        id: 'msg-bad-offer',
+        from: 'user1',
+        text: 'Bad',
+        offer: { amount: 40, sellerId: 'ghost', buyerId: 'user1', title: 'Ghost' },
+        createdAt: Date.now(),
+    });
+    assert.equal(s.importState(JSON.stringify(malformedOfferBackup)).ok, true);
+    assert.equal(s.getState().threads.user2.messages.find((m) => m.id === 'msg-bad-offer').offer, null);
+
+    // 5. Shallow imported posts/gamingStreams normalize safely without TypeError
+    const shallow = JSON.parse(s.exportState());
+    shallow.posts = [{ id: 'p-min', authorId: 'user1', text: 'Minimal' }];
+    shallow.gamingStreams = [{ id: 'g-min', title: 'Minimal Stream' }];
+    assert.equal(s.importState(JSON.stringify(shallow)).ok, true);
+    s.setReaction('p-min', 'like');
+    assert.equal(s.addComment('p-min', 'Works!').ok, true);
+    s.sendStreamChat('g-min', 'GG!');
+    assert.equal(s.getState().gamingStreams[0].chat.length, 1);
+});
