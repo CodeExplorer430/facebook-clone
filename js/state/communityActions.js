@@ -153,6 +153,7 @@ export function createCommunityActions(getState, commit) {
                 if (!Array.isArray(story.slides)) story.slides = [];
                 story.slides.push(...cleanSlides);
                 story.viewed = false;
+                story.viewedByUser = {};
                 story.updatedAt = Date.now();
                 pushActivity(s, `Added ${cleanSlides.length} ${cleanSlides.length === 1 ? 'slide' : 'slides'} to your story.`);
             });
@@ -309,6 +310,9 @@ export function createCommunityActions(getState, commit) {
                 const page = (s.pages || []).find((p) => p.id === pageId);
                 if (!page) return;
                 page.following = !page.following;
+                if (!page.followedByUser || typeof page.followedByUser !== 'object') page.followedByUser = {};
+                if (page.following) page.followedByUser[s.currentUserId] = true;
+                else delete page.followedByUser[s.currentUserId];
                 page.followersCount = Math.max(0, (page.followersCount || 0) + (page.following ? 1 : -1));
             });
         },
@@ -326,6 +330,7 @@ export function createCommunityActions(getState, commit) {
                     avatar: isSafeImageUrl(avatar) ? avatar.trim() : './images/sponsored/coffee-beans.jpg',
                     followersCount: 1,
                     following: true,
+                    followedByUser: { [s.currentUserId]: true },
                     owned: true,
                     ownerId: s.currentUserId,
                 });

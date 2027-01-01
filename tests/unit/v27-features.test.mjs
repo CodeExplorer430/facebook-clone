@@ -133,3 +133,41 @@ test('v2.7.0 per-persona savedItems & groups.joined isolation plus story slide a
     assert.equal(app2.totalSlides, 4);
     assert.equal(s.appendStorySlides(myStory.id, [{ mode: 'text', caption: 'Too many' }]).ok, false);
 });
+
+test('v2.8.0 complete per-persona isolation: pages.following, gamingStreams.following, and stories.viewed', () => {
+    const s = createStore(createMemoryStorage());
+    const pg0 = s.getState().pages[0];
+    const st0 = s.getState().gamingStreams[0];
+    const story0 = s.getState().stories[0];
+
+    if (!pg0.following) s.toggleFollowPage(pg0.id);
+    if (!st0.following) s.toggleFollowStreamer(st0.id);
+    s.markStoryViewed(story0.id);
+    assert.equal(s.getState().pages.find((p) => p.id === pg0.id).following, true);
+    assert.equal(s.getState().gamingStreams.find((g) => g.id === st0.id).following, true);
+    assert.equal(s.getState().stories.find((st) => st.id === story0.id).viewed, true);
+
+    // Persona B sees independent unfollowed / unviewed state
+    assert.equal(s.switchUser('user2').ok, true);
+    assert.equal(s.getState().pages.find((p) => p.id === pg0.id).following, false);
+    assert.equal(s.getState().gamingStreams.find((g) => g.id === st0.id).following, false);
+    assert.equal(s.getState().stories.find((st) => st.id === story0.id).viewed, false);
+    s.markStoryViewed(story0.id);
+    assert.equal(s.getState().stories.find((st) => st.id === story0.id).viewed, true);
+
+    // Persona A state restored; appending slide clears viewedByUser for all personas
+    assert.equal(s.switchUser('user1').ok, true);
+    assert.equal(s.getState().pages.find((p) => p.id === pg0.id).following, true);
+    assert.equal(s.getState().gamingStreams.find((g) => g.id === st0.id).following, true);
+    assert.equal(s.getState().stories.find((st) => st.id === story0.id).viewed, true);
+
+    s.addStory({ mode: 'text', caption: 'Owner slide 1' });
+    const ownId = s.getState().stories[0].id;
+    assert.equal(s.switchUser('user2').ok, true);
+    s.markStoryViewed(ownId);
+    assert.equal(s.getState().stories.find((st) => st.id === ownId).viewed, true);
+    assert.equal(s.switchUser('user1').ok, true);
+    assert.equal(s.appendStorySlides(ownId, [{ mode: 'text', caption: 'Slide 2' }]).ok, true);
+    assert.equal(s.switchUser('user2').ok, true);
+    assert.equal(s.getState().stories.find((st) => st.id === ownId).viewed, false, 'Appending slide must reset viewed state for other personas');
+});

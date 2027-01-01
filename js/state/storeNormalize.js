@@ -243,6 +243,23 @@ export function sanitizeImportedUrls(data) {
     return data;
 }
 
+function saveUserFlag(list, flagKey, mapKey, uid) {
+    for (const item of list || []) {
+        if (!isPlainObject(item)) continue;
+        if (!isPlainObject(item[mapKey])) item[mapKey] = {};
+        if (item[flagKey]) item[mapKey][uid] = true;
+        else delete item[mapKey][uid];
+    }
+}
+
+function syncUserFlag(list, flagKey, mapKey, uid, switched) {
+    for (const item of list || []) {
+        if (!isPlainObject(item)) continue;
+        if (isPlainObject(item[mapKey])) item[flagKey] = Boolean(item[mapKey][uid]);
+        else if (switched) item[flagKey] = false;
+    }
+}
+
 export function savePersonaSnapshot(s, uid) {
     if (!isPlainObject(s.blockedByUser)) s.blockedByUser = {};
     if (!isPlainObject(s.snoozedByUser)) s.snoozedByUser = {};
@@ -251,12 +268,10 @@ export function savePersonaSnapshot(s, uid) {
     s.blockedByUser[uid] = [...(s.blockedUserIds || [])].filter((id) => id !== uid);
     s.snoozedByUser[uid] = [...(s.snoozedAuthorIds || [])].filter((id) => id !== uid);
     s.savedByUser[uid] = [...(s.savedItems || [])];
-    for (const grp of s.groups || []) {
-        if (!isPlainObject(grp)) continue;
-        if (!isPlainObject(grp.joinedByUser)) grp.joinedByUser = {};
-        if (grp.joined) grp.joinedByUser[uid] = true;
-        else delete grp.joinedByUser[uid];
-    }
+    saveUserFlag(s.groups, 'joined', 'joinedByUser', uid);
+    saveUserFlag(s.pages, 'following', 'followedByUser', uid);
+    saveUserFlag(s.gamingStreams, 'following', 'followedByUser', uid);
+    saveUserFlag(s.stories, 'viewed', 'viewedByUser', uid);
     const mine = cleanFriendshipsMap(s.friendships, uid) || {};
     s.friendshipsByUser[uid] = mine;
     for (const [otherId, status] of Object.entries(mine)) {
@@ -353,12 +368,8 @@ export function syncPersonaFields(s, { switched = false } = {}) {
     } else if (switched) {
         s.savedItems = [];
     }
-    for (const grp of s.groups || []) {
-        if (!isPlainObject(grp)) continue;
-        if (isPlainObject(grp.joinedByUser)) {
-            grp.joined = Boolean(grp.joinedByUser[uid]);
-        } else if (switched) {
-            grp.joined = false;
-        }
-    }
+    syncUserFlag(s.groups, 'joined', 'joinedByUser', uid, switched);
+    syncUserFlag(s.pages, 'following', 'followedByUser', uid, switched);
+    syncUserFlag(s.gamingStreams, 'following', 'followedByUser', uid, switched);
+    syncUserFlag(s.stories, 'viewed', 'viewedByUser', uid, switched);
 }

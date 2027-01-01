@@ -131,7 +131,11 @@ export function createPlatformActions(getState, commit, meta = {}) {
         toggleFollowStreamer(streamId) {
             commit((s) => {
                 const stream = s.gamingStreams.find((item) => item.id === streamId);
-                if (stream) stream.following = !stream.following;
+                if (!stream) return;
+                stream.following = !stream.following;
+                if (!stream.followedByUser || typeof stream.followedByUser !== 'object') stream.followedByUser = {};
+                if (stream.following) stream.followedByUser[s.currentUserId] = true;
+                else delete stream.followedByUser[s.currentUserId];
             });
         },
 

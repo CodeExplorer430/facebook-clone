@@ -175,13 +175,21 @@ try {
 
     await page.reload({ waitUntil: 'networkidle' });
     assert.equal(await page.locator('.post-card .post-body').first().textContent(), xssPayload);
+    await page.waitForFunction(() => {
+        const img = document.querySelector('.post-card .post-media-img');
+        return img && img.complete && img.naturalWidth > 0;
+    });
 
     // 4. REAL LINEAR MOUSE GLIDE into 7-Reaction Dock (no force: true!)
     const likeBtn = page.locator('.post-card').first().locator('.post-action-item').first().locator('.post-action-btn');
-    await likeBtn.scrollIntoViewIfNeeded();
+    await likeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const likeBox = await likeBtn.boundingBox();
     await page.mouse.move(likeBox.x + likeBox.width / 2, likeBox.y + likeBox.height / 2);
     await page.locator('.post-card').first().locator('.reaction-dock.open').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => {
+        const dock = document.querySelector('.post-card .reaction-dock.open');
+        return dock && Number(getComputedStyle(dock).opacity) === 1;
+    });
     const loveChoice = page.locator('.post-card').first().locator('button[aria-label="React Love"]');
     const loveBox = await loveChoice.boundingBox();
     await page.mouse.move(loveBox.x + loveBox.width / 2, loveBox.y + loveBox.height / 2, { steps: 12 });

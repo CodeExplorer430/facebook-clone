@@ -1,6 +1,6 @@
 /**
  * Deterministic dev-only Playwright + ffmpeg showcase media generator.
- * Produces compressed v2.4.0 screenshots in docs/media/*.jpg and docs/media/demo.gif.
+ * Produces compressed v2.8.0 screenshots in docs/media/*.jpg and docs/media/demo.gif.
  */
 
 import fs from 'node:fs/promises';
@@ -87,10 +87,14 @@ try {
     await snap(page, 'watch-feed', { addToGif: true });
     await page.click('#watch-mini-player button[aria-label="Close mini-player"]');
 
-    // 7. Marketplace
+    // 7. Marketplace + send structured Marketplace Offer on mkt-2 (owned by Sarah = user2)
     await page.goto(`${base}/home.html#/marketplace`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.listing-card');
     await snap(page, 'marketplace', { addToGif: true });
+    await page.goto(`${base}/home.html#/marketplace/mkt-2`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.modal-dialog button:has-text("Make Offer")');
+    await page.click('.modal-dialog button:has-text("Make Offer")');
+    await page.waitForSelector('.chat-offer-chip');
 
     // 8. Gaming Stream Modal
     await page.goto(`${base}/home.html#/gaming`, { waitUntil: 'networkidle' });

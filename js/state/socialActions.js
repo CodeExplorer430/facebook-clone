@@ -334,7 +334,10 @@ export function createSocialActions(getState, commit) {
             if (!current || current.viewed) return;
             commit((s) => {
                 const story = s.stories.find((item) => item.id === storyId);
-                if (story) story.viewed = true;
+                if (!story) return;
+                story.viewed = true;
+                if (!story.viewedByUser || typeof story.viewedByUser !== 'object') story.viewedByUser = {};
+                story.viewedByUser[s.currentUserId] = true;
             });
         },
 

@@ -2,6 +2,12 @@
 
 All notable changes to the **Facebook Web UI Simulation** are documented in this file.
 
+## [2.8.0] — 2027-01-02
+
+### Added
+- **100% Per-Persona State Isolation (`storeNormalize.js`, `communityActions.js`, `platformActions.js`, `socialActions.js`):** Completed per-user isolation across the final three catalog flags — `pages[].followedByUser`, `gamingStreams[].followedByUser`, and `stories[].viewedByUser` (with `appendStorySlides()` clearing `viewedByUser` so all personas see newly appended slides unread), backward-compatible with `SCHEMA_VERSION = 7`.
+- **Refreshed `v2.8.0` Showcase Media (`scripts/capture-showcase.mjs`, `docs/media/`):** Regenerated `docs/media/demo.gif` and all 15 showcase screenshots featuring live Marketplace Offer cards in 3-pane Messenger alongside Dark Berry theme, Voice Note, Story Studio, Polls, Watch CC/PiP, and Mobile views; bumped `sw.js` to `fb-clone-v2.8.0` and verified `21/21` unit tests.
+
 ## [2.7.1] — 2027-01-01
 
 ### Fixed
