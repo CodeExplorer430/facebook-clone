@@ -162,7 +162,7 @@ export function renderHeader(routeName = currentRouteName) {
             }
             if (event.key === 'ArrowUp' && options.length) {
                 event.preventDefault();
-                activeOptionIdx = (activeOptionIdx - 1 + options.length) % options.length;
+                activeOptionIdx = activeOptionIdx <= 0 ? options.length - 1 : activeOptionIdx - 1;
                 syncActiveOption(options);
                 return;
             }

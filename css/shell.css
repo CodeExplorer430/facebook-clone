@@ -307,7 +307,7 @@ body.has-offline-banner .sidebar-sticky {
     top: calc(var(--header-height) + 12px);
     max-height: calc(100vh - var(--header-height) - 20px);
     overflow-y: auto;
-    padding-right: 4px;
+    padding: 4px;
 }
 
 .view-sidebar {

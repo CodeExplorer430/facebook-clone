@@ -87,4 +87,17 @@ export async function runV21Checks(page, baseUrl) {
     await page.fill('[data-focus-key="mkt-max-price"]', '0');
     assert.equal(await page.locator('.listing-card').count(), 0, 'Max=0 must exclude paid listings');
     await page.fill('[data-focus-key="mkt-max-price"]', '');
+
+    // 6. Global Search ArrowUp from initial state wraps cleanly to last option
+    await page.click('#global-search-input');
+    await page.fill('#global-search-input', 'a');
+    await page.waitForSelector('#global-search-listbox [role="option"]');
+    await page.keyboard.press('ArrowUp');
+    const lastSelected = await page.evaluate(() => {
+        const opts = Array.from(document.querySelectorAll('#global-search-listbox [role="option"]'));
+        return opts.length > 0 && opts[opts.length - 1].getAttribute('aria-selected') === 'true';
+    });
+    assert.equal(lastSelected, true, 'ArrowUp from initial search state must wrap to last option');
+    await page.fill('#global-search-input', '');
+    await page.keyboard.press('Escape');
 }

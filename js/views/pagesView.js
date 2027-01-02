@@ -132,7 +132,7 @@ export function renderPagesView(pageId = null) {
                     el('div', { style: 'min-width:0;' }, [
                         el('h3', { style: 'font-size:16px;' }, pg.name),
                         el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, pg.category),
-                        el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, `${pg.followersCount.toLocaleString()} followers`),
+                        el('div', { style: 'font-size:12.5px;color:var(--text-secondary);' }, `${Number(pg.followersCount || 0).toLocaleString()} followers`),
                     ]),
                 ]),
                 el('p', { style: 'font-size:13.5px;line-height:1.45;color:var(--text-secondary);flex:1;' }, pg.bio),

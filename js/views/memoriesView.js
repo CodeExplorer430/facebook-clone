@@ -44,7 +44,7 @@ export function renderMemoriesView() {
                 className: 'post-media-btn',
                 'aria-label': 'Open memory photo full size',
                 onClick: () => openLightbox(mem.image, mem.caption),
-            }, el('img', { src: mem.image, alt: mem.caption.slice(0, 80), className: 'post-media-img', loading: 'lazy', decoding: 'async' })),
+            }, el('img', { src: mem.image, alt: String(mem.caption || '').slice(0, 80), className: 'post-media-img', loading: 'lazy', decoding: 'async' })),
             el('div', { className: 'post-stats' }, [
                 el('span', {}, `${mem.reactionsCount} reactions`),
                 el('span', {}, `${mem.commentsCount} comments`),

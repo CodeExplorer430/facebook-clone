@@ -4,11 +4,11 @@
  */
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
-import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { isValidLocale } from '../utils/i18n.js';
 import { cleanFriendshipsMap, savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields } from './storePersona.js';
+import { sanitizeImportedUrls } from './storeSanitize.js';
 
-export { savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields };
+export { savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields, sanitizeImportedUrls };
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_SETTINGS_KEYS = new Set([
@@ -18,9 +18,20 @@ const ALLOWED_SETTINGS_KEYS = new Set([
     'reducedMotion',
     'emailNotifications',
 ]);
-const VALID_OFFER_STATUS = new Set(['pending', 'accepted', 'declined', 'countered']);
+const HEX_COLOR_RE = /^#[0-9a-f]{3,8}$/i;
 const VALID_REACTIONS = new Set(['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry']);
 const VALID_RSVP = new Set(['going', 'interested', 'none']);
+
+function cleanPalette(raw) {
+    if (!Array.isArray(raw) || raw.length < 3) return undefined;
+    const trio = raw.slice(0, 3);
+    if (!trio.every((c) => typeof c === 'string' && HEX_COLOR_RE.test(c.trim()))) return undefined;
+    return trio.map((c) => c.trim());
+}
+
+function safeUserId(id, userIdSet, fallback) {
+    return typeof id === 'string' && userIdSet.has(id) ? id : fallback;
+}
 
 function isPlainObject(val) {
     return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -113,7 +124,7 @@ function cleanEnumMap(raw, allowed) {
     return out;
 }
 
-function cleanPosts(rawPosts, fallback) {
+function cleanPosts(rawPosts, fallback, userIdSet, fallbackUid) {
     if (!Array.isArray(rawPosts)) return fallback;
     const out = [];
     for (const p of rawPosts) {
@@ -129,11 +140,13 @@ function cleanPosts(rawPosts, fallback) {
         const cleanComments = Array.isArray(p.comments)
             ? p.comments.filter(isPlainObject).map((c) => ({
                 ...c,
+                authorId: safeUserId(c.authorId, userIdSet, fallbackUid),
                 likes: Number.isFinite(Number(c.likes)) ? Math.max(0, Math.floor(Number(c.likes))) : 0,
                 likedByUsers: cleanBoolMap(c.likedByUsers),
                 replies: Array.isArray(c.replies)
                     ? c.replies.filter(isPlainObject).map((r) => ({
                         ...r,
+                        authorId: safeUserId(r.authorId, userIdSet, fallbackUid),
                         likes: Number.isFinite(Number(r.likes)) ? Math.max(0, Math.floor(Number(r.likes))) : 0,
                         likedByUsers: cleanBoolMap(r.likedByUsers),
                     }))
@@ -166,10 +179,11 @@ function cleanPosts(rawPosts, fallback) {
         }
         out.push({
             ...p,
+            authorId: safeUserId(p.authorId, userIdSet, fallbackUid),
             text: typeof p.text === 'string' ? p.text : '',
             image: typeof p.image === 'string' ? p.image : '',
             images: Array.isArray(p.images) ? p.images.filter((x) => typeof x === 'string') : [],
-            taggedUserIds: Array.isArray(p.taggedUserIds) ? p.taggedUserIds.filter((x) => typeof x === 'string') : [],
+            taggedUserIds: Array.isArray(p.taggedUserIds) ? p.taggedUserIds.filter((x) => typeof x === 'string' && userIdSet.has(x)) : [],
             reactions: cleanReactions,
             userReaction: typeof p.userReaction === 'string' && VALID_REACTIONS.has(p.userReaction) ? p.userReaction : null,
             userReactions: cleanEnumMap(p.userReactions, VALID_REACTIONS),
@@ -181,20 +195,23 @@ function cleanPosts(rawPosts, fallback) {
     return out;
 }
 
-function cleanGamingStreams(rawStreams, fallback) {
+function cleanGamingStreams(rawStreams, fallback, userIdSet) {
     if (!Array.isArray(rawStreams)) return fallback;
     return rawStreams.filter(isPlainObject).map((s) => ({
         ...s,
+        hostUserId: s.hostUserId !== undefined ? safeUserId(s.hostUserId, userIdSet, undefined) : undefined,
         title: typeof s.title === 'string' ? s.title : '', game: typeof s.game === 'string' ? s.game : '', streamer: typeof s.streamer === 'string' ? s.streamer : '',
+        palette: cleanPalette(s.palette),
         followedByUser: cleanBoolMap(s.followedByUser),
         chat: Array.isArray(s.chat) ? s.chat.filter(isPlainObject) : [],
     }));
 }
 
-function cleanStories(rawStories, fallback) {
+function cleanStories(rawStories, fallback, userIdSet, fallbackUid) {
     if (!Array.isArray(rawStories)) return fallback;
     return rawStories.filter(isPlainObject).map((st) => ({
         ...st,
+        authorId: safeUserId(st.authorId, userIdSet, fallbackUid),
         viewedByUser: cleanBoolMap(st.viewedByUser),
         slides: Array.isArray(st.slides) ? st.slides.filter(isPlainObject) : [],
         reactions: Array.isArray(st.reactions) ? st.reactions.filter(isPlainObject) : [],
@@ -210,7 +227,7 @@ export function normalizeState(candidate) {
     if (!isPlainObject(activeUser) || typeof activeUser.name !== 'string' || !activeUser.name.trim()) return null;
     if (!Array.isArray(candidate.posts)) return null;
 
-    const cleanUsers = {};
+    const cleanUsers = Object.create(null);
     for (const [uid, u] of Object.entries(candidate.users)) {
         if (UNSAFE_KEYS.has(uid) || !isPlainObject(u) || typeof u.name !== 'string') continue;
         cleanUsers[uid] = { ...u, id: uid, hobbies: Array.isArray(u.hobbies) ? u.hobbies.filter((h) => typeof h === 'string' && h.trim()).slice(0, 8) : undefined };
@@ -219,6 +236,7 @@ export function normalizeState(candidate) {
 
     const defaults = createSeedState();
     const cleanUserIdSet = new Set(Object.keys(cleanUsers));
+    const uid = candidate.currentUserId;
     const cleanThreads = {};
     if (isPlainObject(candidate.threads)) {
         for (const [tid, th] of Object.entries(candidate.threads)) {
@@ -234,7 +252,7 @@ export function normalizeState(candidate) {
                 seenBy: Array.isArray(th.seenBy) ? th.seenBy.filter((p) => typeof p === 'string' && !UNSAFE_KEYS.has(p) && cleanUserIdSet.has(p)) : [],
                 nicknames: cleanEnumMap(th.nicknames, null) || {},
                 messages: Array.isArray(th.messages)
-                    ? th.messages.filter(isPlainObject).map((m) => ({ ...m, text: typeof m.text === 'string' ? m.text : '', reactions: cleanEnumMap(m.reactions, null) || {} }))
+                    ? th.messages.filter(isPlainObject).map((m) => ({ ...m, from: safeUserId(m.from, cleanUserIdSet, uid), text: typeof m.text === 'string' ? m.text : '', reactions: cleanEnumMap(m.reactions, null) || {} }))
                     : [],
                 unread: Number.isFinite(Number(th.unread)) ? Math.max(0, Math.floor(Number(th.unread))) : 0,
                 ...(unreadByUser ? { unreadByUser } : { unreadByUser: undefined }),
@@ -255,7 +273,6 @@ export function normalizeState(candidate) {
     const cleanedActivityByUser = cleanObjArrayByUser(candidate.activityByUser, cleanUserIdSet);
     const cleanedNotifsByUser = cleanObjArrayByUser(candidate.notificationsByUser, cleanUserIdSet);
 
-    const uid = candidate.currentUserId;
     const activeThreads = Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads;
     const activeBlocked = cleanStringArray(candidate.blockedUserIds, []);
     const hasBlockedMap = cleanedBlockedByUser && Object.prototype.hasOwnProperty.call(cleanedBlockedByUser, uid);
@@ -276,7 +293,7 @@ export function normalizeState(candidate) {
         authenticated: typeof candidate.authenticated === 'boolean' ? candidate.authenticated : defaults.authenticated,
         currentUserId: candidate.currentUserId,
         users: cleanUsers,
-        posts: cleanPosts(candidate.posts, defaults.posts),
+        posts: cleanPosts(candidate.posts, defaults.posts, cleanUserIdSet, uid),
         theme: candidate.theme === 'dark' ? 'dark' : 'light',
         locale: isValidLocale(candidate.locale) ? candidate.locale : 'en',
         hiddenPostIds: cleanStringArray(candidate.hiddenPostIds, defaults.hiddenPostIds),
@@ -284,21 +301,21 @@ export function normalizeState(candidate) {
         minimizedChats: normMinChats,
         friendships: cleanedFriendships || defaults.friendships,
         ...(cleanedFriendshipsByUser ? { friendshipsByUser: cleanedFriendshipsByUser } : { friendshipsByUser: undefined }),
-        stories: cleanStories(candidate.stories, defaults.stories),
+        stories: cleanStories(candidate.stories, defaults.stories, cleanUserIdSet, uid),
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
-        groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, name: typeof g.name === 'string' ? g.name : '', joinedByUser: cleanBoolMap(g.joinedByUser) })),
-        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers), comments: Array.isArray(v.comments) ? v.comments.filter(isPlainObject) : [], captions: Array.isArray(v.captions) ? v.captions.filter(isPlainObject) : [], palette: Array.isArray(v.palette) && v.palette.length >= 3 ? v.palette.slice(0, 3).map(String) : undefined })),
-        notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
+        groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, name: typeof g.name === 'string' ? g.name : '', ownerId: g.ownerId !== undefined ? safeUserId(g.ownerId, cleanUserIdSet, undefined) : undefined, joinedByUser: cleanBoolMap(g.joinedByUser) })),
+        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, authorId: safeUserId(v.authorId, cleanUserIdSet, uid), title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers), comments: Array.isArray(v.comments) ? v.comments.filter(isPlainObject) : [], captions: Array.isArray(v.captions) ? v.captions.filter(isPlainObject) : [], palette: cleanPalette(v.palette) })),
+        notifications: cleanObjectArray(candidate.notifications, defaults.notifications).map((n) => ({ ...n, actorId: n.actorId !== undefined ? safeUserId(n.actorId, cleanUserIdSet, uid) : undefined })),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),
-        birthdays: cleanStringArray(candidate.birthdays, defaults.birthdays),
-        marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace).map((m) => ({ ...m, title: typeof m.title === 'string' ? m.title : '' })),
-        gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams),
+        birthdays: cleanStringArray(candidate.birthdays, defaults.birthdays).filter((id) => cleanUserIdSet.has(id)),
+        marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace).map((m) => ({ ...m, sellerId: safeUserId(m.sellerId, cleanUserIdSet, uid), title: typeof m.title === 'string' ? m.title : '' })),
+        gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams, cleanUserIdSet),
         threads: activeThreads,
-        events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, title: typeof e.title === 'string' ? e.title : '', rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
+        events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, hostId: e.hostId !== undefined ? safeUserId(e.hostId, cleanUserIdSet, uid) : undefined, title: typeof e.title === 'string' ? e.title : '', rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
         memories: cleanObjectArray(candidate.memories, defaults.memories),
-        pages: cleanObjectArray(candidate.pages, defaults.pages).map((p) => ({ ...p, followedByUser: cleanBoolMap(p.followedByUser) })),
+        pages: cleanObjectArray(candidate.pages, defaults.pages).map((p) => ({ ...p, ownerId: p.ownerId !== undefined ? safeUserId(p.ownerId, cleanUserIdSet, undefined) : undefined, followedByUser: cleanBoolMap(p.followedByUser) })),
         settings: cleanSettings(candidate.settings, defaults.settings),
         recentSearches: cleanStringArray(candidate.recentSearches, defaults.recentSearches),
         ...(cleanedSearchesByUser ? { recentSearchesByUser: cleanedSearchesByUser } : { recentSearchesByUser: undefined }),
@@ -312,88 +329,4 @@ export function normalizeState(candidate) {
         activityLog: cleanObjectArray(candidate.activityLog, defaults.activityLog),
         ...(cleanedActivityByUser ? { activityByUser: cleanedActivityByUser } : { activityByUser: undefined }),
     };
-}
-
-function clampNum(val, min, max, fallback) {
-    const n = Number(val);
-    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
-}
-
-function sanitizeUrlList(items, field, fallback) {
-    for (const item of items || []) {
-        if (!isPlainObject(item)) continue;
-        if (item[field] && !isSafeImageUrl(item[field])) item[field] = fallback;
-    }
-}
-
-export function sanitizeImportedUrls(data) {
-    for (const user of Object.values(data.users || {})) {
-        if (!isPlainObject(user)) continue;
-        if (user.avatar && !isSafeImageUrl(user.avatar)) user.avatar = './images/avatars/user1.jpg';
-        if (user.cover && !isSafeImageUrl(user.cover)) user.cover = './images/stories/story2.jpg';
-    }
-    for (const post of data.posts || []) {
-        if (!isPlainObject(post)) continue;
-        if (post.image && !isSafeImageUrl(post.image)) post.image = '';
-        if (Array.isArray(post.images)) post.images = post.images.filter(isSafeImageUrl).slice(0, 4);
-    }
-    for (const thread of Object.values(data.threads || {})) {
-        for (const msg of thread?.messages || []) {
-            if (msg?.image && !isSafeImageUrl(msg.image)) msg.image = '';
-            if (msg?.voice?.audioUrl && !isSafeAudioUrl(msg.voice.audioUrl)) delete msg.voice.audioUrl;
-            if (msg?.offer && !isPlainObject(msg.offer)) {
-                msg.offer = null;
-            } else if (isPlainObject(msg?.offer)) {
-                const o = msg.offer;
-                const parts = Array.isArray(thread.participants) ? thread.participants : [];
-                const hasSeller = typeof o.sellerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.sellerId);
-                const hasBuyer = typeof o.buyerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.buyerId);
-                if (thread.isGroup || !hasSeller || !hasBuyer || o.sellerId === o.buyerId || !parts.includes(o.sellerId) || !parts.includes(o.buyerId)) {
-                    msg.offer = null;
-                } else {
-                    o.listingId = typeof o.listingId === 'string' ? o.listingId.trim().slice(0, 60) : '';
-                    if (o.image && !isSafeImageUrl(o.image)) o.image = './images/marketplace/jacket.jpg';
-                    o.title = String(o.title || 'Marketplace Item').trim().slice(0, 80);
-                    o.askPrice = clampNum(o.askPrice, 0, 999999, 0);
-                    o.amount = clampNum(o.amount, 1, 999999, Math.max(1, o.askPrice));
-                    if (!VALID_OFFER_STATUS.has(o.status)) o.status = 'pending';
-                    if (o.proposedBy !== o.buyerId && o.proposedBy !== o.sellerId) o.proposedBy = o.buyerId;
-                }
-            }
-        }
-    }
-    for (const story of data.stories || []) {
-        for (const slide of story?.slides || []) {
-            if (slide?.image && !isSafeImageUrl(slide.image)) slide.image = './images/stories/story1.jpg';
-            if (Array.isArray(slide?.stickers)) {
-                slide.stickers = slide.stickers.slice(0, 6).map((st) => ({
-                    text: String(st?.text || '').trim().slice(0, 32),
-                    xPct: clampNum(st?.xPct, 8, 92, 50),
-                    yPct: clampNum(st?.yPct, 12, 86, 45),
-                })).filter((st) => st.text);
-            } else if (slide && slide.stickers !== undefined) slide.stickers = [];
-        }
-    }
-    sanitizeUrlList(data.marketplace, 'image', './images/marketplace/jacket.jpg');
-    sanitizeUrlList(data.groups, 'avatar', './images/posts/golden-wall.jpg');
-    sanitizeUrlList(data.videos, 'thumbnail', './images/watch/ramen.jpg');
-    sanitizeUrlList(data.gamingStreams, 'thumbnail', './images/gaming/esports-arena.jpg');
-    sanitizeUrlList(data.events, 'cover', './images/stories/story1.jpg');
-    sanitizeUrlList(data.memories, 'image', './images/stories/story2.jpg');
-    sanitizeUrlList(data.pages, 'avatar', './images/sponsored/coffee-beans.jpg');
-    sanitizeUrlList(data.sponsored, 'image', './images/sponsored/coffee-beans.jpg');
-    for (const notif of data.notifications || []) {
-        if (!isPlainObject(notif)) continue;
-        if (typeof notif.route !== 'string' || !notif.route.startsWith('#/')) notif.route = '#/feed';
-    }
-    if (isPlainObject(data.notificationsByUser)) {
-        for (const list of Object.values(data.notificationsByUser)) {
-            if (!Array.isArray(list)) continue;
-            for (const notif of list) {
-                if (!isPlainObject(notif)) continue;
-                if (typeof notif.route !== 'string' || !notif.route.startsWith('#/')) notif.route = '#/feed';
-            }
-        }
-    }
-    return data;
 }

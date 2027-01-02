@@ -288,7 +288,10 @@ export function renderMessagesView(threadParam = null) {
                     typingMessengerThreads.delete(activeThread.id);
                     const prevLen = store.getState().threads[activeThread.id]?.messages?.length ?? -1;
                     store.receiveSimulatedReply(activeThread.id, gen);
-                    if ((store.getState().threads[activeThread.id]?.messages?.length ?? -1) === prevLen) requestViewRender();
+                    const onMessages = typeof window !== 'undefined' && parseHash(window.location.hash).name === 'messages';
+                    if (gen === store.getResetGeneration() && onMessages && (store.getState().threads[activeThread.id]?.messages?.length ?? -1) === prevLen) {
+                        requestViewRender();
+                    }
                 }, 700);
                 activeReplyTimers.set(activeThread.id, timer);
                 return true;

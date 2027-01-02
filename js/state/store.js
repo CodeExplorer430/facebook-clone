@@ -146,7 +146,7 @@ export function createStore(storage = null) {
         getResetGeneration: () => resetGeneration,
     };
 
-    function applyImportedNormalized(normalized, { awaitPreload = false } = {}) {
+    function applyImportedNormalized(normalized, { awaitPreload = false, releaseRefs = null } = {}) {
         delete normalized.exportedAt;
         resetGeneration += 1;
         const appliedGen = resetGeneration;
@@ -155,6 +155,7 @@ export function createStore(storage = null) {
         state = sanitizeImportedUrls(normalized);
         syncPersonaFields(state);
         persist();
+        if (releaseRefs) releaseProtectedMediaRefs(releaseRefs);
         pruneMemoryCache(state);
         pruneUnusedMedia(state).catch(() => {});
         const preloadPromise = preloadMediaCache(state);
@@ -267,8 +268,7 @@ export function createStore(storage = null) {
                     pruneUnusedMedia(state).catch(() => {});
                     return { ok: false, error: 'Import cancelled by a newer state change.' };
                 }
-                releaseProtectedMediaRefs(createdRefs);
-                await applyImportedNormalized(normalized, { awaitPreload: true });
+                await applyImportedNormalized(normalized, { awaitPreload: true, releaseRefs: createdRefs });
                 return { ok: true };
             } finally {
                 releaseProtectedMediaRefs(createdRefs);

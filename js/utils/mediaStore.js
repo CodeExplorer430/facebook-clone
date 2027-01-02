@@ -15,9 +15,14 @@ const pendingHydrations = new Map();
 const protectedRefs = new Set();
 let dbPromise = null;
 let clearGen = 0;
+let mediaMutationGen = 0;
 
 export function releaseProtectedMediaRefs(refs) {
-    for (const ref of refs || []) protectedRefs.delete(ref);
+    let removed = false;
+    for (const ref of refs || []) {
+        if (protectedRefs.delete(ref)) removed = true;
+    }
+    if (removed) mediaMutationGen += 1;
 }
 
 export function isIdbMediaRef(url) {
@@ -90,6 +95,7 @@ function makeMediaKey(prefix = 'media') {
 
 export async function storeMediaBlob(blob, prefix = 'img') {
     if (!blob) return '';
+    mediaMutationGen += 1;
     const gen = clearGen;
     const db = await openDb();
     if (!db) {
@@ -207,9 +213,10 @@ export async function preloadMediaCache(state) {
 }
 
 export async function pruneUnusedMedia(state) {
-    const db = await openDb();
-    if (!db) return;
+    const startMut = mediaMutationGen;
     const keep = collectMediaRefs(state);
+    const db = await openDb();
+    if (!db || mediaMutationGen !== startMut) return;
     const allKeys = await new Promise((resolve) => {
         try {
             const tx = db.transaction(STORE_NAME, 'readonly');
@@ -220,6 +227,7 @@ export async function pruneUnusedMedia(state) {
             resolve([]);
         }
     });
+    if (mediaMutationGen !== startMut) return;
     const stale = allKeys.filter((k) => !keep.has(k) && !protectedRefs.has(k));
     if (!stale.length) return;
     await new Promise((resolve) => {
@@ -278,6 +286,7 @@ export function pruneMemoryCache(state) {
 
 export async function clearAllMedia() {
     clearGen += 1;
+    mediaMutationGen += 1;
     pendingHydrations.clear();
     protectedRefs.clear();
     for (const url of objectUrlCache.values()) {

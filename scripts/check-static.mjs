@@ -115,7 +115,7 @@ for (const file of files) {
         }
     }
 
-    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(ext) && file.rel !== 'images/og-preview.jpg') {
+    if (file.rel.startsWith('images/') && ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif'].includes(ext) && file.rel !== 'images/og-preview.jpg') {
         allImageAssets.push(`./${file.rel}`);
     }
 
@@ -134,7 +134,7 @@ for (const file of files) {
         for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {
             referencedAssets.add(match[1]);
         }
-        if (/['"`](?:\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b|(?:images|css|js)\/[^'"`]+|\.\.\/images\/)|(?:location\.href\s*=|fetch\s*\()\s*['"`]\//.test(content)) {
+        if (/['"`](?:\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b|(?:images|css|js)\/[^'"`]+|\.\.\/images\/|(?:home|index|404)\.html|sw\.js|manifest\.webmanifest)|(?:location\.(?:href\s*=|assign\s*\(|replace\s*\()|register\s*\(|fetch\s*\()\s*['"`]\//.test(content)) {
             errors.push(`${file.rel}: root-absolute or unprefixed local asset/page path forbidden (must be relative ./...)`);
         }
     }

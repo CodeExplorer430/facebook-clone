@@ -277,6 +277,8 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
     text-decoration: none;
 }
 
+.msg-offer-header:focus-visible { outline-offset: -2px; }
+
 .msg-offer-thumb {
     width: 56px;
     height: 56px;

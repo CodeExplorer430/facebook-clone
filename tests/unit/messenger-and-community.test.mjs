@@ -359,3 +359,28 @@ test('v2.9.8 closure: nested array normalization (hobbies/videos/stickers) & pol
     assert.equal(st.posts[0].poll.userVoteId, null);
     assert.deepEqual(st.posts[0].poll.votesByUser, { user2: 'a' });
 });
+
+test('v2.9.9 closure: null-proto users, prototype user-ref sanitization & strict hex palette validation', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.posts[0].authorId = '__proto__';
+    b.posts[0].taggedUserIds = ['user2', 'toString', 'ghost'];
+    b.stories[0].authorId = 'constructor';
+    b.threads.user2.messages[0].from = '__proto__';
+    b.birthdays = ['user2', '__proto__', 'valueOf'];
+    b.marketplace[0].sellerId = 'toString';
+    b.videos[0].palette = ['not-a-color', '#fff', '#000'];
+    b.gamingStreams[0].palette = { bad: true };
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.equal(Object.getPrototypeOf(st.users), null);
+    assert.equal(st.users['__proto__'], undefined);
+    assert.equal(st.posts[0].authorId, 'user1');
+    assert.deepEqual(st.posts[0].taggedUserIds, ['user2']);
+    assert.equal(st.stories[0].authorId, 'user1');
+    assert.equal(st.threads.user2.messages[0].from, 'user1');
+    assert.deepEqual(st.birthdays, ['user2']);
+    assert.equal(st.marketplace[0].sellerId, 'user1');
+    assert.equal(st.videos[0].palette, undefined);
+    assert.equal(st.gamingStreams[0].palette, undefined);
+});

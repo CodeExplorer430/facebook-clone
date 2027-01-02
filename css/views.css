@@ -169,6 +169,14 @@
     flex-direction: column;
 }
 
+.person-card > a {
+    display: block;
+}
+
+.person-card > a:focus-visible {
+    outline-offset: -2px;
+}
+
 .person-card-photo {
     width: 100%;
     aspect-ratio: 1 / 1;
