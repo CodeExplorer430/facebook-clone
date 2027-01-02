@@ -236,3 +236,38 @@ test('v2.9.4 closure: dock persona-sync dedup/cap, minimizeChat auth, deleted-li
     const refs = collectMediaRefs({ posts: [{ image: '  idb://img-12345678  ' }] });
     assert.equal(refs.has('idb://img-12345678'), true);
 });
+
+test('v2.9.5 closure: map-key id enforcement, participants/video/story cleanup, closeChat key resolve & moderation no-create', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.users.user2.id = 'wrong-uid';
+    b.threads.user2.id = 'wrong-tid';
+    b.threads.user2.participants = ['user1', 'user2', 'constructor', 'ghost-user'];
+    b.videos[0].likes = 'NaN';
+    b.videos[0].title = 12345;
+    b.stories[0].reactions = [null, { userId: 'user2', emoji: '👍' }];
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.equal(st.users.user2.id, 'user2');
+    assert.equal(st.threads.user2.id, 'user2');
+    assert.deepEqual(st.threads.user2.participants, ['user1', 'user2']);
+    assert.equal(st.videos[0].likes, 0);
+    assert.equal(st.videos[0].title, '');
+    assert.equal(st.stories[0].reactions.length, 1);
+    s.toggleWatchLike(st.videos[0].id);
+    assert.equal(Number.isFinite(s.getState().videos[0].likes), true);
+
+    // Non-user1 closeChat resolves user2__user3 thread key; moderation never creates empty DM threads
+    s.switchUser('user2');
+    s.openChat('user3');
+    assert.deepEqual(s.getState().openChats, ['user2__user3']);
+    s.closeChat('user3');
+    assert.deepEqual(s.getState().openChats, []);
+    const beforeCount = Object.keys(s.getState().threads).length;
+    s.setChatTheme('user6', 'berry');
+    s.setChatQuickEmoji('user6', '🔥');
+    s.setChatNickname('user6', 'user6', 'Ghost');
+    s.toggleMuteThread('user6');
+    s.toggleArchiveThread('user6');
+    assert.equal(Object.keys(s.getState().threads).length, beforeCount);
+});

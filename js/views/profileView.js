@@ -69,8 +69,10 @@ export function renderProfileView(targetUserId = null) {
     const relation = state.friendships[userId] || 'none';
     const friendsList = resolveFriendsForUser(userId, state);
 
+    const blocked = new Set(state.blockedUserIds || []);
+    const blockedGroupIds = new Set((state.groups || []).filter((g) => g.ownerId && blocked.has(g.ownerId)).map((g) => g.id));
     const userPosts = state.posts
-        .filter((p) => p.authorId === userId && !state.hiddenPostIds.includes(p.id))
+        .filter((p) => p.authorId === userId && !state.hiddenPostIds.includes(p.id) && !(p.groupId && blockedGroupIds.has(p.groupId)))
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
     const postImages = userPosts.flatMap((p) => (p.images?.length ? p.images : (p.image ? [p.image] : [])));

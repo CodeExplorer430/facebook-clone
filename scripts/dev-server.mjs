@@ -77,10 +77,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             const cleanSegments = reqPath.split('/').filter(Boolean);
             const blockedTop = new Set([
                 'scripts', 'tests', 'node_modules', 'specs', 'docs',
-                'package.json', 'package-lock.json', 'AGENTS.md', 'README.md',
-                'CHANGELOG.md', 'PLANS.md', 'SECURITY.md', 'CONTRIBUTING.md', 'LICENSE',
+                'package.json', 'package-lock.json', 'agents.md', 'readme.md',
+                'changelog.md', 'plans.md', 'security.md', 'contributing.md', 'license',
             ]);
-            if (cleanSegments.some((seg) => seg.startsWith('.')) || blockedTop.has(cleanSegments[0])) {
+            if (cleanSegments.some((seg) => seg.startsWith('.')) || blockedTop.has((cleanSegments[0] || '').toLowerCase())) {
                 res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
                 res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
                 return;

@@ -58,17 +58,22 @@ export function createMessengerComposer({
     }
 
     function onDocClick(event) {
-        if (emojiNode && !emojiNode.contains(event.target)) closeEmoji();
+        if (emojiNode && !emojiNode.contains(event.target) && !emojiBtnRef?.contains(event.target)) closeEmoji();
     }
 
     function onDocKey(event) {
-        if (event.key === 'Escape' && emojiNode && !document.querySelector('#modal-root [aria-modal="true"]')) {
+        if (
+            event.key === 'Escape'
+            && emojiNode
+            && !document.querySelector('#modal-root [aria-modal="true"]')
+            && !document.querySelector('#popover-root .popover-panel')
+        ) {
             event.stopImmediatePropagation();
             closeEmoji({ restoreFocus: true });
         }
     }
 
-    document.addEventListener('click', onDocClick);
+    document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onDocKey, true);
 
     if (replyTarget) {
@@ -317,7 +322,7 @@ export function createMessengerComposer({
         cleanup: () => {
             disposed = true;
             closeEmoji();
-            document.removeEventListener('click', onDocClick);
+            document.removeEventListener('click', onDocClick, true);
             document.removeEventListener('keydown', onDocKey, true);
             if (recording) stopRecording(false);
             else {

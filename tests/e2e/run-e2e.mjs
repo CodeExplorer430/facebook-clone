@@ -336,11 +336,10 @@ try {
     await page.goto(`${baseUrl}/home.html#/search/ramen`, { waitUntil: 'networkidle' });
     const searchBody = await page.locator('#app-main').textContent();
     assert.ok(!searchBody.includes('undefined') && !searchBody.includes('views views'), 'Search video results must render cleanly');
-    const searchVideoThumbOk = await page.evaluate(() => {
+    await page.waitForFunction(() => {
         const imgs = Array.from(document.querySelectorAll('#app-main img'));
         return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
-    });
-    assert.equal(searchVideoThumbOk, true, 'Search result thumbnails must load cleanly');
+    }, { timeout: 5000 });
 
     for (const [route, heading] of [
         ['#/profile', 'John Doe'],

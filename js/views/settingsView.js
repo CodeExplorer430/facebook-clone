@@ -14,6 +14,7 @@ let settingsTab = 'general';
 let lastResetGen = -1;
 
 function renderToggleRow(label, sub, checked, onChange) {
+    const key = `setting-toggle-${String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     return el('div', { className: 'setting-toggle-row' }, [
         el('div', {}, [
             el('div', { style: 'font-weight:600;font-size:15px;' }, label),
@@ -21,6 +22,7 @@ function renderToggleRow(label, sub, checked, onChange) {
         ]),
         el('input', {
             type: 'checkbox',
+            dataset: { focusKey: key },
             checked,
             'aria-label': label,
             style: 'width:18px;height:18px;cursor:pointer;',

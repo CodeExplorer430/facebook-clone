@@ -117,7 +117,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
         setChatTheme(threadId, themeKey) {
             if (!CHAT_THEMES.some((t) => t.key === themeKey)) return;
             commit((s) => {
-                const thread = ensureAuthorizedThread(s, threadId);
+                const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (thread) thread.theme = themeKey;
             });
         },
@@ -125,14 +125,14 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
         setChatQuickEmoji(threadId, emoji) {
             const clean = Array.from(String(emoji || '👍').trim()).slice(0, 4).join('').slice(0, 12);
             commit((s) => {
-                const thread = ensureAuthorizedThread(s, threadId);
+                const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (thread) thread.quickEmoji = clean || '👍';
             });
         },
 
         setChatNickname(threadId, userId, nickname) {
             commit((s) => {
-                const thread = ensureAuthorizedThread(s, threadId);
+                const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (!thread || !isThreadParticipant(thread, userId)) return;
                 if (!thread.nicknames || typeof thread.nicknames !== 'object' || Array.isArray(thread.nicknames)) thread.nicknames = {};
                 const clean = String(nickname || '').trim().slice(0, 32);
@@ -143,7 +143,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
 
         toggleMuteThread(threadId) {
             commit((s) => {
-                const thread = ensureAuthorizedThread(s, threadId);
+                const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (thread) {
                     thread.muted = !thread.muted;
                     if (!thread.mutedByUser || typeof thread.mutedByUser !== 'object' || Array.isArray(thread.mutedByUser)) thread.mutedByUser = {};
@@ -154,7 +154,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
 
         toggleArchiveThread(threadId) {
             commit((s) => {
-                const thread = ensureAuthorizedThread(s, threadId);
+                const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (!thread) return;
                 thread.archived = !thread.archived;
                 if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object' || Array.isArray(thread.archivedByUser)) thread.archivedByUser = {};

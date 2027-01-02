@@ -289,5 +289,5 @@ export function bindHeaderGlobalDismiss() {
             inp?.setAttribute('aria-expanded', 'false');
             inp?.removeAttribute('aria-activedescendant');
         }
-    });
+    }, true);
 }

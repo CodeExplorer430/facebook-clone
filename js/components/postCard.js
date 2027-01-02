@@ -30,7 +30,7 @@ function ensureGlobalMenuDismiss() {
     document.addEventListener('click', (event) => {
         if (!event.target?.closest?.('.post-menu-wrap')) closeAllPostMenus();
         if (!event.target?.closest?.('.post-action-item')) closeAllReactionDocks();
-    });
+    }, true);
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             closeAllPostMenus();

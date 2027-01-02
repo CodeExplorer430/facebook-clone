@@ -137,9 +137,13 @@ export function createImageUploader({
             showError('Enter a valid https:// or relative ./images/ image URL.');
             return;
         }
+        if (multiple && values.length >= maxFiles) {
+            showError(`Maximum of ${maxFiles} photos reached.`);
+            return;
+        }
         clearError();
         if (multiple) {
-            if (values.length < maxFiles) values.push(val);
+            values.push(val);
         } else {
             values = [val];
         }
@@ -194,6 +198,12 @@ export function createImageUploader({
 
     function renderStage() {
         clear(stage);
+        const atLimit = multiple && values.length >= maxFiles;
+        fallbackRow.classList.toggle('hidden', atLimit);
+        if (atLimit) {
+            showUrlFallback = false;
+            urlWrap.classList.add('hidden');
+        }
         if (values.length && !multiple) {
             stage.appendChild(el('div', { className: 'upload-preview-wrap' }, [
                 el('img', { src: values[0], alt: 'Uploaded photo preview', className: 'upload-preview-img' }),

@@ -59,7 +59,12 @@ export function startRouter(onRoute) {
     let lastRouteName = null;
 
     function handle() {
-        const route = parseHash(window.location.hash);
+        const rawHash = window.location.hash || '';
+        if (lastRouteName !== null && rawHash.startsWith('#') && !rawHash.startsWith('#/')) {
+            const targetId = rawHash.slice(1);
+            if (targetId && typeof document !== 'undefined' && document.getElementById(targetId)) return;
+        }
+        const route = parseHash(rawHash);
         const stayingInMessages = lastRouteName === 'messages' && route.name === 'messages';
         lastRouteName = route.name;
         onRoute(route);

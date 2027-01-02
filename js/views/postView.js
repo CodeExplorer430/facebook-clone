@@ -13,8 +13,14 @@ export function renderPostView(postId = null) {
     const locale = state.locale || 'en';
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
+    const blockedGroupIds = new Set((state.groups || []).filter((g) => g.ownerId && blocked.has(g.ownerId)).map((g) => g.id));
     const rawPost = postId ? state.posts.find((p) => p.id === postId) : null;
-    const post = rawPost && !blocked.has(rawPost.authorId) && !snoozed.has(rawPost.authorId) ? rawPost : null;
+    const post = rawPost
+        && !state.hiddenPostIds.includes(rawPost.id)
+        && !blocked.has(rawPost.authorId)
+        && !snoozed.has(rawPost.authorId)
+        && !(rawPost.groupId && blockedGroupIds.has(rawPost.groupId))
+        ? rawPost : null;
 
     return el('div', { className: 'view-content', style: 'max-width:680px;margin:20px auto;' }, [
         el('div', { style: 'margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;' }, [

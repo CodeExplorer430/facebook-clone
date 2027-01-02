@@ -336,4 +336,34 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
         const mod = await import('./js/state/store.js');
         mod.store.switchUser('user1');
     });
+
+    // v2.9.5: Skip link preserves non-feed route; Messenger Unread tab does not cascade-mark read; Hidden post hidden on permalink
+    await page.goto(`${baseUrl}/home.html#/settings`, { waitUntil: 'networkidle' });
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
+    assert.ok(page.url().includes('#/settings'), 'Skip link must not navigate away from #/settings');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'app-main', 'Skip link must focus #app-main');
+
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.markThreadUnread('user2');
+        mod.store.markThreadUnread('user3');
+    });
+    await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
+    await page.locator('.messenger-left-top .feed-filter-pills button:has-text("Unread")').click();
+    await page.waitForTimeout(150);
+    const unreadRows = await page.locator('.messenger-thread-list button').count();
+    assert.ok(unreadRows >= 1, 'Messenger Unread tab must not cascade-clear all unread threads');
+    await page.locator('.messenger-left-top .feed-filter-pills button:has-text("Inbox")').click();
+
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.hidePost('post-1');
+    });
+    await page.goto(`${baseUrl}/home.html#/post/post-1`, { waitUntil: 'networkidle' });
+    assert.ok((await page.locator('#app-main').textContent()).includes('Post not found'), 'Hidden post permalink must render Post not found');
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.unhidePost('post-1');
+    });
 }

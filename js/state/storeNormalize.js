@@ -195,6 +195,7 @@ function cleanStories(rawStories, fallback) {
         ...st,
         viewedByUser: cleanBoolMap(st.viewedByUser),
         slides: Array.isArray(st.slides) ? st.slides.filter(isPlainObject) : [],
+        reactions: Array.isArray(st.reactions) ? st.reactions.filter(isPlainObject) : [],
     }));
 }
 
@@ -211,7 +212,7 @@ export function normalizeState(candidate) {
     for (const [uid, u] of Object.entries(candidate.users)) {
         if (UNSAFE_KEYS.has(uid)) continue;
         if (isPlainObject(u) && typeof u.name === 'string') {
-            cleanUsers[uid] = { ...u, id: typeof u.id === 'string' ? u.id : uid };
+            cleanUsers[uid] = { ...u, id: uid };
         }
     }
     if (!Object.prototype.hasOwnProperty.call(cleanUsers, candidate.currentUserId)) return null;
@@ -227,8 +228,8 @@ export function normalizeState(candidate) {
             const archivedByUser = cleanScalarByUser(th.archivedByUser, cleanUserIdSet, Boolean);
             cleanThreads[tid] = {
                 ...th,
-                id: typeof th.id === 'string' ? th.id : tid,
-                participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string') : [],
+                id: tid,
+                participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string' && !UNSAFE_KEYS.has(p) && cleanUserIdSet.has(p)) : [],
                 nicknames: cleanEnumMap(th.nicknames, null) || {},
                 messages: Array.isArray(th.messages)
                     ? th.messages.filter(isPlainObject).map((m) => ({ ...m, reactions: cleanEnumMap(m.reactions, null) || {} }))
@@ -285,7 +286,7 @@ export function normalizeState(candidate) {
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
         groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, joinedByUser: cleanBoolMap(g.joinedByUser) })),
-        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, likedByUsers: cleanBoolMap(v.likedByUsers) })),
+        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers) })),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),

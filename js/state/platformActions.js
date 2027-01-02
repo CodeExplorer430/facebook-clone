@@ -96,7 +96,7 @@ export function createPlatformActions(getState, commit, meta = {}) {
                 vid.likedByMe = !vid.likedByMe;
                 if (vid.likedByMe) vid.likedByUsers[s.currentUserId] = true;
                 else delete vid.likedByUsers[s.currentUserId];
-                vid.likes = Math.max(0, vid.likes + (vid.likedByMe ? 1 : -1));
+                vid.likes = Math.max(0, (Number(vid.likes) || 0) + (vid.likedByMe ? 1 : -1));
             });
         },
 

@@ -16,9 +16,10 @@ let lastResetGen = -1;
 function resolveSaved(item, state) {
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
+    const blockedGroupIds = new Set((state.groups || []).filter((g) => g.ownerId && blocked.has(g.ownerId)).map((g) => g.id));
     if (item.type === 'post') {
         const post = state.posts.find((p) => p.id === item.refId);
-        if (!post || state.hiddenPostIds.includes(post.id) || blocked.has(post.authorId) || snoozed.has(post.authorId)) return null;
+        if (!post || state.hiddenPostIds.includes(post.id) || blocked.has(post.authorId) || snoozed.has(post.authorId) || (post.groupId && blockedGroupIds.has(post.groupId))) return null;
         const author = state.users[post.authorId];
         return {
             title: post.text.slice(0, 90) || 'Saved Post',

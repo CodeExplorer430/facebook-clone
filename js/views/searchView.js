@@ -47,10 +47,12 @@ export function renderSearchView(queryParam = '') {
 
     const matches = (str) => !q || String(str || '').toLowerCase().includes(q);
     const people = Object.values(state.users).filter((u) => !blocked.has(u.id) && (matches(u.name) || matches(u.work) || matches(u.location)));
+    const blockedGroupIds = new Set((state.groups || []).filter((g) => g.ownerId && blocked.has(g.ownerId)).map((g) => g.id));
     const posts = state.posts.filter((p) => (
         !state.hiddenPostIds.includes(p.id)
         && !blocked.has(p.authorId)
         && !snoozed.has(p.authorId)
+        && !(p.groupId && blockedGroupIds.has(p.groupId))
         && (matches(p.text) || matches(state.users[p.authorId]?.name))
     ));
     const groups = state.groups.filter((g) => !blocked.has(g.ownerId) && (matches(g.name) || matches(g.description) || matches(g.category)));

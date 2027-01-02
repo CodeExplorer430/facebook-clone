@@ -304,6 +304,18 @@ async function init() {
         }
     });
 
+    const skipLink = document.querySelector('.skip-link');
+    if (skipLink) {
+        skipLink.addEventListener('click', (event) => {
+            event.preventDefault();
+            const mainEl = document.getElementById('app-main');
+            if (mainEl) {
+                mainEl.focus();
+                mainEl.scrollIntoView?.({ block: 'start' });
+            }
+        });
+    }
+
     startRouter((route) => {
         currentRoute = route;
         focusedPostIdx = -1;

@@ -277,7 +277,7 @@
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     gap: 4px;
-    z-index: var(--z-popover);
+    z-index: 40;
 }
 
 .emoji-cell {

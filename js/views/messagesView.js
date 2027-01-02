@@ -138,7 +138,7 @@ export function renderMessagesView(threadParam = null) {
     });
 
     const requestedThread = threadParam && allThreads.find((th) => th.id === threadParam);
-    const activeThread = requestedThread || filteredThreads[0] || null;
+    const activeThread = requestedThread || (listFilter === 'unread' ? null : filteredThreads[0]) || null;
     const activeId = activeThread?.id || null;
     if (activeId !== lastThreadId) {
         if (lastThreadId) manualUnreadThreads.delete(lastThreadId);

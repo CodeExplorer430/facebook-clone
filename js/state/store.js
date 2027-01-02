@@ -149,6 +149,7 @@ export function createStore(storage = null) {
     function applyImportedNormalized(normalized, { awaitPreload = false } = {}) {
         delete normalized.exportedAt;
         resetGeneration += 1;
+        const appliedGen = resetGeneration;
         activeMessengerThreadId = null;
         clearDraftStorage();
         state = sanitizeImportedUrls(normalized);
@@ -158,9 +159,9 @@ export function createStore(storage = null) {
         pruneUnusedMedia(state).catch(() => {});
         const preloadPromise = preloadMediaCache(state);
         if (awaitPreload) {
-            return preloadPromise.catch(() => {}).then(() => { notify(); });
+            return preloadPromise.catch(() => {}).then(() => { if (resetGeneration === appliedGen) notify(); });
         }
-        preloadPromise.catch(() => {}).then(() => notify());
+        preloadPromise.catch(() => {}).then(() => { if (resetGeneration === appliedGen) notify(); });
         return undefined;
     }
 
@@ -257,7 +258,12 @@ export function createStore(storage = null) {
             if (!normalized) {
                 return { ok: false, error: `Incompatible or corrupt backup (expected schema v${SCHEMA_VERSION}).` };
             }
+            const startGen = resetGeneration;
             await importOffloadMedia(normalized);
+            if (resetGeneration !== startGen) {
+                pruneUnusedMedia(state).catch(() => {});
+                return { ok: false, error: 'Import cancelled by a newer state change.' };
+            }
             await applyImportedNormalized(normalized, { awaitPreload: true });
             return { ok: true };
         },

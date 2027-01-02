@@ -181,8 +181,9 @@ export function createMessengerActions(getState, commit, meta = {}) {
 
         closeChat(threadId) {
             commit((s) => {
-                s.openChats = s.openChats.filter((id) => id !== threadId);
-                s.minimizedChats = s.minimizedChats.filter((id) => id !== threadId);
+                const key = resolveThreadKey(s, threadId);
+                s.openChats = s.openChats.filter((id) => id !== threadId && id !== key);
+                s.minimizedChats = s.minimizedChats.filter((id) => id !== threadId && id !== key);
             });
         },
 
