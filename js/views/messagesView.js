@@ -55,9 +55,8 @@ function syncResetGeneration() {
 function resolveThreadDisplay(thread, state) {
     if (thread.isGroup) {
         const blocked = new Set(state.blockedUserIds || []);
-        const firstOther = thread.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
-            || thread.participants.find((id) => id !== state.currentUserId);
-        const avatar = state.users[firstOther]?.avatar || './images/avatars/user2.jpg';
+        const firstOther = thread.participants.find((id) => id !== state.currentUserId && !blocked.has(id));
+        const avatar = (firstOther && state.users[firstOther]?.avatar) || state.users[state.currentUserId]?.avatar || './images/avatars/user1.jpg';
         return { id: thread.id, name: thread.name || 'Group Chat', avatar, online: true };
     }
     const otherId = getThreadPeerId(thread, state.currentUserId);

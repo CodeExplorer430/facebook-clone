@@ -267,6 +267,7 @@ export function createStore(storage = null) {
                     pruneUnusedMedia(state).catch(() => {});
                     return { ok: false, error: 'Import cancelled by a newer state change.' };
                 }
+                releaseProtectedMediaRefs(createdRefs);
                 await applyImportedNormalized(normalized, { awaitPreload: true });
                 return { ok: true };
             } finally {

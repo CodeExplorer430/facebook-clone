@@ -272,9 +272,8 @@ export function renderFeedView() {
             el('div', { className: 'divider' }),
             el('div', { className: 'side-heading' }, 'Group conversations'),
             ...groupChats.map((gc) => {
-                const firstOtherId = gc.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
-                    || gc.participants.find((id) => id !== state.currentUserId);
-                const firstOther = state.users[firstOtherId];
+                const firstOtherId = gc.participants.find((id) => id !== state.currentUserId && !blocked.has(id));
+                const firstOther = firstOtherId ? state.users[firstOtherId] : null;
                 return el('button', {
                     type: 'button',
                     className: 'side-item',

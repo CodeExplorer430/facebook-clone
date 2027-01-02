@@ -286,7 +286,7 @@ try {
     await page.waitForSelector('.messenger-composer-bar button[aria-label="Stop and send voice note"]');
     await page.waitForTimeout(200);
     await page.click('.messenger-composer-bar button[aria-label="Stop and send voice note"]');
-    assert.ok(await page.locator('.msg-voice-pill').count() >= 1);
+    await page.locator('.msg-voice-pill').first().waitFor({ state: 'visible' });
     await capture(page, '08-messenger-desktop');
     // Open & close Voice/Video Call modal cleanly (graceful fallback, 0 errors)
     await page.click('#messenger-video-call-btn');

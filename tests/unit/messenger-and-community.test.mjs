@@ -334,3 +334,28 @@ test('v2.9.7 closure: offer participant/group/counter checks, cleanReactions enu
     const otherMember = s.getState().threads['gchat-crew'].participants.find((id) => id !== 'user1' && id !== s.getState().threads['gchat-crew'].messages.at(-1).from);
     if (otherMember) assert.ok((s.getState().threads['gchat-crew'].unreadByUser[otherMember] || 0) >= 1);
 });
+
+test('v2.9.8 closure: nested array normalization (hobbies/videos/stickers) & poll vote option validation', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.users.user1.hobbies = 'not-an-array';
+    b.videos[0].comments = 'bad';
+    b.videos[0].captions = 42;
+    b.videos[0].palette = 'bad';
+    b.stories[0].slides[0].stickers = { bad: true };
+    b.posts[0].poll = {
+        question: 'Pick one',
+        options: [{ id: 'a', text: 'A', votes: 1 }, { id: 'b', text: 'B', votes: 0 }],
+        userVoteId: 'nonexistent-opt',
+        votesByUser: { user1: 'nonexistent-opt', user2: 'a' },
+    };
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.equal(st.users.user1.hobbies, undefined);
+    assert.deepEqual(st.videos[0].comments, []);
+    assert.deepEqual(st.videos[0].captions, []);
+    assert.equal(st.videos[0].palette, undefined);
+    assert.deepEqual(st.stories[0].slides[0].stickers, []);
+    assert.equal(st.posts[0].poll.userVoteId, null);
+    assert.deepEqual(st.posts[0].poll.votesByUser, { user2: 'a' });
+});

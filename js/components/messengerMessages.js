@@ -200,7 +200,7 @@ export function renderMessageList({ thread, peer, state, searchQ, onReply, resol
 
         const contentNodes = [];
         if (quoted && !msg.unsent) {
-            contentNodes.push(el('div', { className: 'msg-quote-ref' }, `↩ ${quoted.text || 'Attachment'}`));
+            contentNodes.push(el('div', { className: 'msg-quote-ref' }, `↩ ${quoted.unsent ? 'Unsent message' : (quoted.text || 'Attachment')}`));
         }
         if (msg.unsent) {
             contentNodes.push(el('div', { className: 'msg-bubble unsent' }, isOut ? 'You unsent a message' : `${sender.name.split(' ')[0]} unsent a message`));

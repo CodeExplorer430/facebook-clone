@@ -60,8 +60,8 @@ for (const file of files) {
         if (/autocomplete\s*=\s*["']?(?:username|current-password|new-password)["']?/i.test(content)) {
             errors.push(`${file.rel}: browser credential autofill attributes forbidden in demo shell`);
         }
-        if (/\b(?:href|src|poster|data|action)\s*=\s*["']?\/(?!\/)/i.test(content)) {
-            errors.push(`${file.rel}: root-absolute path breaks GitHub Pages subpath hosting`);
+        if (/\b(?:href|src|srcset|poster|data|action)\s*=\s*["']?(?:\/(?!\/)|(?:images|css|js)\/|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)/i.test(content)) {
+            errors.push(`${file.rel}: root-absolute or unprefixed local path breaks GitHub Pages subpath hosting (must use ./...)`);
         }
         for (const match of content.matchAll(/(?:href|src)\s*=\s*["'](\.\/[^"'#?]+)["']/g)) {
             referencedAssets.add(match[1]);
@@ -134,8 +134,8 @@ for (const file of files) {
         for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {
             referencedAssets.add(match[1]);
         }
-        if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b|(?:location\.href\s*=|fetch\s*\()\s*['"`]\/|['"`]\.\.\/images\//.test(content)) {
-            errors.push(`${file.rel}: root-absolute asset/page path forbidden (must be relative ./...)`);
+        if (/['"`](?:\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b|(?:images|css|js)\/[^'"`]+|\.\.\/images\/)|(?:location\.href\s*=|fetch\s*\()\s*['"`]\//.test(content)) {
+            errors.push(`${file.rel}: root-absolute or unprefixed local asset/page path forbidden (must be relative ./...)`);
         }
     }
 

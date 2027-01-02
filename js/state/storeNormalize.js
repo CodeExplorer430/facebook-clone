@@ -152,12 +152,13 @@ function cleanPosts(rawPosts, fallback) {
                         votes: Number.isFinite(Number(o.votes)) ? Math.max(0, Math.floor(Number(o.votes))) : 0,
                     }))
                 : [];
+            const validOptIds = new Set(opts.map((o) => o.id));
             cleanPoll = opts.length >= 2
                 ? {
                     question: typeof p.poll.question === 'string' && p.poll.question.trim() ? p.poll.question.trim().slice(0, 120) : 'Quick Poll',
                     options: opts,
-                    userVoteId: typeof p.poll.userVoteId === 'string' ? p.poll.userVoteId : null,
-                    votesByUser: cleanEnumMap(p.poll.votesByUser, null),
+                    userVoteId: typeof p.poll.userVoteId === 'string' && validOptIds.has(p.poll.userVoteId) ? p.poll.userVoteId : null,
+                    votesByUser: cleanEnumMap(p.poll.votesByUser, validOptIds),
                 }
                 : null;
         } else if (p.poll === null) {
@@ -211,10 +212,8 @@ export function normalizeState(candidate) {
 
     const cleanUsers = {};
     for (const [uid, u] of Object.entries(candidate.users)) {
-        if (UNSAFE_KEYS.has(uid)) continue;
-        if (isPlainObject(u) && typeof u.name === 'string') {
-            cleanUsers[uid] = { ...u, id: uid };
-        }
+        if (UNSAFE_KEYS.has(uid) || !isPlainObject(u) || typeof u.name !== 'string') continue;
+        cleanUsers[uid] = { ...u, id: uid, hobbies: Array.isArray(u.hobbies) ? u.hobbies.filter((h) => typeof h === 'string' && h.trim()).slice(0, 8) : undefined };
     }
     if (!Object.prototype.hasOwnProperty.call(cleanUsers, candidate.currentUserId)) return null;
 
@@ -289,7 +288,7 @@ export function normalizeState(candidate) {
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
         groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, name: typeof g.name === 'string' ? g.name : '', joinedByUser: cleanBoolMap(g.joinedByUser) })),
-        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers) })),
+        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers), comments: Array.isArray(v.comments) ? v.comments.filter(isPlainObject) : [], captions: Array.isArray(v.captions) ? v.captions.filter(isPlainObject) : [], palette: Array.isArray(v.palette) && v.palette.length >= 3 ? v.palette.slice(0, 3).map(String) : undefined })),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),
@@ -372,7 +371,7 @@ export function sanitizeImportedUrls(data) {
                     xPct: clampNum(st?.xPct, 8, 92, 50),
                     yPct: clampNum(st?.yPct, 12, 86, 45),
                 })).filter((st) => st.text);
-            }
+            } else if (slide && slide.stickers !== undefined) slide.stickers = [];
         }
     }
     sanitizeUrlList(data.marketplace, 'image', './images/marketplace/jacket.jpg');

@@ -73,7 +73,7 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
         ]) : null,
         el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;' }, [
             avatarEl(peer, { size: 'lg', showOnline: showActive && !thread.isGroup && !isBlocked && peer.online }),
-            el('h2', { style: 'font-size:17px;' }, thread.isGroup ? thread.name : peer.name),
+            el('h2', { style: 'font-size:17px;' }, thread.isGroup ? (thread.name || 'Group Chat') : peer.name),
             el('span', { className: 'search-result-meta' }, thread.isGroup
                 ? `${thread.participants.length} members`
                 : (showActive && !isBlocked && peer.online ? 'Active now' : 'Offline')),
@@ -223,10 +223,10 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
                 className: 'btn btn-secondary btn-block',
                 onClick: () => confirmDialog({
                     title: 'Leave Group Chat?',
-                    message: `Leave "${thread.name}" and remove it from your inbox?`,
+                    message: `Leave "${thread.name || 'Group Chat'}" and remove it from your inbox?`,
                     confirmLabel: 'Leave Group',
                     danger: true,
-                    onConfirm: () => { store.leaveGroupChat(thread.id); showToast(`Left "${thread.name}".`); },
+                    onConfirm: () => { store.leaveGroupChat(thread.id); showToast(`Left "${thread.name || 'Group Chat'}".`); },
                 }),
             }, 'Leave group') : null,
             el('button', {

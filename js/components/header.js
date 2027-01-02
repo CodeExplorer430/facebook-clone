@@ -5,7 +5,7 @@
 import { store } from '../state/store.js';
 import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo } from '../router.js';
-import { el, clear } from '../utils/dom.js';
+import { el, clear, isSafeImageUrl } from '../utils/dom.js';
 import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -250,7 +250,7 @@ export function renderHeader(routeName = currentRouteName) {
             'aria-expanded': String(activePopover === 'account'),
             onClick: (e) => { e.stopPropagation(); togglePopover('account'); },
         }, [
-            el('img', { src: me.avatar, alt: `${me.name} account menu` }),
+            el('img', { src: isSafeImageUrl(me.avatar) ? me.avatar : './images/avatars/user1.jpg', alt: `${me.name} account menu` }),
         ]),
     ]);
 

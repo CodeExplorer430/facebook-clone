@@ -108,7 +108,10 @@ export async function storeMediaBlob(blob, prefix = 'img') {
         }
     });
     if (!ok) return blobToDataUrl(blob);
-    if (gen !== clearGen) return '';
+    if (gen !== clearGen) {
+        deleteMediaRef(ref).catch(() => {});
+        return '';
+    }
     const objUrl = URL.createObjectURL(blob);
     objectUrlCache.set(ref, objUrl);
     return ref;

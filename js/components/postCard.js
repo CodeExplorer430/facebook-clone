@@ -20,7 +20,12 @@ import { createReactionActionItem, closeAllReactionDocks } from './postReactionD
 let menuDismissBound = false;
 
 function closeAllPostMenus() {
-    document.querySelectorAll('.post-menu-dropdown:not(.hidden)').forEach((menu) => menu.classList.add('hidden'));
+    document.querySelectorAll('.post-menu-dropdown:not(.hidden)').forEach((menu) => {
+        if (menu.contains(document.activeElement)) {
+            menu.closest('.post-menu-wrap')?.querySelector('.post-menu-trigger')?.focus();
+        }
+        menu.classList.add('hidden');
+    });
     document.querySelectorAll('.post-menu-trigger[aria-expanded="true"]').forEach((btn) => btn.setAttribute('aria-expanded', 'false'));
 }
 
@@ -235,7 +240,8 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
     let sharedEmbed = null;
     if (post.sharedPostId) {
         const sharedOrig = state.posts.find((p) => p.id === post.sharedPostId);
-        if (sharedOrig && !blocked.has(sharedOrig.authorId)) {
+        const origGroup = sharedOrig?.groupId ? state.groups.find((g) => g.id === sharedOrig.groupId) : null;
+        if (sharedOrig && !blocked.has(sharedOrig.authorId) && !(origGroup?.ownerId && blocked.has(origGroup.ownerId))) {
             const sharedOrigAuthor = state.users[sharedOrig.authorId] || me;
             const sharedImg = sharedOrig.images?.[0] || sharedOrig.image;
             sharedEmbed = el('div', { className: 'shared-post-embed' }, [

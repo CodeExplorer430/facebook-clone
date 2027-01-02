@@ -389,4 +389,11 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.evaluate(async () => { const { store } = await import('./js/state/store.js'); store.switchUser('user2'); store.openChat('user1'); });
     assert.equal(await page.locator('.chat-window .chat-input-bar input[type="text"]').inputValue(), '', 'Persona switch must not leak chat dock draft');
     await page.evaluate(async () => { const { store } = await import('./js/state/store.js'); store.switchUser('user1'); });
+
+    // v2.9.8: Post menu -> Edit post -> Escape restores focus to trigger (never document.body)
+    await page.locator('.post-card').first().locator('button[aria-label="More post options"]').click();
+    await page.locator('.post-card').first().locator('button:has-text("Edit post")').click();
+    await page.waitForSelector('.modal-dialog');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('post-menu-trigger')), true, 'Edit modal Escape must restore focus to post menu trigger');
 }

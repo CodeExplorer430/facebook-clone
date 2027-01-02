@@ -189,10 +189,8 @@ export function openCreateListingModal() {
                 return;
             }
             const chosenCategory = categorySel.value;
-            const prevTab = marketTab;
-            const prevCat = selectedCategory;
-            marketTab = 'browse';
-            selectedCategory = chosenCategory;
+            const prev = { tab: marketTab, cat: selectedCategory, q: marketSearch, min: minPriceFilter, max: maxPriceFilter, cond: conditionFilter };
+            marketTab = 'browse'; selectedCategory = chosenCategory; marketSearch = ''; minPriceFilter = ''; maxPriceFilter = ''; conditionFilter = 'All';
             const res = store.createListing({
                 title: titleInput.value,
                 price: priceVal,
@@ -203,8 +201,7 @@ export function openCreateListingModal() {
                 image: uploader.getValue(),
             });
             if (!res.ok) {
-                marketTab = prevTab;
-                selectedCategory = prevCat;
+                marketTab = prev.tab; selectedCategory = prev.cat; marketSearch = prev.q; minPriceFilter = prev.min; maxPriceFilter = prev.max; conditionFilter = prev.cond;
                 errorBox.textContent = res.error;
                 errorBox.classList.remove('hidden');
                 return;
