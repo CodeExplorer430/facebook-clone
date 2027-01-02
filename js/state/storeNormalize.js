@@ -132,13 +132,37 @@ function cleanPosts(rawPosts, fallback) {
                 likes: Number.isFinite(Number(c.likes)) ? Math.max(0, Math.floor(Number(c.likes))) : 0,
                 likedByUsers: cleanBoolMap(c.likedByUsers),
                 replies: Array.isArray(c.replies)
-                    ? c.replies.filter(isPlainObject).map((r) => ({ ...r, likedByUsers: cleanBoolMap(r.likedByUsers) }))
+                    ? c.replies.filter(isPlainObject).map((r) => ({
+                        ...r,
+                        likes: Number.isFinite(Number(r.likes)) ? Math.max(0, Math.floor(Number(r.likes))) : 0,
+                        likedByUsers: cleanBoolMap(r.likedByUsers),
+                    }))
                     : [],
             }))
             : [];
-        const cleanPoll = isPlainObject(p.poll)
-            ? { ...p.poll, votesByUser: cleanEnumMap(p.poll.votesByUser, null) }
-            : (p.poll === null ? null : undefined);
+        let cleanPoll;
+        if (isPlainObject(p.poll)) {
+            const opts = Array.isArray(p.poll.options)
+                ? p.poll.options
+                    .filter((o) => isPlainObject(o) && typeof o.id === 'string' && o.id.trim() && typeof o.text === 'string' && o.text.trim())
+                    .slice(0, 4)
+                    .map((o) => ({
+                        id: o.id.trim().slice(0, 60),
+                        text: o.text.trim().slice(0, 80),
+                        votes: Number.isFinite(Number(o.votes)) ? Math.max(0, Math.floor(Number(o.votes))) : 0,
+                    }))
+                : [];
+            cleanPoll = opts.length >= 2
+                ? {
+                    question: typeof p.poll.question === 'string' && p.poll.question.trim() ? p.poll.question.trim().slice(0, 120) : 'Quick Poll',
+                    options: opts,
+                    userVoteId: typeof p.poll.userVoteId === 'string' ? p.poll.userVoteId : null,
+                    votesByUser: cleanEnumMap(p.poll.votesByUser, null),
+                }
+                : null;
+        } else if (p.poll === null) {
+            cleanPoll = null;
+        }
         out.push({
             ...p,
             text: typeof p.text === 'string' ? p.text : '',
@@ -160,7 +184,17 @@ function cleanGamingStreams(rawStreams, fallback) {
     if (!Array.isArray(rawStreams)) return fallback;
     return rawStreams.filter(isPlainObject).map((s) => ({
         ...s,
+        followedByUser: cleanBoolMap(s.followedByUser),
         chat: Array.isArray(s.chat) ? s.chat.filter(isPlainObject) : [],
+    }));
+}
+
+function cleanStories(rawStories, fallback) {
+    if (!Array.isArray(rawStories)) return fallback;
+    return rawStories.filter(isPlainObject).map((st) => ({
+        ...st,
+        viewedByUser: cleanBoolMap(st.viewedByUser),
+        slides: Array.isArray(st.slides) ? st.slides.filter(isPlainObject) : [],
     }));
 }
 
@@ -218,22 +252,39 @@ export function normalizeState(candidate) {
     const cleanedActivityByUser = cleanObjArrayByUser(candidate.activityByUser, cleanUserIdSet);
     const cleanedNotifsByUser = cleanObjArrayByUser(candidate.notificationsByUser, cleanUserIdSet);
 
+    const activeThreads = Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads;
+    const activeBlocked = cleanStringArray(candidate.blockedUserIds, []);
+    const blockedSet = new Set(activeBlocked);
+    const isAllowedDockThread = (tid) => {
+        if (!Object.prototype.hasOwnProperty.call(activeThreads, tid)) return false;
+        const th = activeThreads[tid];
+        if (!th || th.archived) return false;
+        if (!(th.participants || []).includes(candidate.currentUserId)) return false;
+        if (!th.isGroup) {
+            const peer = (th.participants || []).find((p) => p !== candidate.currentUserId);
+            if (peer && blockedSet.has(peer)) return false;
+        }
+        return true;
+    };
+
     return {
         ...defaults,
-        ...candidate,
+        schemaVersion: SCHEMA_VERSION,
+        authenticated: typeof candidate.authenticated === 'boolean' ? candidate.authenticated : defaults.authenticated,
+        currentUserId: candidate.currentUserId,
         users: cleanUsers,
         posts: cleanPosts(candidate.posts, defaults.posts),
         theme: candidate.theme === 'dark' ? 'dark' : 'light',
         locale: isValidLocale(candidate.locale) ? candidate.locale : 'en',
         hiddenPostIds: cleanStringArray(candidate.hiddenPostIds, defaults.hiddenPostIds),
-        openChats: cleanStringArray(candidate.openChats, []),
-        minimizedChats: cleanStringArray(candidate.minimizedChats, []),
+        openChats: cleanStringArray(candidate.openChats, []).filter(isAllowedDockThread),
+        minimizedChats: cleanStringArray(candidate.minimizedChats, []).filter(isAllowedDockThread),
         friendships: cleanedFriendships || defaults.friendships,
         ...(cleanedFriendshipsByUser ? { friendshipsByUser: cleanedFriendshipsByUser } : { friendshipsByUser: undefined }),
-        stories: cleanObjectArray(candidate.stories, defaults.stories),
+        stories: cleanStories(candidate.stories, defaults.stories),
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
-        groups: cleanObjectArray(candidate.groups, defaults.groups),
+        groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, joinedByUser: cleanBoolMap(g.joinedByUser) })),
         videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, likedByUsers: cleanBoolMap(v.likedByUsers) })),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
@@ -241,17 +292,17 @@ export function normalizeState(candidate) {
         birthdays: cleanStringArray(candidate.birthdays, defaults.birthdays),
         marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace),
         gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams),
-        threads: Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads,
+        threads: activeThreads,
         events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
         memories: cleanObjectArray(candidate.memories, defaults.memories),
-        pages: cleanObjectArray(candidate.pages, defaults.pages),
+        pages: cleanObjectArray(candidate.pages, defaults.pages).map((p) => ({ ...p, followedByUser: cleanBoolMap(p.followedByUser) })),
         settings: cleanSettings(candidate.settings, defaults.settings),
         recentSearches: cleanStringArray(candidate.recentSearches, defaults.recentSearches),
         ...(cleanedSearchesByUser ? { recentSearchesByUser: cleanedSearchesByUser } : { recentSearchesByUser: undefined }),
         followedCreatorIds: cleanStringArray(candidate.followedCreatorIds, defaults.followedCreatorIds),
         ...(cleanedFollowedByUser ? { followedCreatorsByUser: cleanedFollowedByUser } : { followedCreatorsByUser: undefined }),
         snoozedAuthorIds: cleanStringArray(candidate.snoozedAuthorIds, []),
-        blockedUserIds: cleanStringArray(candidate.blockedUserIds, []),
+        blockedUserIds: activeBlocked,
         ...(cleanedBlockedByUser ? { blockedByUser: cleanedBlockedByUser } : { blockedByUser: undefined }),
         ...(cleanedSnoozedByUser ? { snoozedByUser: cleanedSnoozedByUser } : { snoozedByUser: undefined }),
         ...(cleanedHiddenByUser ? { hiddenByUser: cleanedHiddenByUser } : { hiddenByUser: undefined }),

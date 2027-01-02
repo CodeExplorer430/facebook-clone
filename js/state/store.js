@@ -84,11 +84,12 @@ export function createStore(storage = null) {
                 }
             }
             const trimmedJson = JSON.stringify(state);
-            lastSerialized = trimmedJson;
             try {
                 backend.setItem(STORAGE_KEY, trimmedJson);
+                lastSerialized = trimmedJson;
                 quotaNotified = false;
             } catch {
+                lastSerialized = trimmedJson;
                 if (!quotaNotified) {
                     quotaNotified = true;
                     for (const fn of quotaListeners) fn();
@@ -117,8 +118,9 @@ export function createStore(storage = null) {
         notify();
     }
 
+    let onStorageEvent = null;
     if (typeof window !== 'undefined' && storage === null) {
-        window.addEventListener('storage', (event) => {
+        onStorageEvent = (event) => {
             if (event.key !== STORAGE_KEY || !event.newValue) return;
             try {
                 const next = normalizeState(JSON.parse(event.newValue));
@@ -134,7 +136,8 @@ export function createStore(storage = null) {
             } catch {
                 // Ignore corrupt external writes.
             }
-        });
+        };
+        window.addEventListener('storage', onStorageEvent);
     }
 
     const getState = () => state;
@@ -163,6 +166,14 @@ export function createStore(storage = null) {
 
     return {
         getState,
+        destroy() {
+            if (onStorageEvent && typeof window !== 'undefined') {
+                window.removeEventListener('storage', onStorageEvent);
+                onStorageEvent = null;
+            }
+            listeners.clear();
+            quotaListeners.clear();
+        },
         setActiveMessengerThread(threadId) {
             activeMessengerThreadId = threadId || null;
         },

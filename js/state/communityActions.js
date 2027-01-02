@@ -68,7 +68,7 @@ export function createCommunityActions(getState, commit) {
         unhidePost(postId) {
             commit((s) => {
                 s.hiddenPostIds = s.hiddenPostIds.filter((id) => id !== postId);
-                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object') s.hiddenByUser = {};
+                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object' || Array.isArray(s.hiddenByUser)) s.hiddenByUser = {};
                 s.hiddenByUser[s.currentUserId] = [...s.hiddenPostIds];
             });
         },
@@ -79,7 +79,7 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 if (!Array.isArray(s.snoozedAuthorIds)) s.snoozedAuthorIds = [];
                 if (!s.snoozedAuthorIds.includes(authorId)) s.snoozedAuthorIds.push(authorId);
-                if (!s.snoozedByUser) s.snoozedByUser = {};
+                if (!s.snoozedByUser || typeof s.snoozedByUser !== 'object' || Array.isArray(s.snoozedByUser)) s.snoozedByUser = {};
                 s.snoozedByUser[s.currentUserId] = [...s.snoozedAuthorIds];
             });
         },
@@ -87,7 +87,7 @@ export function createCommunityActions(getState, commit) {
         unsnoozeAuthor(authorId) {
             commit((s) => {
                 s.snoozedAuthorIds = (s.snoozedAuthorIds || []).filter((id) => id !== authorId);
-                if (!s.snoozedByUser) s.snoozedByUser = {};
+                if (!s.snoozedByUser || typeof s.snoozedByUser !== 'object' || Array.isArray(s.snoozedByUser)) s.snoozedByUser = {};
                 s.snoozedByUser[s.currentUserId] = [...s.snoozedAuthorIds];
             });
         },
@@ -109,15 +109,17 @@ export function createCommunityActions(getState, commit) {
         },
 
         reactToStory(storyId, emoji) {
+            const cleanEmoji = Array.from(String(emoji || '').trim()).slice(0, 4).join('').slice(0, 12);
+            if (!cleanEmoji) return;
             commit((s) => {
                 const story = s.stories.find((item) => item.id === storyId);
                 if (!story) return;
                 if (!Array.isArray(story.reactions)) story.reactions = [];
                 const idx = story.reactions.findIndex((r) => r.userId === s.currentUserId);
                 if (idx >= 0) {
-                    story.reactions[idx] = { userId: s.currentUserId, emoji, at: Date.now() };
+                    story.reactions[idx] = { userId: s.currentUserId, emoji: cleanEmoji, at: Date.now() };
                 } else {
-                    story.reactions.push({ userId: s.currentUserId, emoji, at: Date.now() });
+                    story.reactions.push({ userId: s.currentUserId, emoji: cleanEmoji, at: Date.now() });
                 }
                 if (story.reactions.length > 30) story.reactions = story.reactions.slice(-30);
             });
@@ -217,7 +219,7 @@ export function createCommunityActions(getState, commit) {
                 } else {
                     s.followedCreatorIds.push(userId);
                 }
-                if (!s.followedCreatorsByUser || typeof s.followedCreatorsByUser !== 'object') s.followedCreatorsByUser = {};
+                if (!s.followedCreatorsByUser || typeof s.followedCreatorsByUser !== 'object' || Array.isArray(s.followedCreatorsByUser)) s.followedCreatorsByUser = {};
                 s.followedCreatorsByUser[s.currentUserId] = [...s.followedCreatorIds];
             });
         },
@@ -317,7 +319,7 @@ export function createCommunityActions(getState, commit) {
                 const page = (s.pages || []).find((p) => p.id === pageId);
                 if (!page) return;
                 page.following = !page.following;
-                if (!page.followedByUser || typeof page.followedByUser !== 'object') page.followedByUser = {};
+                if (!page.followedByUser || typeof page.followedByUser !== 'object' || Array.isArray(page.followedByUser)) page.followedByUser = {};
                 if (page.following) page.followedByUser[s.currentUserId] = true;
                 else delete page.followedByUser[s.currentUserId];
                 page.followersCount = Math.max(0, (page.followersCount || 0) + (page.following ? 1 : -1));

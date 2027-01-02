@@ -19,6 +19,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     const blocked = new Set(state.blockedUserIds || []);
     const friends = Object.values(state.users).filter((u) => !blocked.has(u.id) && state.friendships[u.id] === 'friends');
     const isEditingPoll = Boolean(editPost?.poll);
+    const isEditingShared = Boolean(editPost?.sharedPostId);
     const savedDraft = editPost ? '' : readComposerDraft(state.currentUserId, groupId);
 
     let selectedBg = isEditingPoll ? '' : (editPost?.bgPreset || '');
@@ -143,7 +144,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
     function updateSubmitState(persistDraft = false) {
         const hasText = Boolean(textarea.value.trim());
         const hasImg = uploader.getValues().length > 0;
-        submitBtn.disabled = !hasText && !hasImg && !hasValidPoll() && !isEditingPoll;
+        submitBtn.disabled = !hasText && !hasImg && !hasValidPoll() && !isEditingPoll && !isEditingShared;
         charCount.textContent = `${textarea.value.length}/500`;
         if (persistDraft && !editPost) writeComposerDraft(state.currentUserId, groupId, textarea.value);
         applyBgPreview();

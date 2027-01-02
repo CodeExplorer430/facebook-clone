@@ -166,7 +166,7 @@
 .upload-dropzone:hover,
 .upload-dropzone.dragover {
     background: var(--fb-blue-soft);
-    border-color: var(--fb-blue);
+    border-color: var(--focus-ring);
 }
 
 .upload-dropzone-title {

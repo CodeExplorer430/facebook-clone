@@ -134,9 +134,10 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
         el.dispatchEvent(new Event('scroll'));
     });
     await page.click('button[aria-label="Toggle conversation info"]');
-    await page.waitForTimeout(80);
+    await page.waitForSelector('.messenger-layout.info-closed');
+    await page.waitForFunction(() => (document.querySelector('.messenger-messages-scroll')?.scrollTop || 0) >= 35);
     const preservedScroll = await page.locator('.messenger-messages-scroll').evaluate((el) => el.scrollTop);
-    assert.ok(preservedScroll > 0, `Scroll position must remain > 0 after drawer toggle, got ${preservedScroll}`);
+    assert.ok(preservedScroll >= 35, `Scroll position must remain >= 35 after drawer toggle, got ${preservedScroll}`);
     await page.evaluate(() => {
         for (const st of document.querySelectorAll('style')) {
             if (st.textContent?.includes('#e2e-cap{}')) st.remove();
@@ -276,4 +277,27 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
     assert.equal(await page.locator('.chat-window .chat-input-bar input[type="text"]').inputValue(), '', 'Closed chat dock must discard unsent draft');
     await page.click('.chat-window button[aria-label^="Close chat"]');
+
+    // v2.9.3: Captionless shared post Edit modal enables Save Changes; 360px header search never overlaps .header-right
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.sharePostToFeed('post-1', '', 'public');
+    });
+    await page.locator('.post-card').first().locator('button[aria-label="More post options"]').click();
+    await page.locator('.post-card').first().locator('button:has-text("Edit post")').click();
+    await page.waitForSelector('.modal-dialog button[type="submit"]');
+    assert.equal(await page.locator('.modal-dialog button[type="submit"]').isDisabled(), false, 'Captionless shared post Save Changes must be enabled');
+    await page.click('.modal-dialog button[type="submit"]');
+    assert.equal(await page.locator('[role="dialog"]').count(), 0);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.click('#global-search-input');
+    const hdrFit = await page.evaluate(() => {
+        const s = document.querySelector('.search-shell')?.getBoundingClientRect();
+        const r = document.querySelector('.header-right')?.getBoundingClientRect();
+        return Boolean(s && r && s.right <= r.left + 1);
+    });
+    assert.equal(hdrFit, true, 'Expanded 360px .search-shell must not overlap .header-right');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1440, height: 900 });
 }

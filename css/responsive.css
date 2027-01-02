@@ -126,11 +126,14 @@
     }
 
     .search-shell {
-        width: min(132px, calc(100vw - 224px));
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        max-width: 132px;
     }
 
     .search-shell.expanded {
-        width: min(156px, calc(100vw - 210px));
+        max-width: 156px;
     }
 
     .search-dropdown {
@@ -242,6 +245,10 @@
     .cards-grid,
     .marketplace-grid {
         grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    }
+
+    .header-right {
+        gap: 4px;
     }
 
     .icon-btn:not(.icon-btn-sm) {

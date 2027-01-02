@@ -28,7 +28,7 @@
     background: var(--bg-secondary-btn);
 }
 
-[data-theme="dark"] .persona-chip:hover { background: var(--bg-secondary-btn-hover); }
+[data-theme="dark"] .persona-chip:not(.active):hover { background: var(--bg-secondary-btn-hover); }
 
 .persona-chip.active {
     background: var(--fb-blue-soft);
@@ -349,10 +349,8 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
     color: #93c5fd;
 }
 
-[data-theme="dark"] .msg-offer-footer .btn-secondary {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-input);
-}
+[data-theme="dark"] .msg-offer-footer .btn-secondary { background: var(--bg-surface); border: 1px solid var(--border-input); }
+[data-theme="dark"] .msg-offer-footer .btn-secondary:hover:not(:disabled) { background: var(--bg-secondary-btn-hover); }
 
 .msg-offer-status.status-accepted {
     background: #1f6814;

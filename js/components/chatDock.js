@@ -118,11 +118,13 @@ export function renderChatDock() {
     const openIds = state.openChats.slice(-maxWins);
 
     for (const threadId of openIds) {
+        const thread = state.threads[threadId];
+        if (thread && !(thread.participants || [thread.userId]).includes(state.currentUserId)) continue;
         const contact = peerForThread(threadId, state);
         if (!contact || (!contact.isGroup && blocked.has(contact.id))) continue;
-        const thread = state.threads[threadId] || { messages: [], theme: 'classic', quickEmoji: '👍' };
+        const safeThread = thread || { messages: [], theme: 'classic', quickEmoji: '👍' };
 
-        const msgList = el('div', { className: 'chat-messages' }, thread.messages.map((msg) => {
+        const msgList = el('div', { className: 'chat-messages' }, safeThread.messages.map((msg) => {
             const isOut = msg.from === state.currentUserId;
             if (msg.unsent) {
                 return el('div', { className: `chat-msg ${isOut ? 'outgoing' : 'incoming'}`, style: 'font-style:italic;opacity:0.75;' }, 'Unsent message');
@@ -189,7 +191,7 @@ export function renderChatDock() {
         });
 
         const win = el('section', {
-            className: `chat-window chat-theme-${thread.theme || 'classic'}`,
+            className: `chat-window chat-theme-${safeThread.theme || 'classic'}`,
             'aria-label': `Chat with ${contact.name}`,
             dataset: { chatUser: threadId },
         }, [
@@ -239,7 +241,6 @@ export function renderChatDock() {
                         'aria-label': `Close chat with ${contact.name}`,
                         onClick: () => {
                             input.value = '';
-                            draftByThread.delete(threadId);
                             store.closeChat(threadId);
                             draftByThread.delete(threadId);
                         },
@@ -274,9 +275,9 @@ export function renderChatDock() {
                 el('button', {
                     type: 'button',
                     className: 'icon-btn icon-btn-sm btn-ghost',
-                    'aria-label': `Send ${thread.quickEmoji || '👍'}`,
-                    onClick: () => sendWithReply(threadId, { text: thread.quickEmoji || '👍' }),
-                }, thread.quickEmoji || '👍'),
+                    'aria-label': `Send ${safeThread.quickEmoji || '👍'}`,
+                    onClick: () => sendWithReply(threadId, { text: safeThread.quickEmoji || '👍' }),
+                }, safeThread.quickEmoji || '👍'),
                 el('button', {
                     type: 'submit',
                     className: 'icon-btn icon-btn-sm btn-ghost',
@@ -291,6 +292,8 @@ export function renderChatDock() {
 
     if (state.minimizedChats.length > 0) {
         const stack = el('div', { className: 'chat-minimized-stack' }, state.minimizedChats.map((threadId) => {
+            const th = state.threads[threadId];
+            if (th && !(th.participants || [th.userId]).includes(state.currentUserId)) return null;
             const contact = peerForThread(threadId, state);
             if (!contact || (!contact.isGroup && blocked.has(contact.id))) return null;
             const unread = state.threads[threadId]?.unread || 0;

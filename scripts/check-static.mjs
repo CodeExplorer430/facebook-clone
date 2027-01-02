@@ -46,7 +46,7 @@ for (const file of files) {
     }
 
     if (ext === '.html') {
-        if (/<script(?![^>]*\s+src\s*=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
+        if (/<script\b[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
             errors.push(`${file.rel}: inline <script> body forbidden`);
         }
         if (/\son[a-z]+\s*=/i.test(content)) {
@@ -149,6 +149,10 @@ for (const file of files) {
         }
         if (/url\(\s*["']?\/(?!\/)/i.test(content)) {
             errors.push(`${file.rel}: root-absolute url(/...) forbidden (must be relative)`);
+        }
+        for (const match of content.matchAll(/url\(\s*["']?(\.\.?\/[^"')]+)["']?\s*\)/gi)) {
+            const resolved = path.relative(ROOT_DIR, path.resolve(path.dirname(file.abs), match[1]));
+            referencedAssets.add(`./${resolved.replace(/\\/g, '/')}`);
         }
     }
 }

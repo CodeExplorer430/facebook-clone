@@ -144,6 +144,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
             for (const pid of thread.participants || []) {
                 if (pid !== s.currentUserId) {
                     thread.unreadByUser[pid] = (Number(thread.unreadByUser[pid]) || 0) + 1;
+                    thread.archivedByUser[pid] = false;
                 }
             }
             thread.messages.push(msg);

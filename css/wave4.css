@@ -44,11 +44,11 @@
 }
 
 .poll-option-btn:hover {
-    border-color: var(--fb-blue);
+    border-color: var(--focus-ring);
 }
 
 .poll-option-btn.voted {
-    border-color: var(--fb-blue);
+    border-color: var(--focus-ring);
     font-weight: 700;
 }
 

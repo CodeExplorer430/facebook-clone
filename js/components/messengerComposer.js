@@ -63,13 +63,13 @@ export function createMessengerComposer({
 
     function onDocKey(event) {
         if (event.key === 'Escape' && emojiNode) {
-            event.stopPropagation();
+            event.stopImmediatePropagation();
             closeEmoji({ restoreFocus: true });
         }
     }
 
     document.addEventListener('click', onDocClick);
-    document.addEventListener('keydown', onDocKey);
+    document.addEventListener('keydown', onDocKey, true);
 
     if (replyTarget) {
         wrap.appendChild(el('div', { className: 'messenger-reply-banner' }, [
@@ -318,7 +318,7 @@ export function createMessengerComposer({
             disposed = true;
             closeEmoji();
             document.removeEventListener('click', onDocClick);
-            document.removeEventListener('keydown', onDocKey);
+            document.removeEventListener('keydown', onDocKey, true);
             if (recording) stopRecording(false);
             else {
                 clearInterval(recTimer);

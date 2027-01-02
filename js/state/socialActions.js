@@ -12,7 +12,7 @@ function hasUser(users, id) {
 
 function setPairFriend(s, userId, status, inverse) {
     s.friendships[userId] = status;
-    if (!s.friendshipsByUser || typeof s.friendshipsByUser !== 'object') s.friendshipsByUser = {};
+    if (!s.friendshipsByUser || typeof s.friendshipsByUser !== 'object' || Array.isArray(s.friendshipsByUser)) s.friendshipsByUser = {};
     if (!s.friendshipsByUser[s.currentUserId]) s.friendshipsByUser[s.currentUserId] = { ...s.friendships };
     if (!s.friendshipsByUser[userId]) s.friendshipsByUser[userId] = {};
     s.friendshipsByUser[s.currentUserId][userId] = status;
@@ -178,7 +178,7 @@ export function createSocialActions(getState, commit) {
         hidePost(postId) {
             commit((s) => {
                 if (!s.hiddenPostIds.includes(postId)) s.hiddenPostIds.push(postId);
-                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object') s.hiddenByUser = {};
+                if (!s.hiddenByUser || typeof s.hiddenByUser !== 'object' || Array.isArray(s.hiddenByUser)) s.hiddenByUser = {};
                 s.hiddenByUser[s.currentUserId] = [...s.hiddenPostIds];
             });
         },
@@ -345,7 +345,7 @@ export function createSocialActions(getState, commit) {
                 const story = s.stories.find((item) => item.id === storyId);
                 if (!story) return;
                 story.viewed = true;
-                if (!story.viewedByUser || typeof story.viewedByUser !== 'object') story.viewedByUser = {};
+                if (!story.viewedByUser || typeof story.viewedByUser !== 'object' || Array.isArray(story.viewedByUser)) story.viewedByUser = {};
                 story.viewedByUser[s.currentUserId] = true;
             });
         },

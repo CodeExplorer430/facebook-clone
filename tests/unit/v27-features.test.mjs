@@ -350,3 +350,41 @@ test('v2.9.2 closure: reaction prototype guard, nested primitive map normalizati
     assert.equal(quotaStore.getState().activityLog.length, 10);
     assert.equal(quotaStore.getState().activityByUser.user1.length, 10);
 });
+
+test('v2.9.3 closure: boolean maps, poll options, openChats auth, top-level key strip, story emoji clamp & group unread/unarchive', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.injectedEvilKey = 'nope';
+    b.groups[0].joinedByUser = ['bad'];
+    b.pages[0].followedByUser = ['bad'];
+    b.gamingStreams[0].followedByUser = ['bad'];
+    b.stories[0].viewedByUser = ['bad'];
+    b.stories[0].slides = [null, { image: './images/stories/story1.jpg', caption: 'Ok' }];
+    b.posts[0].poll = { question: 'Bad', options: [null, { id: 'o1', text: 'Only1', votes: 'NaN' }] };
+    b.threads.user2__user3 = { id: 'user2__user3', isGroup: false, participants: ['user2', 'user3'], messages: [{ id: 'm1', from: 'user2', text: 'Secret', createdAt: 1 }], unread: 0 };
+    b.openChats = ['user2__user3', 'user2'];
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.equal('injectedEvilKey' in st, false);
+    assert.equal(st.posts[0].poll, null);
+    assert.deepEqual(st.openChats, ['user2']);
+    assert.equal(st.stories[0].slides.length, 1);
+    s.toggleFollowPage(st.pages[0].id);
+    s.toggleFollowStreamer(st.gamingStreams[0].id);
+    s.markStoryViewed(st.stories[0].id);
+    assert.equal(Array.isArray(s.getState().pages[0].followedByUser), false);
+    s.reactToStory(st.stories[0].id, '🔥'.repeat(500));
+    assert.ok(s.getState().stories[0].reactions.at(-1).emoji.length <= 12);
+
+    // Group chat initializes recipient unreadByUser & incoming DM unarchives recipient
+    const gc = s.createGroupChat({ name: 'Crew v293', memberIds: ['user2', 'user3'] });
+    assert.equal(gc.ok, true);
+    s.switchUser('user2');
+    assert.equal(s.getState().threads[gc.threadId].unread, 1);
+    s.toggleArchiveThread('user2');
+    assert.equal(s.getState().threads.user2.archived, true);
+    s.switchUser('user1');
+    s.sendMessage('user2', { text: 'Wake archived thread' });
+    s.switchUser('user2');
+    assert.equal(s.getState().threads.user2.archived, false);
+});

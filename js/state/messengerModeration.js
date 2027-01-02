@@ -52,6 +52,10 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 return { ok: false, error: 'Enter a group name and select at least 2 friends.' };
             }
             const id = uid('gchat');
+            const initialUnread = {};
+            for (const pid of validMembers) {
+                initialUnread[pid] = pid === current.currentUserId ? 0 : 1;
+            }
             commit((s) => {
                 s.threads[id] = {
                     id,
@@ -60,6 +64,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                     name: cleanName,
                     participants: validMembers,
                     unread: 0,
+                    unreadByUser: initialUnread,
                     muted: false,
                     archived: false,
                     theme: 'classic',

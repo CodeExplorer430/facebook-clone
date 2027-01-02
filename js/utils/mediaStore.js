@@ -35,7 +35,12 @@ function openDb() {
                     db.createObjectStore(STORE_NAME);
                 }
             };
-            req.onsuccess = () => resolve(req.result);
+            req.onsuccess = () => {
+                const db = req.result;
+                db.onclose = () => { dbPromise = null; };
+                db.onversionchange = () => { db.close(); dbPromise = null; };
+                resolve(db);
+            };
             req.onerror = () => { dbPromise = null; resolve(null); };
             req.onblocked = () => { dbPromise = null; resolve(null); };
         } catch {
