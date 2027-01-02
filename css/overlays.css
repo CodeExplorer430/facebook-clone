@@ -181,6 +181,11 @@
     font-size: 14px;
 }
 
+.story-reply-row input::placeholder {
+    color: rgba(255, 255, 255, 0.85);
+    opacity: 1;
+}
+
 .story-nav-btn {
     position: absolute;
     top: 50%;
@@ -288,7 +293,7 @@
     width: 100%;
     padding: 8px 12px;
     border-radius: var(--radius-pill);
-    border: none;
+    border: 1px solid var(--border-input);
     background: var(--bg-input);
     font-size: 14px;
     outline: none;
@@ -343,4 +348,21 @@
     box-shadow: var(--shadow-popover);
     font-size: 14px;
     font-weight: 500;
+}
+
+/* Shared Form Stack & Validation Alert (Login + All Home Modals) */
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.login-error-box {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(228, 30, 63, 0.1);
+    border: 1px solid rgba(228, 30, 63, 0.35);
+    color: var(--fb-red-text);
+    font-size: 13px;
+    text-align: left;
 }

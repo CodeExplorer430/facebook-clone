@@ -323,11 +323,14 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
         submitBtn,
     ]);
 
-    attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id)));
+    const teardownMention = attachMentionAutocomplete(textarea, () => Object.values(state.users).filter((u) => u.id !== state.currentUserId && !blocked.has(u.id)));
     openModal({
         title: editPost ? 'Edit Post' : 'Create Post',
         body: form,
-        onClose: () => pruneUnusedMedia(store.getState()).catch(() => {}),
+        onClose: () => {
+            teardownMention();
+            pruneUnusedMedia(store.getState()).catch(() => {});
+        },
     });
     if (initialTab === 'feeling') feelingSelect.focus();
     else textarea.focus();

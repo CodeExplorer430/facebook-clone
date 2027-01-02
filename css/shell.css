@@ -15,9 +15,7 @@
     gap: 8px;
 }
 
-.app-header.search-open {
-    z-index: var(--z-popover);
-}
+.app-header.search-open { z-index: var(--z-popover); }
 
 .header-left {
     display: flex;
@@ -56,6 +54,7 @@
     height: 40px;
     padding: 0 12px;
     border-radius: var(--radius-pill);
+    border: 1px solid var(--border-input);
     background: var(--bg-input);
     color: var(--text-secondary);
 }
@@ -262,7 +261,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--fb-blue);
+    background: var(--focus-ring);
     flex-shrink: 0;
 }
 

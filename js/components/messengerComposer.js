@@ -6,6 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, formatDuration } from '../utils/dom.js';
+import { findByFocusKey } from '../utils/renderBus.js';
 import { storeMediaBlob, deleteMediaRef } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
 import { createEmojiPopover } from './emojiPicker.js';
@@ -38,6 +39,7 @@ export function createMessengerComposer({
     const wrap = el('div');
     let disposed = false;
     let recording = false;
+    let recSessionId = 0;
     let recSeconds = 0;
     let recTimer = null;
     let mediaRecorder = null;
@@ -97,7 +99,9 @@ export function createMessengerComposer({
                     deleteMediaRef(mediaRef).catch(() => {});
                     return;
                 }
-                onSend({ image: mediaRef, replyToId: replyTarget?.id || null });
+                if (onSend({ image: mediaRef, replyToId: replyTarget?.id || null }) === false) {
+                    deleteMediaRef(mediaRef).catch(() => {});
+                }
             } catch (err) {
                 if (!disposed) showToast(err.message || 'Could not attach image file.');
             }
@@ -143,14 +147,15 @@ export function createMessengerComposer({
         onClick: () => stopRecording(false),
     }, iconSvg('close', { size: 15 }));
 
-    function releaseStream() {
-        if (recStream) {
-            for (const t of recStream.getTracks()) t.stop();
-            recStream = null;
+    function releaseStream(targetStream = recStream) {
+        if (targetStream) {
+            for (const t of targetStream.getTracks()) t.stop();
+            if (targetStream === recStream) recStream = null;
         }
     }
 
     function stopRecording(sendIt) {
+        recSessionId += 1;
         clearInterval(recTimer);
         recTimer = null;
         const duration = Math.max(1, recSeconds);
@@ -163,22 +168,28 @@ export function createMessengerComposer({
 
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
             const rec = mediaRecorder;
+            const sessionStream = recStream;
+            const sessionChunks = recChunks;
             mediaRecorder = null;
+            recStream = null;
+            recChunks = [];
             rec.onstop = async () => {
                 let audioUrl = '';
-                if (sendIt && !disposed && recChunks.length) {
+                if (sendIt && !disposed && sessionChunks.length) {
                     const mime = rec.mimeType || 'audio/webm';
-                    const blob = new Blob(recChunks, { type: mime });
+                    const blob = new Blob(sessionChunks, { type: mime });
                     audioUrl = await persistVoiceBlob(blob);
                 }
-                releaseStream();
+                releaseStream(sessionStream);
                 if (sendIt && !disposed) {
-                    onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null });
+                    if (onSend({ voice: { durationSec: duration, audioUrl }, replyToId: replyTarget?.id || null }) === false && audioUrl) {
+                        deleteMediaRef(audioUrl).catch(() => {});
+                    }
                 } else if (audioUrl) {
                     deleteMediaRef(audioUrl).catch(() => {});
                 }
             };
-            try { rec.stop(); } catch { releaseStream(); }
+            try { rec.stop(); } catch { releaseStream(sessionStream); }
         } else {
             mediaRecorder = null;
             releaseStream();
@@ -193,6 +204,7 @@ export function createMessengerComposer({
             stopRecording(true);
             return;
         }
+        const mySession = ++recSessionId;
         recording = true;
         recSeconds = 0;
         recChunks = [];
@@ -210,18 +222,21 @@ export function createMessengerComposer({
         try {
             if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
                 const acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
-                if (disposed || !recording) {
+                if (disposed || !recording || mySession !== recSessionId) {
                     for (const t of acquired.getTracks()) t.stop();
                     return;
                 }
                 recStream = acquired;
+                const localChunks = recChunks;
                 mediaRecorder = new MediaRecorder(recStream);
-                mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+                mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) localChunks.push(e.data); };
                 mediaRecorder.start();
             }
         } catch {
-            mediaRecorder = null;
-            releaseStream();
+            if (mySession === recSessionId) {
+                mediaRecorder = null;
+                releaseStream();
+            }
         }
     });
 
@@ -235,7 +250,7 @@ export function createMessengerComposer({
             textInput.value = '';
             if (onSend({ text: val, replyToId: replyTarget?.id || null }) === false) {
                 draftTextByThread.set(thread.id, val);
-                const liveInput = document.querySelector(`[data-focus-key="msg-composer-${thread.id}"]`);
+                const liveInput = findByFocusKey(`msg-composer-${thread.id}`);
                 if (liveInput) liveInput.value = val;
             }
         },

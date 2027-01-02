@@ -7,7 +7,7 @@
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isValidLocale } from '../utils/i18n.js';
 import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneMemoryCache, pruneUnusedMedia } from '../utils/mediaStore.js';
-import { normalizeState, sanitizeImportedUrls, savePersonaSnapshot, syncPersonaFields } from './storeNormalize.js';
+import { normalizeState, sanitizeImportedUrls, savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields } from './storeNormalize.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
 import { createMessengerActions } from './messengerActions.js';
@@ -100,6 +100,7 @@ export function createStore(storage = null) {
         const backup = lastSerialized;
         try {
             mutator(state);
+            syncCurrentPersonaSnapshots(state);
         } catch (err) {
             state = JSON.parse(backup);
             throw err;

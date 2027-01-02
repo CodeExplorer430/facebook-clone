@@ -6,7 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime } from '../utils/dom.js';
-import { requestViewRender } from '../utils/renderBus.js';
+import { findByFocusKey, requestViewRender } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderRichText } from '../utils/richText.js';
 import { attachMentionAutocomplete } from './mentionMenu.js';
@@ -139,6 +139,7 @@ function buildCommentNode(post, comment, state, blocked) {
                 editDrafts.delete(key);
                 const res = store.editComment(post.id, comment.id, val);
                 if (res.ok) {
+                    if (editInput.isConnected) requestViewRender();
                     showToast('Comment updated.');
                 } else {
                     editingCommentKeys.add(key);
@@ -176,7 +177,7 @@ function buildCommentNode(post, comment, state, blocked) {
                         if (activeReplyBoxes.has(key)) activeReplyBoxes.delete(key);
                         else activeReplyBoxes.add(key);
                         requestViewRender();
-                        document.querySelector(`[data-focus-key="reply-${key}"]`)?.focus();
+                        findByFocusKey(`reply-${key}`)?.focus();
                     },
                 }, 'Reply'),
                 isOwn ? el('button', {
@@ -184,7 +185,7 @@ function buildCommentNode(post, comment, state, blocked) {
                     onClick: () => {
                         editingCommentKeys.add(key);
                         requestViewRender();
-                        document.querySelector(`[data-focus-key="edit-comment-${key}"]`)?.focus();
+                        findByFocusKey(`edit-comment-${key}`)?.focus();
                     },
                 }, 'Edit') : null,
                 isOwn ? el('button', { type: 'button', onClick: () => store.deleteComment(post.id, comment.id) }, 'Delete') : null,

@@ -161,10 +161,11 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
         }
         for (const thread of threads) {
             const otherId = thread.isGroup
-                ? thread.participants.find((id) => id !== state.currentUserId)
+                ? (thread.participants.find((id) => id !== state.currentUserId && !blocked.has(id))
+                    || thread.participants.find((id) => id !== state.currentUserId))
                 : getThreadPeerId(thread, state.currentUserId);
             const peer = thread.isGroup
-                ? { name: thread.name, avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: true }
+                ? { name: thread.name, avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: false }
                 : (state.users[otherId] || me);
             panel.appendChild(el('button', {
                 type: 'button',
@@ -178,7 +179,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                     }
                 },
             }, [
-                avatarEl(peer, { size: 'md', showOnline: showActive && peer.online }),
+                avatarEl(peer, { size: 'md', showOnline: showActive && !thread.isGroup && peer.online }),
                 el('div', { className: 'popover-item-body' }, [
                     el('div', { className: 'popover-item-title' }, thread.isGroup ? `${peer.name} · Group` : peer.name),
                     el('div', { className: 'popover-item-sub' }, threadPreview(thread)),

@@ -214,11 +214,14 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.locator('.story-tile[aria-label="View John Doe\'s story"]').first().click();
     await page.waitForSelector('.story-progress-track');
     assert.equal(await page.locator('.story-progress-track').count(), 2, 'Appended story must display 2 progress tracks');
-    // 10. v2.9.0 regressions: Story slide 2 retains focus trap, repeat Marketplace deep-link, Chat Dock & Messenger input clearing, Comment edit close
+    // 10. v2.9.x regressions: Story slide 2 retains wrap-around focus trap, repeat Marketplace deep-link, Chat Dock & Messenger input clearing, Comment edit close
     await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Tab');
-    const focusInsideStage = await page.evaluate(() => Boolean(document.querySelector('.story-viewer-stage')?.contains(document.activeElement)));
-    assert.equal(focusInsideStage, true, 'Story Viewer focus trap must remain active after advancing past slide 1');
+    for (let i = 0; i < 8; i += 1) await page.keyboard.press('Tab');
+    let focusInsideStage = await page.evaluate(() => Boolean(document.querySelector('.story-viewer-stage')?.contains(document.activeElement)));
+    assert.equal(focusInsideStage, true, 'Story Viewer forward Tab wrap-around must stay inside stage after slide 1');
+    for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+Tab');
+    focusInsideStage = await page.evaluate(() => Boolean(document.querySelector('.story-viewer-stage')?.contains(document.activeElement)));
+    assert.equal(focusInsideStage, true, 'Story Viewer Shift+Tab wrap-around must stay inside stage after slide 1');
     await page.keyboard.press('Escape');
 
     // Repeat Marketplace deep-link after leaving route re-opens modal
@@ -252,4 +255,8 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await editInp.fill('Edited comment v29');
     await editInp.press('Enter');
     assert.equal(await page.locator('input[aria-label="Edit comment text"]').count(), 0, 'Comment edit form must close after saving');
+    // Re-opening and saving unchanged already-edited comment must also close form
+    await page.locator('.post-card').first().locator('.comment-meta button:has-text("Edit")').last().click();
+    await page.locator('.post-card').first().locator('input[aria-label="Edit comment text"]').press('Enter');
+    assert.equal(await page.locator('input[aria-label="Edit comment text"]').count(), 0, 'Unchanged comment edit save must still close form');
 }

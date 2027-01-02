@@ -21,19 +21,17 @@ export function captureFocusState() {
     };
 }
 
+export function findByFocusKey(key) {
+    if (!key || typeof document === 'undefined') return null;
+    for (const el of document.querySelectorAll('[data-focus-key]')) {
+        if (el.dataset.focusKey === key) return el;
+    }
+    return null;
+}
+
 export function restoreFocusState(snapshot) {
     if (!snapshot || typeof document === 'undefined') return;
-    let target = null;
-    if (snapshot.byId) {
-        target = document.getElementById(snapshot.key);
-    } else {
-        for (const el of document.querySelectorAll('[data-focus-key]')) {
-            if (el.dataset.focusKey === snapshot.key) {
-                target = el;
-                break;
-            }
-        }
-    }
+    const target = snapshot.byId ? document.getElementById(snapshot.key) : findByFocusKey(snapshot.key);
     if (!target || typeof target.focus !== 'function') return;
     target.focus({ preventScroll: true });
     if (snapshot.start !== null && typeof target.setSelectionRange === 'function') {

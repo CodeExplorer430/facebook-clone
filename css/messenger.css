@@ -187,9 +187,8 @@
     font-style: italic;
 }
 
-.msg-bubble.highlight-match {
-    outline: 2px solid var(--fb-warning);
-}
+.msg-bubble.highlight-match { outline: 2px solid #8c5d00; }
+[data-theme="dark"] .msg-bubble.highlight-match { outline-color: var(--fb-warning); }
 
 .msg-edited-tag {
     font-size: 11px;
@@ -287,7 +286,7 @@
     width: 100%;
     padding: 9px 14px;
     border-radius: var(--radius-pill);
-    border: none;
+    border: 1px solid var(--border-input);
     background: var(--bg-input);
     font-size: 14.5px;
     outline: none;

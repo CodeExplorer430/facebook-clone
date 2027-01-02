@@ -241,3 +241,54 @@ test('v2.9.0 hardening: __proto__ guard, non-owner delete isolation, deep import
     s.sendStreamChat('g-min', 'GG!');
     assert.equal(s.getState().gamingStreams[0].chat.length, 1);
 });
+
+test('v2.9.1 closure: reload keeps post-switch searches/activity/notifications, notificationsByUser sanitized, array thread maps cleaned, and prototype/enum maps validated', () => {
+    const mem = createMemoryStorage();
+    const s1 = createStore(mem);
+
+    // Trigger persona snapshot maps, then mutate back on user1 and reload
+    s1.switchUser('user2');
+    s1.switchUser('user1');
+    s1.addRecentSearch('BGC Coffee');
+    s1.createEvent({ title: 'Reload Event' });
+    const firstNotifId = s1.getState().notifications[0].id;
+    s1.deleteNotification(firstNotifId);
+    s1.acceptFriend('user5');
+    s1.toggleArchiveThread('user3');
+    s1.markThreadUnread('user2');
+
+    // Verify full persona isolation on activityLog, notifications, archived, and unread
+    s1.switchUser('user2');
+    assert.equal(s1.getState().activityLog.length, 0);
+    assert.equal(s1.getState().notifications.length, 0);
+    assert.equal(s1.getState().threads.user2.unread, 0);
+    s1.switchUser('user1');
+    assert.equal(s1.getState().threads.user3.archived, true);
+    assert.equal(s1.getState().threads.user2.unread, 1);
+
+    // Simulate page reload against same storage backend
+    const s2 = createStore(mem);
+    assert.equal(s2.getState().recentSearches[0], 'BGC Coffee');
+    assert.ok(s2.getState().activityLog[0].text.includes('Reload Event'));
+    assert.equal(s2.getState().notifications.some((n) => n.id === firstNotifId), false);
+    assert.ok(s2.getState().notifications.some((n) => n.text.includes('now friends')));
+
+    // notificationsByUser route sanitization, corrupt array thread maps, and invalid userReactions/rsvpsByUser
+    const backup = JSON.parse(s2.exportState());
+    backup.notificationsByUser = { user1: [{ id: 'n-evil', actorId: 'user2', text: 'x', route: 'javascript:alert(1)', createdAt: Date.now(), read: false }] };
+    backup.threads.user2.unreadByUser = [];
+    backup.posts[0].userReactions = { user1: { evil: 1 } };
+    backup.events[0].rsvpsByUser = { user1: 'hacked_rsvp' };
+    backup.users.toString = { id: 'toString', name: 'Proto User' };
+    assert.equal(s2.importState(JSON.stringify(backup)).ok, true);
+    assert.equal(s2.getState().notifications[0].route, '#/feed');
+    assert.equal(s2.getState().posts[0].userReaction, null);
+    assert.equal(s2.getState().events[0].rsvp, 'none');
+    s2.sendMessage('user2', { text: 'Ping after array cleanup' });
+    const s3 = createStore(mem);
+    s3.switchUser('user2');
+    assert.ok(s3.getState().threads.user2.unread >= 1);
+    s3.switchUser('toString');
+    assert.equal(s3.getState().posts[0].userReaction, null);
+    assert.equal(s3.getState().groups[0].joined, false);
+});

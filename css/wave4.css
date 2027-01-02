@@ -160,6 +160,11 @@
     gap: 2px;
 }
 
+.modal-dialog .mention-dropdown {
+    bottom: auto;
+    top: calc(100% + 4px);
+}
+
 .mention-item {
     width: 100%;
     display: flex;

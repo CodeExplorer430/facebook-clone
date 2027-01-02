@@ -48,6 +48,7 @@ export function createReactionActionItem(post, locale) {
     }, choiceBtns);
 
     function setDockOpen(open) {
+        if (open && !reactionDock.classList.contains('open')) closeAllReactionDocks();
         reactionDock.classList.toggle('open', open);
         reactionDock.setAttribute('aria-hidden', String(!open));
         choiceBtns.forEach((btn) => btn.setAttribute('tabindex', open ? '0' : '-1'));
@@ -124,5 +125,8 @@ export function createReactionActionItem(post, locale) {
     const item = el('div', { className: 'post-action-item' }, [likeBtn, reactionDock]);
     item.addEventListener('mouseenter', openDockSoon);
     item.addEventListener('mouseleave', closeDockSoon);
+    item.addEventListener('focusout', (e) => {
+        if (!item.contains(e.relatedTarget)) setDockOpen(false);
+    });
     return item;
 }

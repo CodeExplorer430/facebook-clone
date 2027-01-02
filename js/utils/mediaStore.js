@@ -92,6 +92,7 @@ export async function storeMediaBlob(blob, prefix = 'img') {
             tx.objectStore(STORE_NAME).put(blob, ref);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
         } catch {
             resolve(false);
         }
@@ -220,6 +221,7 @@ export async function pruneUnusedMedia(state) {
             }
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
         } catch {
             resolve();
         }
@@ -241,6 +243,7 @@ export async function deleteMediaRef(ref) {
             tx.objectStore(STORE_NAME).delete(ref);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
         } catch {
             resolve();
         }
@@ -272,6 +275,7 @@ export async function clearAllMedia() {
             tx.objectStore(STORE_NAME).clear();
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
         } catch {
             resolve();
         }
@@ -341,7 +345,7 @@ export async function exportHydrateMedia(stateClone) {
 }
 
 const SAFE_IMPORT_IMAGE_DATA_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
-const SAFE_IMPORT_AUDIO_DATA_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac)(?:;[a-z0-9=._"-]+)*;base64,/i;
+const SAFE_IMPORT_AUDIO_DATA_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a)(?:;\s*codecs=(?:"[A-Za-z0-9.,_+-]+"|[A-Za-z0-9.,_+-]+))?;base64,/i;
 const MAX_IMPORT_IMAGE_DATA_LEN = 14_000_000;
 const MAX_IMPORT_AUDIO_DATA_LEN = 5_600_000;
 

@@ -213,7 +213,7 @@ export function renderMessagesView(threadParam = null) {
                         navigateTo('messages', th.id);
                     },
                 }, [
-                    avatarEl(peer, { size: 'md', showOnline: showActive && !th.isGroup && peer.online }),
+                    avatarEl(peer, { size: 'md', showOnline: showActive && !th.isGroup && !(state.blockedUserIds || []).includes(getThreadPeerId(th, state.currentUserId)) && peer.online }),
                     el('div', { className: 'thread-row-body' }, [
                         el('div', { className: 'thread-row-title' }, [
                             el('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' }, peer.name),

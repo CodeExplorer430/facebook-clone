@@ -141,7 +141,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (thread) {
                     thread.muted = !thread.muted;
-                    if (!thread.mutedByUser || typeof thread.mutedByUser !== 'object') thread.mutedByUser = {};
+                    if (!thread.mutedByUser || typeof thread.mutedByUser !== 'object' || Array.isArray(thread.mutedByUser)) thread.mutedByUser = {};
                     thread.mutedByUser[s.currentUserId] = thread.muted;
                 }
             });
@@ -152,7 +152,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (!thread) return;
                 thread.archived = !thread.archived;
-                if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+                if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object' || Array.isArray(thread.archivedByUser)) thread.archivedByUser = {};
                 thread.archivedByUser[s.currentUserId] = thread.archived;
                 if (thread.archived) {
                     s.openChats = s.openChats.filter((id) => id !== thread.id);
@@ -222,7 +222,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                 });
                 if (!isViewingNow) {
                     t.unread = (Number(t.unread) || 0) + 1;
-                    if (!t.unreadByUser || typeof t.unreadByUser !== 'object') t.unreadByUser = {};
+                    if (!t.unreadByUser || typeof t.unreadByUser !== 'object' || Array.isArray(t.unreadByUser)) t.unreadByUser = {};
                     t.unreadByUser[s.currentUserId] = t.unread;
                 }
             });

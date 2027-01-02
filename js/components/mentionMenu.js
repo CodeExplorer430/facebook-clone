@@ -6,9 +6,26 @@
 import { el, clear, avatarEl } from '../utils/dom.js';
 
 let mentionSeq = 0;
+let activeMention = null;
+let windowEscapeBound = false;
+
+function bindGlobalMentionEscape() {
+    if (windowEscapeBound || typeof window === 'undefined') return;
+    windowEscapeBound = true;
+    window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !activeMention) return;
+        const { inputEl, hide } = activeMention;
+        if (!inputEl.isConnected) { activeMention = null; return; }
+        if (document.activeElement !== inputEl) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        hide();
+    }, true);
+}
 
 export function attachMentionAutocomplete(inputEl, getUsers) {
     if (!inputEl) return () => {};
+    bindGlobalMentionEscape();
 
     const menuId = `mention-listbox-${++mentionSeq}`;
     inputEl.setAttribute('role', 'combobox');
@@ -37,6 +54,7 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
         inputEl.setAttribute('aria-expanded', 'false');
         inputEl.removeAttribute('aria-activedescendant');
         clear(menu);
+        if (activeMention?.inputEl === inputEl) activeMention = null;
     }
 
     function insertUser(user) {
@@ -85,6 +103,7 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
         });
         inputEl.setAttribute('aria-expanded', 'true');
         menu.classList.remove('hidden');
+        activeMention = { inputEl, hide };
     }
 
     function onInput() {
@@ -126,14 +145,6 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
         }
     }
 
-    function onWindowEscapeCapture(event) {
-        if (event.key !== 'Escape' || menu.classList.contains('hidden') || !matches.length) return;
-        if (document.activeElement !== inputEl) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        hide();
-    }
-
     function onBlur() {
         setTimeout(hide, 120);
     }
@@ -141,13 +152,12 @@ export function attachMentionAutocomplete(inputEl, getUsers) {
     inputEl.addEventListener('input', onInput);
     inputEl.addEventListener('keydown', onKeydown);
     inputEl.addEventListener('blur', onBlur);
-    window.addEventListener('keydown', onWindowEscapeCapture, true);
 
     return () => {
+        hide();
         inputEl.removeEventListener('input', onInput);
         inputEl.removeEventListener('keydown', onKeydown);
         inputEl.removeEventListener('blur', onBlur);
-        window.removeEventListener('keydown', onWindowEscapeCapture, true);
         menu.remove();
     };
 }

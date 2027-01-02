@@ -142,11 +142,16 @@ export function iconSvg(name, { size = 20, filled = false, color = 'currentColor
     svg.setAttribute('stroke-linejoin', 'round');
 
     const paths = Object.prototype.hasOwnProperty.call(ICON_PATHS, name) ? ICON_PATHS[name] : ICON_PATHS.globe;
-    for (const d of paths) {
+    const cutoutIcon = filled && (name === 'watch' || name === 'gaming');
+    paths.forEach((d, idx) => {
         const path = document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', d);
+        if (cutoutIcon && idx > 0) {
+            path.setAttribute('stroke', 'var(--bg-surface)');
+            path.setAttribute('fill', name === 'watch' ? 'var(--bg-surface)' : 'none');
+        }
         svg.appendChild(path);
-    }
+    });
     wrap.appendChild(svg);
     return wrap;
 }

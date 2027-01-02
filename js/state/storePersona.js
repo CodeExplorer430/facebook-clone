@@ -5,6 +5,12 @@
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_FRIEND_STATUS = new Set(['friends', 'incoming', 'pending_sent', 'none']);
+const VALID_REACTIONS = new Set(['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry']);
+const VALID_RSVP = new Set(['going', 'interested', 'none']);
+
+function hasOwn(obj, key) {
+    return isPlainObject(obj) && Object.prototype.hasOwnProperty.call(obj, key);
+}
 
 function isPlainObject(val) {
     return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -46,9 +52,17 @@ function saveUserFlag(list, flagKey, mapKey, uid) {
 function syncUserFlag(list, flagKey, mapKey, uid, switched) {
     for (const item of list || []) {
         if (!isPlainObject(item)) continue;
-        if (isPlainObject(item[mapKey])) item[flagKey] = Boolean(item[mapKey][uid]);
+        if (isPlainObject(item[mapKey])) item[flagKey] = hasOwn(item[mapKey], uid) && Boolean(item[mapKey][uid]);
         else if (switched) item[flagKey] = false;
     }
+}
+
+export function syncCurrentPersonaSnapshots(s) {
+    const uid = s?.currentUserId;
+    if (!uid) return;
+    if (isPlainObject(s.recentSearchesByUser)) s.recentSearchesByUser[uid] = [...(s.recentSearches || [])];
+    if (isPlainObject(s.activityByUser)) s.activityByUser[uid] = [...(s.activityLog || [])];
+    if (isPlainObject(s.notificationsByUser)) s.notificationsByUser[uid] = [...(s.notifications || [])];
 }
 
 function saveStringListMap(s, mapKey, fieldKey, uid, excludeSelf = false) {
@@ -154,27 +168,32 @@ export function syncPersonaFields(s, { switched = false } = {}) {
     for (const post of s.posts || []) {
         if (!isPlainObject(post)) continue;
         if (isPlainObject(post.userReactions)) {
-            post.userReaction = post.userReactions[uid] || null;
+            const rawR = hasOwn(post.userReactions, uid) ? post.userReactions[uid] : null;
+            post.userReaction = typeof rawR === 'string' && VALID_REACTIONS.has(rawR) ? rawR : null;
         }
         if (isPlainObject(post.poll?.votesByUser)) {
-            post.poll.userVoteId = post.poll.votesByUser[uid] || null;
+            const rawV = hasOwn(post.poll.votesByUser, uid) ? post.poll.votesByUser[uid] : null;
+            post.poll.userVoteId = typeof rawV === 'string' ? rawV : null;
         }
         for (const c of post.comments || []) {
             if (!isPlainObject(c)) continue;
-            if (isPlainObject(c.likedByUsers)) c.likedByMe = Boolean(c.likedByUsers[uid]);
+            if (isPlainObject(c.likedByUsers)) c.likedByMe = hasOwn(c.likedByUsers, uid) && Boolean(c.likedByUsers[uid]);
             for (const r of c.replies || []) {
                 if (!isPlainObject(r)) continue;
-                if (isPlainObject(r.likedByUsers)) r.likedByMe = Boolean(r.likedByUsers[uid]);
+                if (isPlainObject(r.likedByUsers)) r.likedByMe = hasOwn(r.likedByUsers, uid) && Boolean(r.likedByUsers[uid]);
             }
         }
     }
     for (const vid of s.videos || []) {
         if (!isPlainObject(vid)) continue;
-        if (isPlainObject(vid.likedByUsers)) vid.likedByMe = Boolean(vid.likedByUsers[uid]);
+        if (isPlainObject(vid.likedByUsers)) vid.likedByMe = hasOwn(vid.likedByUsers, uid) && Boolean(vid.likedByUsers[uid]);
     }
     for (const ev of s.events || []) {
         if (!isPlainObject(ev)) continue;
-        if (isPlainObject(ev.rsvpsByUser)) ev.rsvp = ev.rsvpsByUser[uid] || 'none';
+        if (isPlainObject(ev.rsvpsByUser)) {
+            const rawE = hasOwn(ev.rsvpsByUser, uid) ? ev.rsvpsByUser[uid] : 'none';
+            ev.rsvp = typeof rawE === 'string' && VALID_RSVP.has(rawE) ? rawE : 'none';
+        }
     }
 
     syncStringListMap(s, 'blockedByUser', 'blockedUserIds', uid, switched, true);

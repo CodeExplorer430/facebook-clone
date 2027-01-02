@@ -252,6 +252,8 @@ export function renderMarketplaceView(listingId = null) {
         const target = visibleMarket.find((item) => item.id === listingId);
         if (target) {
             lastOpenedListingId = listingId;
+            marketTab = 'browse'; selectedCategory = 'All'; conditionFilter = 'All';
+            marketSearch = ''; minPriceFilter = ''; maxPriceFilter = '';
             queueMicrotask(() => openListingDetailModal(target));
         }
     }

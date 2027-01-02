@@ -9,7 +9,7 @@ import { getThreadPeerId } from '../state/messengerActions.js';
 import { navigateTo, parseHash } from '../router.js';
 import { el, clear, avatarEl, debounce, formatDuration, isSafeImageUrl } from '../utils/dom.js';
 import { deleteMediaRef } from '../utils/mediaStore.js';
-import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
+import { captureFocusState, findByFocusKey, restoreFocusState } from '../utils/renderBus.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCallModal } from './callModal.js';
 import { compressImageFile } from './imageUploader.js';
@@ -36,7 +36,12 @@ function sendWithReply(threadId, payload) {
         replyTimers.delete(threadId);
         if (gen !== store.getResetGeneration()) return;
         typingThreads.delete(threadId);
+        const beforeCount = store.getState().threads[threadId]?.messages?.length ?? -1;
         store.receiveSimulatedReply(threadId, gen);
+        const afterCount = store.getState().threads[threadId]?.messages?.length ?? -1;
+        if (afterCount === beforeCount && parseHash(window.location.hash).name !== 'messages') {
+            renderChatDock();
+        }
     }, 650);
     replyTimers.set(threadId, timer);
     return true;
@@ -104,6 +109,7 @@ export function renderChatDock() {
     clear(dock);
 
     const state = store.getState();
+    const blocked = new Set(state.blockedUserIds || []);
     const showActive = state.settings?.showActiveStatus !== false;
     const width = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const maxWins = width <= 700 ? 1 : width <= 1120 ? 2 : 3;
@@ -111,7 +117,7 @@ export function renderChatDock() {
 
     for (const threadId of openIds) {
         const contact = peerForThread(threadId, state);
-        if (!contact) continue;
+        if (!contact || (!contact.isGroup && blocked.has(contact.id))) continue;
         const thread = state.threads[threadId] || { messages: [], theme: 'classic', quickEmoji: '👍' };
 
         const msgList = el('div', { className: 'chat-messages' }, thread.messages.map((msg) => {
@@ -171,7 +177,9 @@ export function renderChatDock() {
                         deleteMediaRef(mediaRef).catch(() => {});
                         return;
                     }
-                    sendWithReply(threadId, { image: mediaRef });
+                    if (!sendWithReply(threadId, { image: mediaRef })) {
+                        deleteMediaRef(mediaRef).catch(() => {});
+                    }
                 } catch (err) {
                     showToast(err.message || 'Could not send photo.');
                 }
@@ -243,7 +251,7 @@ export function renderChatDock() {
                     input.value = '';
                     if (!sendWithReply(threadId, { text })) {
                         draftByThread.set(threadId, text);
-                        const liveInput = document.querySelector(`[data-focus-key="dock-input-${threadId}"]`);
+                        const liveInput = findByFocusKey(`dock-input-${threadId}`);
                         if (liveInput) liveInput.value = text;
                     }
                 },
@@ -277,7 +285,7 @@ export function renderChatDock() {
     if (state.minimizedChats.length > 0) {
         const stack = el('div', { className: 'chat-minimized-stack' }, state.minimizedChats.map((threadId) => {
             const contact = peerForThread(threadId, state);
-            if (!contact) return null;
+            if (!contact || (!contact.isGroup && blocked.has(contact.id))) return null;
             const unread = state.threads[threadId]?.unread || 0;
             return el('button', {
                 type: 'button',

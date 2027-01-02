@@ -155,9 +155,14 @@ export function openSharePostModal(post) {
             onClick: async () => {
                 const permalink = `${window.location.origin}${window.location.pathname}#/post/${post.id}`;
                 try {
-                    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(permalink);
-                    closeModal();
-                    showToast('Post link copied!');
+                    if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(permalink);
+                        closeModal();
+                        showToast('Post link copied!');
+                    } else {
+                        closeModal();
+                        showToast(`Permalink: #/post/${post.id}`);
+                    }
                 } catch {
                     closeModal();
                     showToast(`Permalink: #/post/${post.id}`);

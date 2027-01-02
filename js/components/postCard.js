@@ -6,6 +6,7 @@
 
 import { store } from '../state/store.js';
 import { el, avatarEl, formatRelativeTime, isSafeImageUrl } from '../utils/dom.js';
+import { findByFocusKey } from '../utils/renderBus.js';
 import { iconSvg, reactionBadge } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
 import { renderRichText } from '../utils/richText.js';
@@ -273,7 +274,7 @@ export function renderPostCard(post, { expandAllComments = false, eagerMedia = f
                 type: 'button',
                 onClick: () => {
                     expandCommentsForPost(post.id);
-                    document.querySelector(`[data-focus-key="comment-${post.id}"]`)?.focus();
+                    findByFocusKey(`comment-${post.id}`)?.focus();
                 },
             }, `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`),
             el('span', {}, `${post.shares} ${post.shares === 1 ? 'share' : 'shares'}`),

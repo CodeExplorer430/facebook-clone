@@ -114,13 +114,15 @@
     display: flex;
     align-items: center;
     background: var(--bg-input);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     border-radius: var(--radius-pill);
     padding: 4px 12px;
 }
 
 .comment-input-box:focus-within {
-    border-color: var(--fb-blue);
+    border-color: var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .comment-input-box input {

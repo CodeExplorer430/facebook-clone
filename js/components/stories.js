@@ -110,6 +110,8 @@ function openStoryViewer(startStoryIdOrIdx) {
 
     function renderSlide(isInitial = false) {
         if (closed) return;
+        holdingPause = false;
+        typingPause = false;
         const hadFocusInside = Boolean(stage.contains(document.activeElement));
         clear(stage);
         const latest = store.getState();
@@ -245,13 +247,15 @@ function openStoryViewer(startStoryIdOrIdx) {
     }
 
     renderSlide(true);
-    timer = setInterval(() => {
-        if (closed || paused || typingPause || holdingPause) return;
-        progress += 4;
-        const fills = root.querySelectorAll('.story-progress-fill');
-        if (fills[slideIdx]) fills[slideIdx].style.width = `${Math.min(100, progress)}%`;
-        if (progress >= 100) advance(1);
-    }, 200);
+    if (!closed) {
+        timer = setInterval(() => {
+            if (closed || paused || typingPause || holdingPause) return;
+            progress += 4;
+            const fills = root.querySelectorAll('.story-progress-fill');
+            if (fills[slideIdx]) fills[slideIdx].style.width = `${Math.min(100, progress)}%`;
+            if (progress >= 100) advance(1);
+        }, 200);
+    }
 }
 
 export function renderStoriesRail() {

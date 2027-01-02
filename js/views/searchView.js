@@ -12,6 +12,7 @@ import { requestViewRender } from '../utils/renderBus.js';
 import { renderPostCard } from '../components/postCard.js';
 
 let searchCategory = 'all';
+let lastQueryParam = null;
 let lastResetGen = -1;
 
 const SEARCH_CATS = [
@@ -30,6 +31,7 @@ export function renderSearchView(queryParam = '') {
     if (gen !== lastResetGen) {
         lastResetGen = gen;
         searchCategory = 'all';
+        lastQueryParam = null;
     }
     const state = store.getState();
     const locale = state.locale || 'en';
@@ -37,6 +39,10 @@ export function renderSearchView(queryParam = '') {
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
     const rawQuery = String(queryParam || '').trim();
+    if (rawQuery !== lastQueryParam) {
+        lastQueryParam = rawQuery;
+        searchCategory = 'all';
+    }
     const q = rawQuery.toLowerCase();
 
     const matches = (str) => !q || String(str || '').toLowerCase().includes(q);

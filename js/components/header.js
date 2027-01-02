@@ -86,6 +86,7 @@ export function renderHeader(routeName = currentRouteName) {
         .reduce((sum, th) => sum + (th.archived || th.muted ? 0 : (th.unread || 0)), 0);
 
     clear(header);
+    header.classList.remove('search-open');
 
     const searchDropdown = el('div', {
         id: 'global-search-listbox',

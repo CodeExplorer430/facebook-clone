@@ -1,5 +1,6 @@
 /* Design tokens for Meta Facebook Web UI (Light & Dark modes) */
 :root {
+    color-scheme: light;
     /* Brand & Semantic Colors */
     --fb-blue: #0866ff;
     --fb-blue-text: #0052d4;
@@ -70,6 +71,7 @@
 }
 
 [data-theme="dark"] {
+    color-scheme: dark;
     --fb-blue: #1b74e4;
     --fb-blue-text: #6ab0ff;
     --fb-blue-hover: #1565c9;

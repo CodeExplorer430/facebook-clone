@@ -17,6 +17,10 @@ import {
 
 export { CHAT_THEMES, getThreadPeerId };
 
+function isPlainMap(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
 function resolveThreadKey(s, threadIdOrUserId) {
     if (typeof threadIdOrUserId !== 'string' || !threadIdOrUserId) return '';
     const existing = Object.prototype.hasOwnProperty.call(s.threads, threadIdOrUserId)
@@ -134,9 +138,9 @@ export function createMessengerActions(getState, commit, meta = {}) {
             const thread = ensureAuthorizedThread(s, threadId);
             if (!thread) return;
             thread.archived = false;
-            if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+            if (!isPlainMap(thread.archivedByUser)) thread.archivedByUser = {};
             thread.archivedByUser[s.currentUserId] = false;
-            if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+            if (!isPlainMap(thread.unreadByUser)) thread.unreadByUser = {};
             for (const pid of thread.participants || []) {
                 if (pid !== s.currentUserId) {
                     thread.unreadByUser[pid] = (Number(thread.unreadByUser[pid]) || 0) + 1;
@@ -153,14 +157,17 @@ export function createMessengerActions(getState, commit, meta = {}) {
             const current = getState();
             const resolvedKey = resolveThreadKey(current, threadId);
             if (!resolvedKey) return;
+            const existing = Object.prototype.hasOwnProperty.call(current.threads, resolvedKey) ? current.threads[resolvedKey] : null;
+            const peerId = existing && !existing.isGroup ? getThreadPeerId(existing, current.currentUserId) : (!existing ? threadId : null);
+            if (peerId && (current.blockedUserIds || []).includes(peerId)) return;
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (!thread) return;
                 const tid = thread.id;
                 thread.unread = 0;
                 thread.archived = false;
-                if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
-                if (!thread.archivedByUser || typeof thread.archivedByUser !== 'object') thread.archivedByUser = {};
+                if (!isPlainMap(thread.unreadByUser)) thread.unreadByUser = {};
+                if (!isPlainMap(thread.archivedByUser)) thread.archivedByUser = {};
                 thread.unreadByUser[s.currentUserId] = 0;
                 thread.archivedByUser[s.currentUserId] = false;
                 s.minimizedChats = s.minimizedChats.filter((id) => id !== tid);
@@ -194,7 +201,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 const thread = ensureAuthorizedThread(s, key, { createIfMissing: false });
                 if (thread) {
                     thread.unread = 0;
-                    if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+                    if (!isPlainMap(thread.unreadByUser)) thread.unreadByUser = {};
                     thread.unreadByUser[s.currentUserId] = 0;
                 }
             });
@@ -205,7 +212,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 if (thread) {
                     thread.unread = Math.max(1, Number(thread.unread) || 0);
-                    if (!thread.unreadByUser || typeof thread.unreadByUser !== 'object') thread.unreadByUser = {};
+                    if (!isPlainMap(thread.unreadByUser)) thread.unreadByUser = {};
                     thread.unreadByUser[s.currentUserId] = thread.unread;
                 }
             });

@@ -6,9 +6,9 @@
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isSafeImageUrl, isSafeAudioUrl } from '../utils/dom.js';
 import { isValidLocale } from '../utils/i18n.js';
-import { cleanFriendshipsMap, savePersonaSnapshot, syncPersonaFields } from './storePersona.js';
+import { cleanFriendshipsMap, savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields } from './storePersona.js';
 
-export { savePersonaSnapshot, syncPersonaFields };
+export { savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields };
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_SETTINGS_KEYS = new Set([
@@ -169,9 +169,9 @@ export function normalizeState(candidate) {
                 participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string') : [],
                 messages: Array.isArray(th.messages) ? th.messages.filter(isPlainObject) : [],
                 unread: Number.isFinite(Number(th.unread)) ? Math.max(0, Math.floor(Number(th.unread))) : 0,
-                ...(unreadByUser ? { unreadByUser } : {}),
-                ...(mutedByUser ? { mutedByUser } : {}),
-                ...(archivedByUser ? { archivedByUser } : {}),
+                ...(unreadByUser ? { unreadByUser } : { unreadByUser: undefined }),
+                ...(mutedByUser ? { mutedByUser } : { mutedByUser: undefined }),
+                ...(archivedByUser ? { archivedByUser } : { archivedByUser: undefined }),
             };
         }
     }
@@ -297,6 +297,15 @@ export function sanitizeImportedUrls(data) {
     for (const notif of data.notifications || []) {
         if (!isPlainObject(notif)) continue;
         if (typeof notif.route !== 'string' || !notif.route.startsWith('#/')) notif.route = '#/feed';
+    }
+    if (isPlainObject(data.notificationsByUser)) {
+        for (const list of Object.values(data.notificationsByUser)) {
+            if (!Array.isArray(list)) continue;
+            for (const notif of list) {
+                if (!isPlainObject(notif)) continue;
+                if (typeof notif.route !== 'string' || !notif.route.startsWith('#/')) notif.route = '#/feed';
+            }
+        }
     }
     return data;
 }

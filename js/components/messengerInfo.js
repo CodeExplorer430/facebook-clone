@@ -119,8 +119,9 @@ export function renderMessengerInfoDrawer({ thread, peer, searchTerm, onSearchCh
             el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, thread.participants.map((uid) => {
                 const u = state.users[uid];
                 if (!u) return null;
+                const memberBlocked = (state.blockedUserIds || []).includes(u.id);
                 return el('a', { href: `#/profile/${u.id}`, className: 'side-item', style: 'padding:4px 6px;' }, [
-                    avatarEl(u, { size: 'xs', showOnline: showActive && u.online }),
+                    avatarEl(u, { size: 'xs', showOnline: showActive && !memberBlocked && u.online }),
                     el('span', { style: 'font-size:13.5px;' }, u.name),
                 ]);
             })),

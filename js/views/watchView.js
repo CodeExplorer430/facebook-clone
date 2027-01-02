@@ -328,8 +328,12 @@ export function renderWatchView(targetVideoId = null) {
                     onClick: async () => {
                         const permalink = `${window.location.origin}${window.location.pathname}#/watch/${vid.id}`;
                         try {
-                            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(permalink);
-                            showToast('Video link copied!');
+                            if (navigator.clipboard?.writeText) {
+                                await navigator.clipboard.writeText(permalink);
+                                showToast('Video link copied!');
+                            } else {
+                                showToast(`Link: #/watch/${vid.id}`);
+                            }
                         } catch {
                             showToast(`Link: #/watch/${vid.id}`);
                         }

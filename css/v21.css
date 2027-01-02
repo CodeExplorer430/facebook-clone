@@ -255,6 +255,7 @@ body.has-offline-banner .messenger-pane-right.drawer-open {
 /* v2.7.0 Structured Marketplace Offer Cards in Messenger & Chat Dock */
 .msg-offer-card {
     width: min(296px, 78vw);
+    max-width: 100%;
     border-radius: var(--radius-lg);
     background: var(--bg-surface);
     color: var(--text-primary);

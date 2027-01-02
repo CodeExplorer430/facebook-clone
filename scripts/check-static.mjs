@@ -73,6 +73,9 @@ for (const file of files) {
         if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
             errors.push('sw.js: unsafe HTML sink forbidden');
         }
+        if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b/.test(content)) {
+            errors.push('sw.js: root-absolute asset/page path forbidden (must be relative ./...)');
+        }
         const block = content.match(/const\s+CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
         if (!block) {
             errors.push('sw.js: missing CORE_ASSETS array');
@@ -129,7 +132,7 @@ for (const file of files) {
         for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {
             referencedAssets.add(match[1]);
         }
-        if (/['"`]\/(?:images|css|js|home\.html|index\.html)\b/.test(content)) {
+        if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b/.test(content)) {
             errors.push(`${file.rel}: root-absolute asset/page path forbidden (must be relative ./...)`);
         }
     }
@@ -150,9 +153,9 @@ for (const file of files) {
     }
 }
 
-for (const htmlShell of ['./index.html', './home.html', './404.html']) {
+for (const htmlShell of ['./index.html', './home.html', './404.html', './manifest.webmanifest']) {
     if (!swAssets.has(htmlShell)) {
-        errors.push(`sw.js: HTML shell missing from CORE_ASSETS offline precache: ${htmlShell}`);
+        errors.push(`sw.js: core shell/manifest missing from CORE_ASSETS offline precache: ${htmlShell}`);
     }
 }
 

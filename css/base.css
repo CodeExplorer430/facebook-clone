@@ -51,6 +51,12 @@ select {
     color: var(--text-primary);
 }
 
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
 button {
     cursor: pointer;
     border: none;
@@ -275,7 +281,7 @@ html.reduced-motion *::after {
     color: var(--text-secondary);
 }
 
-.icon-btn.btn-ghost:hover:not(:disabled) {
+.icon-btn.btn-ghost:hover:not(:disabled):not(.active) {
     background: var(--bg-hover);
     color: var(--text-primary);
 }
@@ -363,9 +369,9 @@ html.reduced-motion *::after {
 .field-input:focus,
 .field-textarea:focus,
 .field-select:focus {
-    outline: none;
-    border-color: var(--fb-blue);
-    box-shadow: 0 0 0 2px var(--fb-blue-soft);
+    border-color: var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
 }
 
 .field-error {
