@@ -39,7 +39,7 @@ const failures = [];
 for (const file of files.sort((a, b) => a.rel.localeCompare(b.rel))) {
     if (VENDOR_EXCEPTIONS.has(file.rel)) continue;
     const content = await fs.readFile(file.abs, 'utf8');
-    const lines = content.length === 0 ? 0 : content.split(/\r?\n/).length;
+    const lines = content.length === 0 ? 0 : content.replace(/\r?\n$/, '').split(/\r?\n/).length;
     if (lines > HARD_LIMIT) {
         failures.push(`${file.rel}: ${lines} lines (limit ${HARD_LIMIT})`);
     } else if (lines > WARN_LIMIT) {

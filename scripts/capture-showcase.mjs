@@ -140,7 +140,7 @@ try {
 
     // 11. Mobile 390px (Messenger Dark + Feed Light)
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${base}/home.html#/messages/user2`, { waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.messenger-layout');
     await snap(page, 'mobile-messenger');
 

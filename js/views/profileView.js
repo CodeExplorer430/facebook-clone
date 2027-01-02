@@ -183,12 +183,14 @@ export function renderProfileView(targetUserId = null) {
                 el('h2', { style: 'font-size:18px;' }, `Friends (${friendsList.length})`),
                 el('button', { type: 'button', className: 'btn btn-ghost', style: 'font-size:13px;', onClick: () => { activeTab = 'friends'; requestViewRender(); } }, 'See all'),
             ]),
-            el('div', { className: 'mini-grid-3' }, friendsList.slice(0, 6).map((f) =>
-                el('a', { href: `#/profile/${f.id}`, style: 'text-align:center;color:var(--text-primary);font-size:12px;font-weight:600;' }, [
-                    el('img', { src: f.avatar, alt: f.name, loading: 'lazy', decoding: 'async' }),
-                    el('div', { style: 'margin-top:3px;' }, f.name.split(' ')[0]),
-                ])
-            )),
+            friendsList.length
+                ? el('div', { className: 'mini-grid-3' }, friendsList.slice(0, 6).map((f) =>
+                    el('a', { href: `#/profile/${f.id}`, style: 'text-align:center;color:var(--text-primary);font-size:12px;font-weight:600;' }, [
+                        el('img', { src: f.avatar, alt: f.name, loading: 'lazy', decoding: 'async' }),
+                        el('div', { style: 'margin-top:3px;' }, f.name.split(' ')[0]),
+                    ])
+                ))
+                : el('p', { className: 'search-result-meta' }, 'No friends to show yet.'),
         ]),
     ]);
 
@@ -219,16 +221,18 @@ export function renderProfileView(targetUserId = null) {
         bodyNode = el('div', { className: 'profile-body single-col' }, [
             el('section', { className: 'card', style: 'padding:18px;' }, [
                 el('h2', { style: 'margin-bottom:14px;' }, `Friends (${friendsList.length})`),
-                el('div', { className: 'cards-grid' }, friendsList.map((f) => el('div', { className: 'card person-card' }, [
-                    el('img', { src: f.avatar, alt: f.name, className: 'person-card-photo', loading: 'lazy', decoding: 'async' }),
-                    el('div', { className: 'person-card-body' }, [
-                        el('a', { href: `#/profile/${f.id}`, className: 'person-card-name' }, f.name),
-                        el('span', { className: 'person-card-sub' }, f.location || 'Facebook friend'),
-                        f.id !== state.currentUserId
-                            ? el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(f.id) }, 'Message')
-                            : el('a', { href: '#/profile', className: 'btn btn-secondary btn-block' }, 'Your Profile'),
-                    ]),
-                ]))),
+                friendsList.length
+                    ? el('div', { className: 'cards-grid' }, friendsList.map((f) => el('div', { className: 'card person-card' }, [
+                        el('img', { src: f.avatar, alt: f.name, className: 'person-card-photo', loading: 'lazy', decoding: 'async' }),
+                        el('div', { className: 'person-card-body' }, [
+                            el('a', { href: `#/profile/${f.id}`, className: 'person-card-name' }, f.name),
+                            el('span', { className: 'person-card-sub' }, f.location || 'Facebook friend'),
+                            f.id !== state.currentUserId
+                                ? el('button', { type: 'button', className: 'btn btn-secondary btn-block', onClick: () => store.openChat(f.id) }, 'Message')
+                                : el('a', { href: '#/profile', className: 'btn btn-secondary btn-block' }, 'Your Profile'),
+                        ]),
+                    ])))
+                    : el('div', { className: 'empty-state' }, 'No friends to show yet.'),
             ]),
         ]);
     } else if (activeTab === 'photos') {

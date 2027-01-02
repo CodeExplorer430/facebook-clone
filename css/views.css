@@ -93,6 +93,10 @@
     border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
+.profile-tab-btn:focus-visible {
+    outline-offset: -2px;
+}
+
 .profile-tab-btn.active {
     color: var(--fb-blue-text);
     border-bottom-color: var(--fb-blue-text);

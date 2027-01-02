@@ -146,6 +146,9 @@ export function openCreateStoryModal(opts = {}) {
                     slides.push(makeDefaultSlide(existingCount + slides.length));
                     activeIdx = slides.length - 1;
                     renderAllStudio();
+                    if (slides.length >= maxNewSlides) {
+                        slideTabsRow.querySelector(`[data-focus-key="studio-tab-${activeIdx}"]`)?.focus();
+                    }
                 },
             }, '+ Add slide'));
         }
@@ -159,6 +162,7 @@ export function openCreateStoryModal(opts = {}) {
                     slides.splice(activeIdx, 1);
                     activeIdx = Math.max(0, activeIdx - 1);
                     renderAllStudio();
+                    slideTabsRow.querySelector(`[data-focus-key="studio-tab-${activeIdx}"]`)?.focus();
                 },
             }, 'Remove slide'));
         }

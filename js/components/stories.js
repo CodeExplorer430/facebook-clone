@@ -15,7 +15,7 @@ export { openCreateStoryModal };
 function getVisibleStories(state) {
     const blocked = new Set(state.blockedUserIds || []);
     const snoozed = new Set(state.snoozedAuthorIds || []);
-    return (state.stories || []).filter((st) => !blocked.has(st.authorId) && !snoozed.has(st.authorId));
+    return (state.stories || []).filter((st) => Array.isArray(st.slides) && st.slides.length > 0 && !blocked.has(st.authorId) && !snoozed.has(st.authorId));
 }
 
 function openStoryViewer(startStoryIdOrIdx) {
@@ -121,6 +121,7 @@ function openStoryViewer(startStoryIdOrIdx) {
         const author = latest.users[story.authorId] || latest.users[latest.currentUserId];
         const isOwn = story.authorId === latest.currentUserId;
         const slide = story.slides[slideIdx] || story.slides[0];
+        if (!slide) { stopViewer(); return; }
         const safeImg = isSafeImageUrl(slide.image) ? slide.image : './images/stories/story1.jpg';
         stage.setAttribute('aria-label', `${author.name}'s story`);
 

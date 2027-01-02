@@ -46,10 +46,12 @@ for (const file of files) {
     }
 
     if (ext === '.html') {
-        if (/<script\b[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
+        const scriptMatches = Array.from(content.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi));
+        const scriptOpenCount = (content.match(/<script\b/gi) || []).length;
+        if (scriptOpenCount !== scriptMatches.length || scriptMatches.some((m) => m[1].trim().length > 0)) {
             errors.push(`${file.rel}: inline <script> body forbidden`);
         }
-        if (/\son[a-z]+\s*=/i.test(content)) {
+        if (/<[^>]*[\s/]on[a-z]+\s*=/i.test(content)) {
             errors.push(`${file.rel}: inline on* event handler forbidden`);
         }
         if (/<(?:script|link|img|iframe|video|audio|source)\b[^>]*\b(?:href|src)\s*=\s*["'](?:https?:)?\/\//i.test(content)) {
@@ -70,7 +72,7 @@ for (const file of files) {
         if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
             errors.push('sw.js: eval / new Function forbidden');
         }
-        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
+        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.writeln?\s*\(/.test(content)) {
             errors.push('sw.js: unsafe HTML sink forbidden');
         }
         if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b/.test(content)) {
@@ -126,7 +128,7 @@ for (const file of files) {
         if (/\beval\s*\(|new\s+Function\s*\(/.test(content)) {
             errors.push(`${file.rel}: eval / new Function forbidden`);
         }
-        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.write\s*\(/.test(content)) {
+        if (/\.innerHTML\b|\.outerHTML\b|\.insertAdjacentHTML\s*\(|document\.writeln?\s*\(/.test(content)) {
             errors.push(`${file.rel}: unsafe innerHTML / outerHTML / insertAdjacentHTML / document.write forbidden`);
         }
         for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {

@@ -188,8 +188,14 @@ export function createMessengerActions(getState, commit, meta = {}) {
 
         minimizeChat(threadId) {
             commit((s) => {
-                s.openChats = s.openChats.filter((id) => id !== threadId);
-                if (!s.minimizedChats.includes(threadId)) s.minimizedChats.push(threadId);
+                const key = resolveThreadKey(s, threadId);
+                s.openChats = s.openChats.filter((id) => id !== threadId && id !== key);
+                if (!key) return;
+                const thread = ensureAuthorizedThread(s, key, { createIfMissing: false });
+                if (!thread || thread.archived) return;
+                const peerId = !thread.isGroup ? getThreadPeerId(thread, s.currentUserId) : null;
+                if (peerId && (s.blockedUserIds || []).includes(peerId)) return;
+                if (!s.minimizedChats.includes(thread.id)) s.minimizedChats.push(thread.id);
             });
         },
 
@@ -316,6 +322,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
             }
             if (action === 'accept') {
                 const curListing = (current.marketplace || []).find((item) => item.id === offer.listingId);
+                if (offer.listingId && !curListing) return { ok: false, error: 'This listing is no longer available.' };
                 if (curListing?.sold) return { ok: false, error: 'This listing has already been marked as sold.' };
             }
             let cleanCounter = null;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../../js/state/store.js';
+import { collectMediaRefs } from '../../js/utils/mediaStore.js';
 
 function createMemoryStorage() {
     const map = new Map();
@@ -194,4 +195,44 @@ test('community completeness: share post, pin, snooze/unhide, edit comment, stor
     assert.equal(s.getState().notifications[0].read, !wasRead);
     s.deleteNotification(n0.id);
     assert.ok(!s.getState().notifications.some((n) => n.id === n0.id));
+});
+
+test('v2.9.4 closure: dock persona-sync dedup/cap, minimizeChat auth, deleted-listing offer reject & trimmed IDB refs', () => {
+    const s = createStore(createMemoryStorage());
+    s.openChat('user4');
+    const b = JSON.parse(s.exportState());
+    b.blockedUserIds = [];
+    b.blockedByUser = { user1: ['user2'] };
+    b.threads.user3.archived = false;
+    b.threads.user3.archivedByUser = { user1: true };
+    b.openChats = ['user2', 'user3', 'user8', 'user8', 'gchat-crew', 'gchat-run', 'user1__user4'];
+    b.minimizedChats = ['gchat-crew', 'user8', 'user8', 'user3'];
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.deepEqual(st.openChats, ['gchat-crew', 'gchat-run', 'user1__user4']);
+    assert.deepEqual(st.minimizedChats, ['user8']);
+
+    // minimizeChat rejects nonexistent/archived/blocked threads and resolves valid peer IDs
+    s.minimizeChat('nonexistent-id');
+    s.minimizeChat('user2');
+    s.minimizeChat('user3');
+    assert.deepEqual(s.getState().minimizedChats, ['user8']);
+    s.minimizeChat('user4');
+    assert.deepEqual(s.getState().minimizedChats, ['user8', 'user1__user4']);
+
+    // Deleted listing rejects offer accept
+    const listing = s.createListing({ title: 'Vintage Lens', price: 120, category: 'Electronics', location: 'Manila' });
+    assert.equal(listing.ok, true);
+    const listId = s.getState().marketplace[0].id;
+    s.switchUser('user4');
+    const sent = s.sendMessage('user1', { offer: { listingId: listId, title: 'Vintage Lens', askPrice: 120, amount: 100, sellerId: 'user1' } });
+    assert.equal(sent.ok, true);
+    s.switchUser('user1');
+    s.deleteListing(listId);
+    const acc = s.respondToOffer('user1__user4', sent.message.id, 'accept');
+    assert.equal(acc.ok, false);
+
+    // collectMediaRefs normalizes whitespace-padded idb:// refs
+    const refs = collectMediaRefs({ posts: [{ image: '  idb://img-12345678  ' }] });
+    assert.equal(refs.has('idb://img-12345678'), true);
 });

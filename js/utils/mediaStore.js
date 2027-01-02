@@ -120,12 +120,13 @@ export async function storeDataUrlAsMedia(dataUrl, prefix = 'img') {
 
 export async function getMediaBlob(ref) {
     if (!isIdbMediaRef(ref)) return null;
+    const key = ref.trim();
     const db = await openDb();
     if (!db) return null;
     return new Promise((resolve) => {
         try {
             const tx = db.transaction(STORE_NAME, 'readonly');
-            const req = tx.objectStore(STORE_NAME).get(ref);
+            const req = tx.objectStore(STORE_NAME).get(key);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
         } catch {
@@ -137,32 +138,33 @@ export async function getMediaBlob(ref) {
 export function resolveMediaUrl(ref) {
     if (typeof ref !== 'string') return '';
     if (!isIdbMediaRef(ref)) return ref;
-    return objectUrlCache.get(ref) || '';
+    return objectUrlCache.get(ref.trim()) || '';
 }
 
 export async function hydrateMediaRef(ref) {
     if (!isIdbMediaRef(ref)) return ref || '';
-    if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
-    if (pendingHydrations.has(ref)) return pendingHydrations.get(ref);
+    const key = ref.trim();
+    if (objectUrlCache.has(key)) return objectUrlCache.get(key);
+    if (pendingHydrations.has(key)) return pendingHydrations.get(key);
     const gen = clearGen;
     const task = (async () => {
-        const blob = await getMediaBlob(ref);
+        const blob = await getMediaBlob(key);
         if (!blob || gen !== clearGen) return '';
-        if (objectUrlCache.has(ref)) return objectUrlCache.get(ref);
+        if (objectUrlCache.has(key)) return objectUrlCache.get(key);
         const url = URL.createObjectURL(blob);
-        objectUrlCache.set(ref, url);
+        objectUrlCache.set(key, url);
         return url;
     })().finally(() => {
-        if (pendingHydrations.get(ref) === task) pendingHydrations.delete(ref);
+        if (pendingHydrations.get(key) === task) pendingHydrations.delete(key);
     });
-    pendingHydrations.set(ref, task);
+    pendingHydrations.set(key, task);
     return task;
 }
 
 export function collectMediaRefs(state) {
     const refs = new Set();
     const visit = (val) => {
-        if (isIdbMediaRef(val)) refs.add(val);
+        if (isIdbMediaRef(val)) refs.add(val.trim());
     };
     for (const u of Object.values(state?.users || {})) { visit(u?.avatar); visit(u?.cover); }
     for (const p of state?.posts || []) {
@@ -235,17 +237,18 @@ export async function pruneUnusedMedia(state) {
 
 export async function deleteMediaRef(ref) {
     if (!isIdbMediaRef(ref)) return;
-    const cached = objectUrlCache.get(ref);
+    const key = ref.trim();
+    const cached = objectUrlCache.get(key);
     if (cached) {
         try { URL.revokeObjectURL(cached); } catch {}
-        objectUrlCache.delete(ref);
+        objectUrlCache.delete(key);
     }
     const db = await openDb();
     if (!db) return;
     await new Promise((resolve) => {
         try {
             const tx = db.transaction(STORE_NAME, 'readwrite');
-            tx.objectStore(STORE_NAME).delete(ref);
+            tx.objectStore(STORE_NAME).delete(key);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
             tx.onabort = () => resolve();

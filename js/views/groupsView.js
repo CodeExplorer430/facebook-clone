@@ -131,7 +131,7 @@ export function renderGroupsView(groupId = null) {
         const list = groupsTab === 'yours' ? joinedGroups : visibleGroups;
         content = el('div', { style: 'max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:14px;' }, [
             el('h2', { style: 'font-size:20px;' }, groupsTab === 'yours' ? 'Your Groups' : 'Discover Communities'),
-            ...list.map((grp) => el('article', { className: 'card group-card' }, [
+            list.length ? list.map((grp) => el('article', { className: 'card group-card' }, [
                 el('a', { href: `#/groups/${grp.id}` }, el('img', { src: grp.avatar, alt: grp.name, className: 'group-cover-thumb', loading: 'lazy', decoding: 'async' })),
                 el('div', { style: 'flex:1;min-width:0;' }, [
                     el('a', { href: `#/groups/${grp.id}`, style: 'font-size:16px;font-weight:700;color:var(--text-primary);' }, grp.name),
@@ -150,7 +150,12 @@ export function renderGroupsView(groupId = null) {
                         },
                     }, grp.joined ? t('joined', {}, locale) : t('joinGroup', {}, locale)),
                 ]),
-            ])),
+            ])) : el('div', { className: 'card empty-state' }, [
+                el('p', {}, groupsTab === 'yours' ? "You haven't joined any groups yet." : 'No communities available to discover right now.'),
+                groupsTab === 'yours'
+                    ? el('button', { type: 'button', className: 'btn btn-primary', style: 'margin-top:10px;', onClick: () => { groupsTab = 'discover'; requestViewRender(); } }, 'Discover Groups')
+                    : null,
+            ]),
         ]);
     }
 

@@ -100,7 +100,7 @@ export function createSocialActions(getState, commit) {
                 const target = poll.options.find((o) => o.id === optionId);
                 if (!target) return;
                 if (!poll.votesByUser || typeof poll.votesByUser !== 'object' || Array.isArray(poll.votesByUser)) poll.votesByUser = {};
-                const prevId = poll.votesByUser[s.currentUserId] ?? poll.userVoteId;
+                const prevId = Object.prototype.hasOwnProperty.call(poll.votesByUser, s.currentUserId) ? poll.votesByUser[s.currentUserId] : poll.userVoteId;
                 if (prevId) {
                     const prevOpt = poll.options.find((o) => o.id === prevId);
                     if (prevOpt) prevOpt.votes = Math.max(0, (prevOpt.votes || 0) - 1);

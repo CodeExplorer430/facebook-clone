@@ -300,4 +300,40 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     assert.equal(hdrFit, true, 'Expanded 360px .search-shell must not overlap .header-right');
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1440, height: 900 });
+
+    // v2.9.4: Search Escape preserves value sync, Events create switches tab, Groups empty state & Watch mini-player bounds
+    await page.click('#global-search-input');
+    await page.fill('#global-search-input', 'coffee');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#global-search-input').inputValue(), 'coffee', 'Escape must not desync search input value');
+
+    await page.goto(`${baseUrl}/home.html#/events`, { waitUntil: 'networkidle' });
+    await page.locator('.view-sidebar button:has-text("Interested")').click();
+    await page.locator('button:has-text("Create New Event")').click();
+    await page.fill('#event-title-input', 'Roof Deck Acoustic Night');
+    await page.click('.modal-dialog button[type="submit"]');
+    await page.waitForSelector('text=Roof Deck Acoustic Night');
+
+    await page.goto(`${baseUrl}/home.html#/watch`, { waitUntil: 'networkidle' });
+    await page.locator('button[aria-label="Open floating mini-player"]').first().click();
+    await page.waitForSelector('#watch-mini-player');
+    const miniFits = await page.evaluate(() => {
+        const card = document.querySelector('#watch-mini-player')?.getBoundingClientRect();
+        const closeBtn = document.querySelector('#watch-mini-player button[aria-label="Close mini-player"]')?.getBoundingClientRect();
+        return Boolean(card && closeBtn && closeBtn.right <= card.right + 1);
+    });
+    assert.equal(miniFits, true, 'Watch mini-player controls must fit inside card');
+    await page.click('#watch-mini-player button[aria-label="Close mini-player"]');
+
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.switchUser('user2');
+    });
+    await page.goto(`${baseUrl}/home.html#/groups`, { waitUntil: 'networkidle' });
+    await page.locator('.view-sidebar button:has-text("Your Groups")').click();
+    await page.waitForSelector('.empty-state:has-text("haven\'t joined any groups yet")');
+    await page.evaluate(async () => {
+        const mod = await import('./js/state/store.js');
+        mod.store.switchUser('user1');
+    });
 }

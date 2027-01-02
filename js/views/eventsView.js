@@ -44,6 +44,8 @@ export function openCreateEventModal() {
         className: 'login-form',
         onSubmit: (event) => {
             event.preventDefault();
+            const prevTab = eventsTab;
+            eventsTab = 'hosting';
             const res = store.createEvent({
                 title: titleInput.value,
                 dateLabel: dateInput.value,
@@ -52,6 +54,7 @@ export function openCreateEventModal() {
                 cover: uploader.getValue(),
             });
             if (!res.ok) {
+                eventsTab = prevTab;
                 errBox.textContent = res.error;
                 errBox.classList.remove('hidden');
                 return;

@@ -67,8 +67,11 @@ function openStreamModal(streamId) {
         followBtn.textContent = stream.following ? 'Following' : 'Follow';
         followBtn.className = `btn ${stream.following ? 'btn-secondary' : 'btn-primary'}`;
 
+        const blocked = new Set(state.blockedUserIds || []);
+        const blockedNames = new Set([...blocked].map((id) => state.users[id]?.name).filter(Boolean));
         clear(chatList);
         for (const msg of stream.chat || []) {
+            if ((msg.authorId && blocked.has(msg.authorId)) || blockedNames.has(msg.author)) continue;
             chatList.appendChild(el('div', { className: 'stream-chat-msg' }, [
                 el('strong', {}, msg.author),
                 el('span', {}, msg.text),

@@ -62,7 +62,7 @@ export function createMessengerComposer({
     }
 
     function onDocKey(event) {
-        if (event.key === 'Escape' && emojiNode) {
+        if (event.key === 'Escape' && emojiNode && !document.querySelector('#modal-root [aria-modal="true"]')) {
             event.stopImmediatePropagation();
             closeEmoji({ restoreFocus: true });
         }

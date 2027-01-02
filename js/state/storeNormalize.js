@@ -252,20 +252,20 @@ export function normalizeState(candidate) {
     const cleanedActivityByUser = cleanObjArrayByUser(candidate.activityByUser, cleanUserIdSet);
     const cleanedNotifsByUser = cleanObjArrayByUser(candidate.notificationsByUser, cleanUserIdSet);
 
+    const uid = candidate.currentUserId;
     const activeThreads = Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads;
     const activeBlocked = cleanStringArray(candidate.blockedUserIds, []);
-    const blockedSet = new Set(activeBlocked);
+    const hasBlockedMap = cleanedBlockedByUser && Object.prototype.hasOwnProperty.call(cleanedBlockedByUser, uid);
+    const blockedSet = new Set(hasBlockedMap ? cleanedBlockedByUser[uid] : activeBlocked);
     const isAllowedDockThread = (tid) => {
-        if (!Object.prototype.hasOwnProperty.call(activeThreads, tid)) return false;
-        const th = activeThreads[tid];
-        if (!th || th.archived) return false;
-        if (!(th.participants || []).includes(candidate.currentUserId)) return false;
-        if (!th.isGroup) {
-            const peer = (th.participants || []).find((p) => p !== candidate.currentUserId);
-            if (peer && blockedSet.has(peer)) return false;
-        }
-        return true;
+        const th = Object.prototype.hasOwnProperty.call(activeThreads, tid) ? activeThreads[tid] : null;
+        const archived = th?.archivedByUser && Object.prototype.hasOwnProperty.call(th.archivedByUser, uid) ? th.archivedByUser[uid] : Boolean(th?.archived);
+        if (!th || archived || !(th.participants || []).includes(uid)) return false;
+        const peer = !th.isGroup ? (th.participants || []).find((p) => p !== uid) : null;
+        return !(peer && blockedSet.has(peer));
     };
+    const normOpenChats = [...new Set(cleanStringArray(candidate.openChats, []).filter(isAllowedDockThread))].slice(-3);
+    const normMinChats = [...new Set(cleanStringArray(candidate.minimizedChats, []).filter((id) => !normOpenChats.includes(id) && isAllowedDockThread(id)))];
 
     return {
         ...defaults,
@@ -277,8 +277,8 @@ export function normalizeState(candidate) {
         theme: candidate.theme === 'dark' ? 'dark' : 'light',
         locale: isValidLocale(candidate.locale) ? candidate.locale : 'en',
         hiddenPostIds: cleanStringArray(candidate.hiddenPostIds, defaults.hiddenPostIds),
-        openChats: cleanStringArray(candidate.openChats, []).filter(isAllowedDockThread),
-        minimizedChats: cleanStringArray(candidate.minimizedChats, []).filter(isAllowedDockThread),
+        openChats: normOpenChats,
+        minimizedChats: normMinChats,
         friendships: cleanedFriendships || defaults.friendships,
         ...(cleanedFriendshipsByUser ? { friendshipsByUser: cleanedFriendshipsByUser } : { friendshipsByUser: undefined }),
         stories: cleanStories(candidate.stories, defaults.stories),

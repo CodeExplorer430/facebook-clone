@@ -68,6 +68,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', basePath = 
             }
 
             if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
+            if (reqPath.includes('\\') || reqPath.includes('\0')) {
+                res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
+                return;
+            }
 
             const cleanSegments = reqPath.split('/').filter(Boolean);
             const blockedTop = new Set([

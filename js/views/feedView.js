@@ -108,9 +108,11 @@ export function renderFeedView() {
     ]);
 
     const snoozed = new Set(state.snoozedAuthorIds || []);
+    const blockedGroupIds = new Set((state.groups || []).filter((g) => g.ownerId && blocked.has(g.ownerId)).map((g) => g.id));
     const visiblePosts = state.posts.filter((p) => {
         if (state.hiddenPostIds.includes(p.id)) return false;
         if (snoozed.has(p.authorId) || blocked.has(p.authorId)) return false;
+        if (p.groupId && blockedGroupIds.has(p.groupId)) return false;
         if (feedFilter === 'photos') return Boolean(p.image || p.images?.length);
         if (feedFilter === 'groups') return Boolean(p.groupId);
         return true;

@@ -149,6 +149,7 @@ export function renderHeader(routeName = currentRouteName) {
         onKeydown: (event) => {
             const options = Array.from(searchDropdown.querySelectorAll('[role="option"]'));
             if (event.key === 'Escape') {
+                event.preventDefault();
                 closeSearchDropdown();
                 searchInput.blur();
                 return;

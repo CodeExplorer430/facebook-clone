@@ -32,6 +32,7 @@ export function openCallModal({ peerName, peerAvatar, video = false }) {
         playsinline: true,
         'aria-label': 'Your camera preview',
     });
+    localVideo.muted = true;
 
     function stopTracks() {
         closed = true;

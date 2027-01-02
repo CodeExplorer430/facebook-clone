@@ -151,7 +151,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
             .filter((th) => msgFilter === 'inbox' || th.unread > 0)
             .filter((th) => {
                 const otherId = getThreadPeerId(th, state.currentUserId);
-                const label = th.isGroup ? th.name : (state.users[otherId]?.name || '');
+                const label = th.isGroup ? String(th.name || 'Group Chat') : (state.users[otherId]?.name || '');
                 return !q || label.toLowerCase().includes(q);
             })
             .sort((a, b) => (b.messages[b.messages.length - 1]?.createdAt || 0) - (a.messages[a.messages.length - 1]?.createdAt || 0));
@@ -165,7 +165,7 @@ export function renderHeaderPopover(activePopover, closePopovers, rerender) {
                     || thread.participants.find((id) => id !== state.currentUserId))
                 : getThreadPeerId(thread, state.currentUserId);
             const peer = thread.isGroup
-                ? { name: thread.name, avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: false }
+                ? { name: String(thread.name || 'Group Chat'), avatar: state.users[otherId]?.avatar || './images/avatars/user2.jpg', online: false }
                 : (state.users[otherId] || me);
             panel.appendChild(el('button', {
                 type: 'button',

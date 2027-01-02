@@ -9,6 +9,15 @@
     max-width: 96vw;
 }
 
+.lightbox-stage > figure {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.lightbox-stage .lightbox-img {
+    max-width: 100%;
+}
+
 .lightbox-nav-btn {
     width: 44px;
     height: 44px;
@@ -174,9 +183,15 @@ html.compact-mode .feed-column {
     [data-theme="dark"] {
         --bg-canvas: #ffffff;
         --bg-surface: #ffffff;
+        --bg-input: #f0f2f5;
+        --comment-bubble-bg: #f0f2f5;
+        --comment-bubble-border: #cccccc;
         --text-primary: #000000;
         --text-secondary: #333333;
+        --text-muted: #444444;
         --border-subtle: #cccccc;
+        --fb-blue-text: #0052d4;
+        --fb-red-text: #c41635;
     }
 
     body {
