@@ -168,12 +168,16 @@ export function renderHeader(routeName = currentRouteName) {
             if (event.key === 'Enter') {
                 if (activeOptionIdx >= 0 && options[activeOptionIdx]) {
                     event.preventDefault();
-                    options[activeOptionIdx].click();
+                    const chosen = options[activeOptionIdx];
+                    closeSearchDropdown();
+                    searchInput.blur();
+                    chosen.click();
                     return;
                 }
                 const q = searchInput.value.trim();
-                if (q) store.addRecentSearch(q);
                 closeSearchDropdown();
+                searchInput.blur();
+                if (q) store.addRecentSearch(q);
                 navigateTo('search', q || null);
             }
         },

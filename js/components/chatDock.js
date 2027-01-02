@@ -40,7 +40,9 @@ function sendWithReply(threadId, payload) {
         store.receiveSimulatedReply(threadId, gen);
         const afterCount = store.getState().threads[threadId]?.messages?.length ?? -1;
         if (afterCount === beforeCount && parseHash(window.location.hash).name !== 'messages') {
+            const snap = captureFocusState();
             renderChatDock();
+            restoreFocusState(snap);
         }
     }, 650);
     replyTimers.set(threadId, timer);
@@ -235,7 +237,12 @@ export function renderChatDock() {
                         type: 'button',
                         className: 'icon-btn icon-btn-sm btn-ghost',
                         'aria-label': `Close chat with ${contact.name}`,
-                        onClick: () => { draftByThread.delete(threadId); store.closeChat(threadId); },
+                        onClick: () => {
+                            input.value = '';
+                            draftByThread.delete(threadId);
+                            store.closeChat(threadId);
+                            draftByThread.delete(threadId);
+                        },
                     }, iconSvg('close', { size: 15 })),
                 ]),
             ]),

@@ -46,7 +46,7 @@ for (const file of files) {
     }
 
     if (ext === '.html') {
-        if (/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
+        if (/<script(?![^>]*\s+src\s*=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(content)) {
             errors.push(`${file.rel}: inline <script> body forbidden`);
         }
         if (/\son[a-z]+\s*=/i.test(content)) {

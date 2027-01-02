@@ -292,3 +292,61 @@ test('v2.9.1 closure: reload keeps post-switch searches/activity/notifications, 
     assert.equal(s3.getState().posts[0].userReaction, null);
     assert.equal(s3.getState().groups[0].joined, false);
 });
+
+test('v2.9.2 closure: reaction prototype guard, nested primitive map normalization, captionless shared post edit, quota retry trim & blocked group reply fallback', () => {
+    const mem = createMemoryStorage();
+    const s = createStore(mem);
+
+    // 1. Imported prototype/invalid userReaction & primitive nested maps + non-plain offer
+    const tampered = JSON.parse(s.exportState());
+    tampered.posts[0].userReaction = 'constructor';
+    tampered.posts[0].userReactions = { user1: 'toString' };
+    tampered.posts[0].comments[0].likedByUsers = 123;
+    tampered.videos[0].likedByUsers = 123;
+    tampered.events[0].rsvpsByUser = 123;
+    tampered.threads.user2.nicknames = 123;
+    tampered.threads.user2.messages[0].reactions = 123;
+    tampered.threads.user2.messages[0].offer = 'corrupt-offer';
+    assert.equal(s.importState(JSON.stringify(tampered)).ok, true);
+    s.setReaction(tampered.posts[0].id, 'like');
+    assert.equal(Object.prototype.hasOwnProperty.call(s.getState().posts[0].reactions, 'constructor'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(s.getState().posts[0].reactions, 'toString'), false);
+    s.toggleCommentLike(tampered.posts[0].id, tampered.posts[0].comments[0].id);
+    s.toggleWatchLike(tampered.videos[0].id);
+    s.rsvpEvent(tampered.events[0].id, 'going');
+    s.setChatNickname('user2', 'user2', 'SJ');
+    s.reactToMessage('user2', tampered.threads.user2.messages[0].id, '❤️');
+    assert.equal(s.getState().threads.user2.messages[0].offer, null);
+
+    // 2. Captionless shared post remains editable
+    const shared = s.sharePostToFeed('post-1', '', 'public');
+    assert.equal(shared.ok, true);
+    assert.equal(s.editPost(shared.post.id, { text: '', privacy: 'only_me' }).ok, true);
+    assert.equal(s.getState().posts.find((p) => p.id === shared.post.id).privacy, 'only_me');
+
+    // 3. Group simulated reply skips blocked first participant and uses next unblocked member
+    s.toggleBlockUser('user2');
+    const beforeGcLen = s.getState().threads['gchat-crew'].messages.length;
+    s.receiveSimulatedReply('gchat-crew');
+    assert.equal(s.getState().threads['gchat-crew'].messages.length, beforeGcLen + 1);
+    assert.notEqual(s.getState().threads['gchat-crew'].messages.at(-1).from, 'user2');
+
+    // 4. Quota retry trims activityByUser alongside activityLog
+    let failOnce = false;
+    const quotaMap = new Map();
+    const quotaStore = createStore({
+        getItem: (k) => (quotaMap.has(k) ? quotaMap.get(k) : null),
+        setItem: (k, v) => {
+            if (failOnce) { failOnce = false; throw new Error('QuotaExceededError'); }
+            quotaMap.set(k, String(v));
+        },
+        removeItem: (k) => quotaMap.delete(k),
+    });
+    quotaStore.switchUser('user2');
+    quotaStore.switchUser('user1');
+    for (let i = 0; i < 15; i += 1) quotaStore.createEvent({ title: `Ev ${i}` });
+    failOnce = true;
+    quotaStore.createEvent({ title: 'Trigger Quota Trim' });
+    assert.equal(quotaStore.getState().activityLog.length, 10);
+    assert.equal(quotaStore.getState().activityByUser.user1.length, 10);
+});

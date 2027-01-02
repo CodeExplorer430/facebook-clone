@@ -149,6 +149,8 @@ export function iconSvg(name, { size = 20, filled = false, color = 'currentColor
         if (cutoutIcon && idx > 0) {
             path.setAttribute('stroke', 'var(--bg-surface)');
             path.setAttribute('fill', name === 'watch' ? 'var(--bg-surface)' : 'none');
+        } else if (filled && name === 'groups' && idx >= 4) {
+            path.setAttribute('fill', 'none');
         }
         svg.appendChild(path);
     });

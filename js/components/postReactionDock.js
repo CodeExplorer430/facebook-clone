@@ -57,12 +57,12 @@ export function createReactionActionItem(post, locale) {
     const openDockSoon = () => {
         clearTimeout(closeTimer);
         clearTimeout(openTimer);
-        openTimer = setTimeout(() => setDockOpen(true), 150);
+        openTimer = setTimeout(() => { if (reactionDock.isConnected) setDockOpen(true); }, 150);
     };
     const closeDockSoon = () => {
         clearTimeout(openTimer);
         clearTimeout(closeTimer);
-        closeTimer = setTimeout(() => setDockOpen(false), 360);
+        closeTimer = setTimeout(() => { if (reactionDock.isConnected) setDockOpen(false); }, 360);
     };
 
     reactionDock.addEventListener('mouseenter', () => { clearTimeout(closeTimer); setDockOpen(true); });
@@ -102,8 +102,10 @@ export function createReactionActionItem(post, locale) {
         },
         onPointerdown: (e) => {
             if (e.pointerType !== 'touch') return;
+            clearTimeout(pressTimer);
             longPressed = false;
             pressTimer = setTimeout(() => {
+                if (!reactionDock.isConnected) return;
                 longPressed = true;
                 setDockOpen(true);
             }, 380);

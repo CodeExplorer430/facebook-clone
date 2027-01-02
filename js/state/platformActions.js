@@ -82,7 +82,7 @@ export function createPlatformActions(getState, commit, meta = {}) {
                 const grp = s.groups.find((g) => g.id === groupId);
                 if (!grp) return;
                 grp.joined = !grp.joined;
-                if (!grp.joinedByUser || typeof grp.joinedByUser !== 'object') grp.joinedByUser = {};
+                if (!grp.joinedByUser || typeof grp.joinedByUser !== 'object' || Array.isArray(grp.joinedByUser)) grp.joinedByUser = {};
                 if (grp.joined) grp.joinedByUser[s.currentUserId] = true;
                 else delete grp.joinedByUser[s.currentUserId];
             });
@@ -92,7 +92,7 @@ export function createPlatformActions(getState, commit, meta = {}) {
             commit((s) => {
                 const vid = s.videos.find((v) => v.id === videoId);
                 if (!vid) return;
-                if (!vid.likedByUsers) vid.likedByUsers = {};
+                if (!vid.likedByUsers || typeof vid.likedByUsers !== 'object' || Array.isArray(vid.likedByUsers)) vid.likedByUsers = {};
                 vid.likedByMe = !vid.likedByMe;
                 if (vid.likedByMe) vid.likedByUsers[s.currentUserId] = true;
                 else delete vid.likedByUsers[s.currentUserId];

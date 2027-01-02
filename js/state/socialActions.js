@@ -99,7 +99,7 @@ export function createSocialActions(getState, commit) {
                 if (!poll || !Array.isArray(poll.options)) return;
                 const target = poll.options.find((o) => o.id === optionId);
                 if (!target) return;
-                if (!poll.votesByUser) poll.votesByUser = {};
+                if (!poll.votesByUser || typeof poll.votesByUser !== 'object' || Array.isArray(poll.votesByUser)) poll.votesByUser = {};
                 const prevId = poll.votesByUser[s.currentUserId] ?? poll.userVoteId;
                 if (prevId) {
                     const prevOpt = poll.options.find((o) => o.id === prevId);
@@ -132,7 +132,7 @@ export function createSocialActions(getState, commit) {
                 nextImage = isSafeImageUrl(image) ? image.trim() : '';
                 nextImages = [];
             }
-            if (!trimmed && !nextImage && !hasPoll) return { ok: false, error: 'Write something or attach a photo.' };
+            if (!trimmed && !nextImage && !hasPoll && !existing.sharedPostId) return { ok: false, error: 'Write something or attach a photo.' };
 
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId && p.authorId === s.currentUserId);
@@ -190,11 +190,11 @@ export function createSocialActions(getState, commit) {
             commit((s) => {
                 const post = s.posts.find((p) => p.id === postId);
                 if (!post) return;
-                if (!post.userReactions) post.userReactions = {};
+                if (!post.userReactions || typeof post.userReactions !== 'object' || Array.isArray(post.userReactions)) post.userReactions = {};
                 const prev = Object.prototype.hasOwnProperty.call(post.userReactions, s.currentUserId)
                     ? post.userReactions[s.currentUserId]
                     : post.userReaction;
-                if (prev) {
+                if (prev && Object.prototype.hasOwnProperty.call(REACTION_BY_KEY, prev)) {
                     post.reactions[prev] = Math.max(0, (post.reactions[prev] || 1) - 1);
                     if (post.reactions[prev] === 0) delete post.reactions[prev];
                 }
@@ -252,7 +252,7 @@ export function createSocialActions(getState, commit) {
                 const post = s.posts.find((p) => p.id === postId);
                 const comment = post?.comments.find((c) => c.id === commentId);
                 if (!comment) return;
-                if (!comment.likedByUsers) comment.likedByUsers = {};
+                if (!comment.likedByUsers || typeof comment.likedByUsers !== 'object' || Array.isArray(comment.likedByUsers)) comment.likedByUsers = {};
                 comment.likedByMe = !comment.likedByMe;
                 if (comment.likedByMe) comment.likedByUsers[s.currentUserId] = true;
                 else delete comment.likedByUsers[s.currentUserId];
@@ -265,7 +265,7 @@ export function createSocialActions(getState, commit) {
                 const comment = s.posts.find((p) => p.id === postId)?.comments.find((c) => c.id === commentId);
                 const reply = comment?.replies?.find((r) => r.id === replyId);
                 if (!reply) return;
-                if (!reply.likedByUsers) reply.likedByUsers = {};
+                if (!reply.likedByUsers || typeof reply.likedByUsers !== 'object' || Array.isArray(reply.likedByUsers)) reply.likedByUsers = {};
                 reply.likedByMe = !reply.likedByMe;
                 if (reply.likedByMe) reply.likedByUsers[s.currentUserId] = true;
                 else delete reply.likedByUsers[s.currentUserId];

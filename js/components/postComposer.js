@@ -199,7 +199,7 @@ export function openPostComposerModal({ editPost = null, groupId = null, initial
             dataset: { presetKey: preset.key },
             className: `swatch-btn ${preset.key}${selectedBg === preset.key ? ' active' : ''}`,
             'aria-pressed': String(selectedBg === preset.key),
-            style: preset.key ? '' : 'background:var(--bg-surface);border:2px solid var(--border-strong);',
+            style: preset.key ? '' : 'background:var(--bg-surface);border:2px solid var(--border-input);',
             title: preset.label,
             'aria-label': `Background theme: ${preset.label}`,
             onClick: () => {

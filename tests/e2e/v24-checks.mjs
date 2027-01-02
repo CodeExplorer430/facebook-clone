@@ -259,4 +259,21 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await page.locator('.post-card').first().locator('.comment-meta button:has-text("Edit")').last().click();
     await page.locator('.post-card').first().locator('input[aria-label="Edit comment text"]').press('Enter');
     assert.equal(await page.locator('input[aria-label="Edit comment text"]').count(), 0, 'Unchanged comment edit save must still close form');
+
+    // Global search Enter closes dropdown cleanly (does not reopen over #/search/...)
+    await page.click('#global-search-input');
+    await page.fill('#global-search-input', 'coffee');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/#\/search\/coffee/);
+    assert.equal(await page.locator('#global-search-listbox').isVisible(), false, 'Global search Enter must keep dropdown closed');
+
+    // Closing a chat dock window discards its unsent draft
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
+    await page.waitForSelector('.chat-window .chat-input-bar input[type="text"]');
+    await page.fill('.chat-window .chat-input-bar input[type="text"]', 'Discarded draft v292');
+    await page.click('.chat-window button[aria-label^="Close chat"]');
+    await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
+    assert.equal(await page.locator('.chat-window .chat-input-bar input[type="text"]').inputValue(), '', 'Closed chat dock must discard unsent draft');
+    await page.click('.chat-window button[aria-label^="Close chat"]');
 }

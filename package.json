@@ -1,6 +1,6 @@
 {
   "name": "facebook-clone",
-  "version": "2.9.1",
+  "version": "2.9.2",
   "private": true,
   "type": "module",
   "description": "Responsive, interactive Meta Facebook Web UI simulation built on a strictly vanilla HTML5/CSS3/ES-Module stack.",

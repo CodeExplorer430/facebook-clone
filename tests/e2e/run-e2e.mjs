@@ -300,9 +300,12 @@ try {
     await page.locator('.post-card').first().locator('.reaction-count').click();
     await page.waitForSelector('[role="dialog"][aria-modal="true"]');
     await page.keyboard.press('Escape');
+    const postsBeforeShare = await page.locator('.post-card').count();
     await page.locator('.post-card').first().locator('button:has-text("Share")').click();
     await page.waitForSelector('[role="dialog"][aria-modal="true"]');
     await page.click('#confirm-share-feed-btn');
+    assert.equal(await page.locator('[role="dialog"]').count(), 0);
+    assert.equal(await page.locator('.post-card').count(), postsBeforeShare + 1);
 
     // 12. Group Detail, Events, Memories, Pages, Search, Settings, Profile, Friends, Saved
     const dockClose = page.locator('.chat-window button[aria-label^="Close chat"]');
@@ -382,8 +385,7 @@ try {
 
     await page.goto(`${baseUrl}/home.html#/messages`, { waitUntil: 'networkidle' });
     await assertNoOverflow(page, 'Messenger Mobile 390px');
-    const smIconWidth = await page.locator('#new-group-chat-btn').evaluate((el) => Math.round(el.getBoundingClientRect().width));
-    assert.equal(smIconWidth, 32, 'Mobile <=480px must keep .icon-btn-sm at 32px');
+    await page.waitForFunction(() => Math.round(document.getElementById('new-group-chat-btn')?.getBoundingClientRect().width || 0) === 32);
     await capture(page, '13-messenger-mobile');
 
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);

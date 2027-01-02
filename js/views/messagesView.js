@@ -148,10 +148,6 @@ export function renderMessagesView(threadParam = null) {
     }
     store.setActiveMessengerThread(activeId);
 
-    if (activeThread && activeThread.unread > 0 && !manualUnreadThreads.has(activeThread.id)) {
-        setTimeout(() => store.markThreadRead(activeThread.id), 0);
-    }
-
     const leftPane = el('aside', { className: 'messenger-pane-left', 'aria-label': 'Conversations list' }, [
         el('div', { className: 'messenger-left-top' }, [
             el('div', { style: 'display:flex;align-items:center;justify-content:space-between;' }, [
@@ -291,7 +287,9 @@ export function renderMessagesView(threadParam = null) {
                 const timer = setTimeout(() => {
                     activeReplyTimers.delete(activeThread.id);
                     typingMessengerThreads.delete(activeThread.id);
+                    const prevLen = store.getState().threads[activeThread.id]?.messages?.length ?? -1;
                     store.receiveSimulatedReply(activeThread.id, gen);
+                    if ((store.getState().threads[activeThread.id]?.messages?.length ?? -1) === prevLen) requestViewRender();
                 }, 700);
                 activeReplyTimers.set(activeThread.id, timer);
                 return true;
@@ -357,17 +355,20 @@ export function renderMessagesView(threadParam = null) {
 
     const msgCount = activeThread.messages.length;
     const shouldStickBottom = lastScrolledThread !== activeThread.id || lastScrolledCount !== msgCount;
-    if (shouldStickBottom) {
-        lastScrolledThread = activeThread.id;
-        lastScrolledCount = msgCount;
-        setTimeout(() => {
+    const needsMarkRead = activeThread.unread > 0 && !manualUnreadThreads.has(activeThread.id);
+    const savedTop = scrollPosByThread.get(activeThread.id);
+    const scrollTimer = setTimeout(() => {
+        if (!msgScroll.isConnected) return;
+        if (shouldStickBottom) {
+            lastScrolledThread = activeThread.id;
+            lastScrolledCount = msgCount;
             msgScroll.scrollTop = msgScroll.scrollHeight;
             scrollPosByThread.set(activeThread.id, msgScroll.scrollTop);
-        }, 0);
-    } else if (scrollPosByThread.has(activeThread.id)) {
-        const savedTop = scrollPosByThread.get(activeThread.id);
-        setTimeout(() => { msgScroll.scrollTop = savedTop; }, 0);
-    }
+        } else if (savedTop !== undefined) {
+            msgScroll.scrollTop = savedTop;
+        }
+        if (needsMarkRead) store.markThreadRead(activeThread.id);
+    }, 0);
 
     return {
         node: el('div', { className: `messenger-layout${showInfoDrawer ? '' : ' info-closed'}${mobileListOpen ? '' : ' mobile-list-collapsed'}` }, [
@@ -384,6 +385,7 @@ export function renderMessagesView(threadParam = null) {
             }) : null,
         ]),
         cleanup: () => {
+            clearTimeout(scrollTimer);
             composer.cleanup();
             stopActiveVoicePlayback();
             if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'messages') {

@@ -4,7 +4,7 @@
  */
 
 import { store } from '../state/store.js';
-import { navigateTo } from '../router.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el } from '../utils/dom.js';
 import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { iconSvg } from '../utils/icons.js';
@@ -153,5 +153,12 @@ export function renderPagesView(pageId = null) {
             ]),
     ]);
 
-    return el('div', { className: 'two-col-layout' }, [sidebar, main]);
+    return {
+        node: el('div', { className: 'two-col-layout' }, [sidebar, main]),
+        cleanup: () => {
+            if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'pages') {
+                lastPageParam = null;
+            }
+        },
+    };
 }

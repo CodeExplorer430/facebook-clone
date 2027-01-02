@@ -328,6 +328,13 @@
     margin-top: 14px;
 }
 
+[data-theme="dark"] .reel-side-actions .icon-btn.active,
+[data-theme="dark"] .story-react-bar .icon-btn.active,
+[data-theme="dark"] .video-controls .pill.active {
+    background: #18365c;
+    color: #93c5fd;
+}
+
 .notif-row-wrap {
     display: flex;
     align-items: center;

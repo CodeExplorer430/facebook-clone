@@ -35,6 +35,11 @@
     background: var(--bg-secondary-btn);
 }
 
+[data-theme="dark"] .composer-trigger:hover {
+    background: var(--bg-secondary-btn-hover);
+    color: var(--text-primary);
+}
+
 .composer-actions {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

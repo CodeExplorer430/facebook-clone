@@ -275,7 +275,7 @@ export function createCommunityActions(getState, commit) {
             commit((s) => {
                 const ev = (s.events || []).find((e) => e.id === eventId);
                 if (!ev) return;
-                if (!ev.rsvpsByUser) ev.rsvpsByUser = {};
+                if (!ev.rsvpsByUser || typeof ev.rsvpsByUser !== 'object' || Array.isArray(ev.rsvpsByUser)) ev.rsvpsByUser = {};
                 const prev = ev.rsvpsByUser[s.currentUserId] ?? ev.rsvp ?? 'none';
                 const next = prev === status ? 'none' : status;
                 if (prev === 'going') ev.goingCount = Math.max(0, (ev.goingCount || 0) - 1);

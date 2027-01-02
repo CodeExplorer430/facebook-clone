@@ -71,6 +71,11 @@ export function createStore(storage = null) {
             if (Array.isArray(state.activityLog) && state.activityLog.length > 10) {
                 state.activityLog.length = 10;
             }
+            if (state.activityByUser && typeof state.activityByUser === 'object') {
+                for (const list of Object.values(state.activityByUser)) {
+                    if (Array.isArray(list) && list.length > 10) list.length = 10;
+                }
+            }
             for (const th of Object.values(state.threads || {})) {
                 for (const m of th?.messages || []) {
                     if (m?.voice?.audioUrl && m.voice.audioUrl.startsWith('data:')) {
@@ -82,6 +87,7 @@ export function createStore(storage = null) {
             lastSerialized = trimmedJson;
             try {
                 backend.setItem(STORAGE_KEY, trimmedJson);
+                quotaNotified = false;
             } catch {
                 if (!quotaNotified) {
                     quotaNotified = true;
@@ -123,7 +129,7 @@ export function createStore(storage = null) {
                     syncPersonaFields(state);
                     lastSerialized = JSON.stringify(state);
                     pruneMemoryCache(state);
-                    preloadMediaCache(state).finally(() => notify());
+                    preloadMediaCache(state).catch(() => {}).then(() => notify());
                 }
             } catch {
                 // Ignore corrupt external writes.
@@ -151,7 +157,7 @@ export function createStore(storage = null) {
         if (awaitPreload) {
             return preloadPromise.catch(() => {}).then(() => { notify(); });
         }
-        preloadPromise.finally(() => notify());
+        preloadPromise.catch(() => {}).then(() => notify());
         return undefined;
     }
 

@@ -4,7 +4,7 @@
  */
 
 import { store } from '../state/store.js';
-import { navigateTo } from '../router.js';
+import { navigateTo, parseHash } from '../router.js';
 import { el, avatarEl, formatDuration } from '../utils/dom.js';
 import { iconSvg } from '../utils/icons.js';
 import { t } from '../utils/i18n.js';
@@ -202,5 +202,12 @@ export function renderSearchView(queryParam = '') {
         ]),
     ]);
 
-    return el('div', { className: 'two-col-layout' }, [sidebar, main]);
+    return {
+        node: el('div', { className: 'two-col-layout' }, [sidebar, main]),
+        cleanup: () => {
+            if (typeof window !== 'undefined' && parseHash(window.location.hash).name !== 'search') {
+                lastQueryParam = null;
+            }
+        },
+    };
 }

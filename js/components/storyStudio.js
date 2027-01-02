@@ -5,6 +5,7 @@
 
 import { store } from '../state/store.js';
 import { el, clear } from '../utils/dom.js';
+import { captureFocusState, restoreFocusState } from '../utils/renderBus.js';
 import { pruneUnusedMedia } from '../utils/mediaStore.js';
 import { openModal, closeModal, showToast } from './modals.js';
 import { createImageUploader } from './imageUploader.js';
@@ -130,6 +131,7 @@ export function openCreateStoryModal(opts = {}) {
         slides.forEach((_, idx) => {
             slideTabsRow.appendChild(el('button', {
                 type: 'button',
+                dataset: { focusKey: `studio-tab-${idx}` },
                 className: `pill${idx === activeIdx ? ' active' : ''}`,
                 'aria-pressed': String(idx === activeIdx),
                 onClick: () => { if (activeDragCleanup) activeDragCleanup(); activeIdx = idx; renderAllStudio(); },
@@ -169,12 +171,14 @@ export function openCreateStoryModal(opts = {}) {
         const modeRow = el('div', { className: 'feed-filter-pills' }, [
             el('button', {
                 type: 'button',
+                dataset: { focusKey: 'studio-mode-photo' },
                 className: `pill${slide.mode === 'photo' ? ' active' : ''}`,
                 'aria-pressed': String(slide.mode === 'photo'),
                 onClick: () => { slide.mode = 'photo'; renderAllStudio(); },
             }, 'Photo Slide'),
             el('button', {
                 type: 'button',
+                dataset: { focusKey: 'studio-mode-text' },
                 className: `pill${slide.mode === 'text' ? ' active' : ''}`,
                 'aria-pressed': String(slide.mode === 'text'),
                 onClick: () => { slide.mode = 'text'; renderAllStudio(); },
@@ -195,6 +199,7 @@ export function openCreateStoryModal(opts = {}) {
         const swatchRow = el('div', { className: 'preset-swatches' }, GRADIENT_PRESETS.map((p) =>
             el('button', {
                 type: 'button',
+                dataset: { focusKey: `studio-swatch-${p}` },
                 className: `swatch-btn ${p}${slide.bgPreset === p ? ' active' : ''}`,
                 'aria-pressed': String(slide.bgPreset === p),
                 'aria-label': `Select ${p}`,
@@ -266,9 +271,11 @@ export function openCreateStoryModal(opts = {}) {
     }
 
     function renderAllStudio() {
+        const snap = captureFocusState();
         renderTabs();
         renderStage();
         renderControls();
+        restoreFocusState(snap);
     }
 
     renderAllStudio();

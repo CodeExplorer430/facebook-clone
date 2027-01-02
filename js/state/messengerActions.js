@@ -227,7 +227,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
                 const thread = ensureAuthorizedThread(s, threadId, { createIfMissing: false });
                 const msg = thread?.messages.find((m) => m.id === messageId);
                 if (!msg || msg.unsent) return;
-                if (!msg.reactions) msg.reactions = {};
+                if (!isPlainMap(msg.reactions)) msg.reactions = {};
                 if (msg.reactions[s.currentUserId] === cleanEmoji) {
                     delete msg.reactions[s.currentUserId];
                 } else {

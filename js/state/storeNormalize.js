@@ -19,6 +19,8 @@ const ALLOWED_SETTINGS_KEYS = new Set([
     'emailNotifications',
 ]);
 const VALID_OFFER_STATUS = new Set(['pending', 'accepted', 'declined', 'countered']);
+const VALID_REACTIONS = new Set(['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry']);
+const VALID_RSVP = new Set(['going', 'interested', 'none']);
 
 function isPlainObject(val) {
     return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -93,6 +95,24 @@ function cleanSettings(raw, defaults) {
     return out;
 }
 
+function cleanBoolMap(raw) {
+    if (!isPlainObject(raw)) return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+        if (!UNSAFE_KEYS.has(k) && v) out[k] = true;
+    }
+    return out;
+}
+
+function cleanEnumMap(raw, allowed) {
+    if (!isPlainObject(raw)) return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+        if (!UNSAFE_KEYS.has(k) && typeof v === 'string' && (!allowed || allowed.has(v))) out[k] = v;
+    }
+    return out;
+}
+
 function cleanPosts(rawPosts, fallback) {
     if (!Array.isArray(rawPosts)) return fallback;
     const out = [];
@@ -110,9 +130,15 @@ function cleanPosts(rawPosts, fallback) {
             ? p.comments.filter(isPlainObject).map((c) => ({
                 ...c,
                 likes: Number.isFinite(Number(c.likes)) ? Math.max(0, Math.floor(Number(c.likes))) : 0,
-                replies: Array.isArray(c.replies) ? c.replies.filter(isPlainObject) : [],
+                likedByUsers: cleanBoolMap(c.likedByUsers),
+                replies: Array.isArray(c.replies)
+                    ? c.replies.filter(isPlainObject).map((r) => ({ ...r, likedByUsers: cleanBoolMap(r.likedByUsers) }))
+                    : [],
             }))
             : [];
+        const cleanPoll = isPlainObject(p.poll)
+            ? { ...p.poll, votesByUser: cleanEnumMap(p.poll.votesByUser, null) }
+            : (p.poll === null ? null : undefined);
         out.push({
             ...p,
             text: typeof p.text === 'string' ? p.text : '',
@@ -120,7 +146,9 @@ function cleanPosts(rawPosts, fallback) {
             images: Array.isArray(p.images) ? p.images.filter((x) => typeof x === 'string') : [],
             taggedUserIds: Array.isArray(p.taggedUserIds) ? p.taggedUserIds.filter((x) => typeof x === 'string') : [],
             reactions: cleanReactions,
-            userReaction: typeof p.userReaction === 'string' ? p.userReaction : null,
+            userReaction: typeof p.userReaction === 'string' && VALID_REACTIONS.has(p.userReaction) ? p.userReaction : null,
+            userReactions: cleanEnumMap(p.userReactions, VALID_REACTIONS),
+            ...(cleanPoll !== undefined ? { poll: cleanPoll } : {}),
             shares: Number.isFinite(Number(p.shares)) ? Math.max(0, Math.floor(Number(p.shares))) : 0,
             comments: cleanComments,
         });
@@ -167,7 +195,10 @@ export function normalizeState(candidate) {
                 ...th,
                 id: typeof th.id === 'string' ? th.id : tid,
                 participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string') : [],
-                messages: Array.isArray(th.messages) ? th.messages.filter(isPlainObject) : [],
+                nicknames: cleanEnumMap(th.nicknames, null) || {},
+                messages: Array.isArray(th.messages)
+                    ? th.messages.filter(isPlainObject).map((m) => ({ ...m, reactions: cleanEnumMap(m.reactions, null) || {} }))
+                    : [],
                 unread: Number.isFinite(Number(th.unread)) ? Math.max(0, Math.floor(Number(th.unread))) : 0,
                 ...(unreadByUser ? { unreadByUser } : { unreadByUser: undefined }),
                 ...(mutedByUser ? { mutedByUser } : { mutedByUser: undefined }),
@@ -203,7 +234,7 @@ export function normalizeState(candidate) {
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
         groups: cleanObjectArray(candidate.groups, defaults.groups),
-        videos: cleanObjectArray(candidate.videos, defaults.videos),
+        videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, likedByUsers: cleanBoolMap(v.likedByUsers) })),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),
@@ -211,7 +242,7 @@ export function normalizeState(candidate) {
         marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace),
         gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams),
         threads: Object.keys(cleanThreads).length || isPlainObject(candidate.threads) ? cleanThreads : defaults.threads,
-        events: cleanObjectArray(candidate.events, defaults.events),
+        events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
         memories: cleanObjectArray(candidate.memories, defaults.memories),
         pages: cleanObjectArray(candidate.pages, defaults.pages),
         settings: cleanSettings(candidate.settings, defaults.settings),
@@ -256,7 +287,9 @@ export function sanitizeImportedUrls(data) {
         for (const msg of thread?.messages || []) {
             if (msg?.image && !isSafeImageUrl(msg.image)) msg.image = '';
             if (msg?.voice?.audioUrl && !isSafeAudioUrl(msg.voice.audioUrl)) delete msg.voice.audioUrl;
-            if (isPlainObject(msg?.offer)) {
+            if (msg?.offer && !isPlainObject(msg.offer)) {
+                msg.offer = null;
+            } else if (isPlainObject(msg?.offer)) {
                 const o = msg.offer;
                 const hasSeller = typeof o.sellerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.sellerId);
                 const hasBuyer = typeof o.buyerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.buyerId);

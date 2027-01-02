@@ -129,7 +129,7 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
             commit((s) => {
                 const thread = ensureAuthorizedThread(s, threadId);
                 if (!thread || !isThreadParticipant(thread, userId)) return;
-                if (!thread.nicknames) thread.nicknames = {};
+                if (!thread.nicknames || typeof thread.nicknames !== 'object' || Array.isArray(thread.nicknames)) thread.nicknames = {};
                 const clean = String(nickname || '').trim().slice(0, 32);
                 if (clean) thread.nicknames[userId] = clean;
                 else delete thread.nicknames[userId];
@@ -202,11 +202,11 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
             const key = resolveThreadKey(current, threadId);
             const thread = key && Object.prototype.hasOwnProperty.call(current.threads, key) ? current.threads[key] : null;
             if (!isThreadParticipant(thread, current.currentUserId)) return;
+            const blocked = new Set(current.blockedUserIds || []);
             const responderId = thread.isGroup
-                ? thread.participants.find((id) => id !== current.currentUserId)
+                ? thread.participants.find((id) => id !== current.currentUserId && !blocked.has(id))
                 : getThreadPeerId(thread, current.currentUserId);
-            if (!responderId || !hasUser(current.users, responderId)) return;
-            if ((current.blockedUserIds || []).includes(responderId)) return;
+            if (!responderId || !hasUser(current.users, responderId) || blocked.has(responderId)) return;
 
             const index = thread.messages.length % AUTO_REPLIES.length;
             const isViewingNow = current.openChats.includes(key) || meta.getActiveMessengerThreadId?.() === key;
