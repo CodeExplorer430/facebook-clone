@@ -85,7 +85,8 @@ export function renderChatDock() {
     if (!dock) return;
 
     const gen = store.getResetGeneration();
-    if (gen !== lastResetGen) {
+    const didReset = gen !== lastResetGen;
+    if (didReset) {
         lastResetGen = gen;
         draftByThread.clear();
         typingThreads.clear();
@@ -105,8 +106,8 @@ export function renderChatDock() {
         }, 180));
     }
 
-    // Save any active draft values before rebuilding
-    saveChatDockDrafts();
+    // Save any active draft values before rebuilding (skip on reset/persona-switch so stale DOM isn't re-saved)
+    if (!didReset) saveChatDockDrafts();
 
     clear(dock);
 

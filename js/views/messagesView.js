@@ -249,7 +249,7 @@ export function renderMessagesView(threadParam = null) {
     });
 
     const seenOthers = (activeThread.seenBy || [])
-        .filter((id) => id !== state.currentUserId)
+        .filter((id) => id !== state.currentUserId && !(state.blockedUserIds || []).includes(id))
         .map((id) => state.users[id]?.name?.split(' ')[0])
         .filter(Boolean);
 

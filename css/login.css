@@ -79,7 +79,7 @@
 }
 
 .login-field input[aria-invalid="true"] {
-    border-color: var(--fb-red);
+    border-color: var(--fb-red-text);
 }
 
 .password-toggle {

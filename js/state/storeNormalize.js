@@ -121,7 +121,7 @@ function cleanPosts(rawPosts, fallback) {
         const cleanReactions = {};
         if (isPlainObject(p.reactions)) {
             for (const [rk, rv] of Object.entries(p.reactions)) {
-                if (UNSAFE_KEYS.has(rk)) continue;
+                if (UNSAFE_KEYS.has(rk) || !VALID_REACTIONS.has(rk)) continue;
                 const n = Number(rv);
                 if (Number.isFinite(n) && n > 0) cleanReactions[rk] = Math.floor(n);
             }
@@ -346,9 +346,10 @@ export function sanitizeImportedUrls(data) {
                 msg.offer = null;
             } else if (isPlainObject(msg?.offer)) {
                 const o = msg.offer;
+                const parts = Array.isArray(thread.participants) ? thread.participants : [];
                 const hasSeller = typeof o.sellerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.sellerId);
                 const hasBuyer = typeof o.buyerId === 'string' && Object.prototype.hasOwnProperty.call(data.users || {}, o.buyerId);
-                if (!hasSeller || !hasBuyer || o.sellerId === o.buyerId) {
+                if (thread.isGroup || !hasSeller || !hasBuyer || o.sellerId === o.buyerId || !parts.includes(o.sellerId) || !parts.includes(o.buyerId)) {
                     msg.offer = null;
                 } else {
                     o.listingId = typeof o.listingId === 'string' ? o.listingId.trim().slice(0, 60) : '';

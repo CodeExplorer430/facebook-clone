@@ -225,10 +225,20 @@ export function createMessengerModerationActions(getState, commit, meta, helpers
                     reactions: {},
                     createdAt: Date.now(),
                 });
-                if (!isViewingNow) {
-                    t.unread = (Number(t.unread) || 0) + 1;
-                    if (!t.unreadByUser || typeof t.unreadByUser !== 'object' || Array.isArray(t.unreadByUser)) t.unreadByUser = {};
-                    t.unreadByUser[s.currentUserId] = t.unread;
+                t.archived = false;
+                if (!t.unreadByUser || typeof t.unreadByUser !== 'object' || Array.isArray(t.unreadByUser)) t.unreadByUser = {};
+                if (!t.archivedByUser || typeof t.archivedByUser !== 'object' || Array.isArray(t.archivedByUser)) t.archivedByUser = {};
+                for (const pid of t.participants || []) {
+                    if (pid === responderId) continue;
+                    t.archivedByUser[pid] = false;
+                    if (pid === s.currentUserId) {
+                        if (!isViewingNow) {
+                            t.unread = (Number(t.unread) || 0) + 1;
+                            t.unreadByUser[pid] = t.unread;
+                        }
+                    } else {
+                        t.unreadByUser[pid] = (Number(t.unreadByUser[pid]) || 0) + 1;
+                    }
                 }
             });
         },

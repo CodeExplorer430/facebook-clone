@@ -312,7 +312,9 @@ export function createMessengerActions(getState, commit, meta = {}) {
             const targetMsg = thread.messages.find((m) => m.id === messageId && !m.unsent && m.offer);
             if (!targetMsg) return { ok: false, error: 'Offer not found.' };
             const offer = targetMsg.offer;
-            if (current.currentUserId !== offer.buyerId && current.currentUserId !== offer.sellerId) {
+            const validParties = (offer.buyerId === current.currentUserId && offer.sellerId === peerId)
+                || (offer.sellerId === current.currentUserId && offer.buyerId === peerId);
+            if (!validParties) {
                 return { ok: false, error: 'Only the buyer or seller can respond to this offer.' };
             }
             if (!['pending', 'countered'].includes(offer.status)) {
@@ -321,7 +323,7 @@ export function createMessengerActions(getState, commit, meta = {}) {
             if (offer.proposedBy === current.currentUserId) {
                 return { ok: false, error: 'Waiting for the other person to respond.' };
             }
-            if (action === 'accept') {
+            if (action === 'accept' || action === 'counter') {
                 const curListing = (current.marketplace || []).find((item) => item.id === offer.listingId);
                 if (offer.listingId && !curListing) return { ok: false, error: 'This listing is no longer available.' };
                 if (curListing?.sold) return { ok: false, error: 'This listing has already been marked as sold.' };

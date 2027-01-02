@@ -275,7 +275,7 @@ export function renderMarketplaceView(listingId = null) {
     if (sortMode === 'price_asc') filtered = [...filtered].sort((a, b) => a.price - b.price);
     else if (sortMode === 'price_desc') filtered = [...filtered].sort((a, b) => b.price - a.price);
 
-    const sortSel = el('select', { className: 'field-select', style: 'width:auto;padding:6px 10px;font-size:13.5px;', 'aria-label': 'Sort listings' }, [
+    const sortSel = el('select', { className: 'field-select', 'data-focus-key': 'mkt-sort', style: 'width:auto;padding:6px 10px;font-size:13.5px;', 'aria-label': 'Sort listings' }, [
         el('option', { value: 'newest' }, 'Sort: Newest'),
         el('option', { value: 'price_asc' }, 'Price: Low to High'),
         el('option', { value: 'price_desc' }, 'Price: High to Low'),
@@ -283,7 +283,7 @@ export function renderMarketplaceView(listingId = null) {
     sortSel.value = sortMode;
     sortSel.addEventListener('change', () => { sortMode = sortSel.value; requestViewRender(); });
 
-    const condSel = el('select', { className: 'field-select', style: 'margin-bottom:10px;padding:7px 10px;font-size:13.5px;', 'aria-label': 'Filter by condition' }, [
+    const condSel = el('select', { className: 'field-select', 'data-focus-key': 'mkt-condition', style: 'margin-bottom:10px;padding:7px 10px;font-size:13.5px;', 'aria-label': 'Filter by condition' }, [
         el('option', { value: 'All' }, 'Condition: All'),
         ...ITEM_CONDITIONS.map((c) => el('option', { value: c }, c)),
     ]);

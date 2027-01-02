@@ -175,7 +175,14 @@
         right: 8px;
         left: 8px;
         bottom: 54px;
-        justify-content: flex-end;
+        flex-direction: column-reverse;
+        align-items: flex-end;
+        gap: 8px;
+    }
+
+    .chat-minimized-stack {
+        flex-direction: row;
+        padding-bottom: 0;
     }
 
     .chat-window {

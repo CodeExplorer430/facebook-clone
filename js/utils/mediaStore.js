@@ -12,8 +12,13 @@ const SAFE_IDB_KEY_RE = /^idb:\/\/[a-z0-9_-]{8,64}$/i;
 
 const objectUrlCache = new Map();
 const pendingHydrations = new Map();
+const protectedRefs = new Set();
 let dbPromise = null;
 let clearGen = 0;
+
+export function releaseProtectedMediaRefs(refs) {
+    for (const ref of refs || []) protectedRefs.delete(ref);
+}
 
 export function isIdbMediaRef(url) {
     return typeof url === 'string' && SAFE_IDB_KEY_RE.test(url.trim());
@@ -212,7 +217,7 @@ export async function pruneUnusedMedia(state) {
             resolve([]);
         }
     });
-    const stale = allKeys.filter((k) => !keep.has(k));
+    const stale = allKeys.filter((k) => !keep.has(k) && !protectedRefs.has(k));
     if (!stale.length) return;
     await new Promise((resolve) => {
         try {
@@ -261,7 +266,7 @@ export async function deleteMediaRef(ref) {
 export function pruneMemoryCache(state) {
     const keep = collectMediaRefs(state);
     for (const [key, url] of Array.from(objectUrlCache.entries())) {
-        if (!keep.has(key)) {
+        if (!keep.has(key) && !protectedRefs.has(key)) {
             try { URL.revokeObjectURL(url); } catch {}
             objectUrlCache.delete(key);
         }
@@ -271,6 +276,7 @@ export function pruneMemoryCache(state) {
 export async function clearAllMedia() {
     clearGen += 1;
     pendingHydrations.clear();
+    protectedRefs.clear();
     for (const url of objectUrlCache.values()) {
         try { URL.revokeObjectURL(url); } catch {}
     }
@@ -357,7 +363,7 @@ const SAFE_IMPORT_AUDIO_DATA_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a
 const MAX_IMPORT_IMAGE_DATA_LEN = 14_000_000;
 const MAX_IMPORT_AUDIO_DATA_LEN = 5_600_000;
 
-export async function importOffloadMedia(stateClone) {
+export async function importOffloadMedia(stateClone, createdRefs = null) {
     if (!hasIndexedDb()) return stateClone;
     return transformMediaFields(stateClone, async (val, prefix) => {
         if (typeof val !== 'string' || !val.startsWith('data:')) return val;
@@ -365,6 +371,11 @@ export async function importOffloadMedia(stateClone) {
         const re = isVoice ? SAFE_IMPORT_AUDIO_DATA_RE : SAFE_IMPORT_IMAGE_DATA_RE;
         const maxLen = isVoice ? MAX_IMPORT_AUDIO_DATA_LEN : MAX_IMPORT_IMAGE_DATA_LEN;
         if (!re.test(val) || val.length > maxLen) return val;
-        return storeDataUrlAsMedia(val, prefix);
+        const stored = await storeDataUrlAsMedia(val, prefix);
+        if (isIdbMediaRef(stored)) {
+            protectedRefs.add(stored);
+            createdRefs?.add(stored);
+        }
+        return stored;
     });
 }

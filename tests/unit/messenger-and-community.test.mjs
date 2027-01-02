@@ -296,3 +296,41 @@ test('v2.9.6 closure: thread seenBy/name/text & searchable collection string nor
     assert.equal(st.gamingStreams[0].streamer, '');
     assert.equal(st.events[0].title, '');
 });
+
+test('v2.9.7 closure: offer participant/group/counter checks, cleanReactions enum filter & simulated reply unarchive/group unread', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.posts[0].reactions = { like: 2, bogus: 99 };
+    b.threads.user2.messages.push({
+        id: 'bad-offer-dm', from: 'user2', text: 'Spoof', createdAt: Date.now(), reactions: {},
+        offer: { listingId: 'mkt-1', title: 'X', askPrice: 50, amount: 40, buyerId: 'user1', sellerId: 'user3', proposedBy: 'user3', status: 'pending' },
+    });
+    b.threads['gchat-crew'].messages.push({
+        id: 'bad-offer-grp', from: 'user2', text: 'Group offer', createdAt: Date.now(), reactions: {},
+        offer: { listingId: 'mkt-1', title: 'X', askPrice: 50, amount: 40, buyerId: 'user1', sellerId: 'user2', proposedBy: 'user2', status: 'pending' },
+    });
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.equal('bogus' in st.posts[0].reactions, false);
+    assert.equal(st.threads.user2.messages.find((m) => m.id === 'bad-offer-dm').offer, null);
+    assert.equal(st.threads['gchat-crew'].messages.find((m) => m.id === 'bad-offer-grp').offer, null);
+
+    // Counter on deleted listing rejected
+    const created = s.createListing({ title: 'Tripod', price: 80, category: 'Electronics', location: 'Manila' });
+    assert.equal(created.ok, true);
+    const lid = s.getState().marketplace[0].id;
+    s.switchUser('user2');
+    const offerMsg = s.sendMessage('user1', { offer: { listingId: lid, title: 'Tripod', askPrice: 80, amount: 60, sellerId: 'user1' } });
+    assert.equal(offerMsg.ok, true);
+    s.switchUser('user1');
+    s.deleteListing(lid);
+    assert.equal(s.respondToOffer('user2', offerMsg.message.id, 'counter', 70).ok, false);
+
+    // Simulated reply unarchives thread and increments group unread for other members
+    s.toggleArchiveThread('gchat-crew');
+    assert.equal(s.getState().threads['gchat-crew'].archived, true);
+    s.receiveSimulatedReply('gchat-crew');
+    assert.equal(s.getState().threads['gchat-crew'].archived, false);
+    const otherMember = s.getState().threads['gchat-crew'].participants.find((id) => id !== 'user1' && id !== s.getState().threads['gchat-crew'].messages.at(-1).from);
+    if (otherMember) assert.ok((s.getState().threads['gchat-crew'].unreadByUser[otherMember] || 0) >= 1);
+});

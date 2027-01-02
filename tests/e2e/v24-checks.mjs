@@ -379,6 +379,14 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
     await likeBtn.focus();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Escape');
-    const ariaHidden = await page.locator('.post-card').first().locator('.reaction-dock').getAttribute('aria-hidden');
-    assert.equal(ariaHidden, 'true', 'Reaction dock Escape must close dock cleanly');
+    assert.equal(await page.locator('.post-card').first().locator('.reaction-dock').getAttribute('aria-hidden'), 'true');
+    const focusRestored = await page.evaluate(() => document.activeElement === document.querySelector('.post-card .post-action-btn'));
+    assert.equal(focusRestored, true, 'Reaction dock Escape must restore focus to Like trigger');
+
+    // v2.9.7: Persona switch clears chat dock drafts without re-saving stale DOM
+    await page.locator('.feed-sidebar-right button:has-text("Sarah Johnson")').click();
+    await page.fill('.chat-window .chat-input-bar input[type="text"]', 'Secret user1 draft');
+    await page.evaluate(async () => { const { store } = await import('./js/state/store.js'); store.switchUser('user2'); store.openChat('user1'); });
+    assert.equal(await page.locator('.chat-window .chat-input-bar input[type="text"]').inputValue(), '', 'Persona switch must not leak chat dock draft');
+    await page.evaluate(async () => { const { store } = await import('./js/state/store.js'); store.switchUser('user1'); });
 }

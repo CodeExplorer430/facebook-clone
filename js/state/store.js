@@ -6,7 +6,7 @@
 
 import { createSeedState, SCHEMA_VERSION } from '../data/seed.js';
 import { isValidLocale } from '../utils/i18n.js';
-import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneMemoryCache, pruneUnusedMedia } from '../utils/mediaStore.js';
+import { clearAllMedia, exportHydrateMedia, importOffloadMedia, preloadMediaCache, pruneMemoryCache, pruneUnusedMedia, releaseProtectedMediaRefs } from '../utils/mediaStore.js';
 import { normalizeState, sanitizeImportedUrls, savePersonaSnapshot, syncCurrentPersonaSnapshots, syncPersonaFields } from './storeNormalize.js';
 import { createSocialActions } from './socialActions.js';
 import { createPlatformActions } from './platformActions.js';
@@ -258,14 +258,20 @@ export function createStore(storage = null) {
             if (!normalized) {
                 return { ok: false, error: `Incompatible or corrupt backup (expected schema v${SCHEMA_VERSION}).` };
             }
+            const createdRefs = new Set();
             const startGen = resetGeneration;
-            await importOffloadMedia(normalized);
-            if (resetGeneration !== startGen) {
-                pruneUnusedMedia(state).catch(() => {});
-                return { ok: false, error: 'Import cancelled by a newer state change.' };
+            try {
+                await importOffloadMedia(normalized, createdRefs);
+                if (resetGeneration !== startGen) {
+                    releaseProtectedMediaRefs(createdRefs);
+                    pruneUnusedMedia(state).catch(() => {});
+                    return { ok: false, error: 'Import cancelled by a newer state change.' };
+                }
+                await applyImportedNormalized(normalized, { awaitPreload: true });
+                return { ok: true };
+            } finally {
+                releaseProtectedMediaRefs(createdRefs);
             }
-            await applyImportedNormalized(normalized, { awaitPreload: true });
-            return { ok: true };
         },
         ...createSocialActions(getState, commit),
         ...createPlatformActions(getState, commit, { clearDraftStorage }),

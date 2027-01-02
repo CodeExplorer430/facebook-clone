@@ -43,7 +43,7 @@ select {
     font-family: inherit;
     font-size: inherit;
     color: inherit;
-    caret-color: var(--fb-blue);
+    caret-color: var(--focus-ring);
 }
 
 ::selection {
