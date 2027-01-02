@@ -184,6 +184,7 @@ function cleanGamingStreams(rawStreams, fallback) {
     if (!Array.isArray(rawStreams)) return fallback;
     return rawStreams.filter(isPlainObject).map((s) => ({
         ...s,
+        title: typeof s.title === 'string' ? s.title : '', game: typeof s.game === 'string' ? s.game : '', streamer: typeof s.streamer === 'string' ? s.streamer : '',
         followedByUser: cleanBoolMap(s.followedByUser),
         chat: Array.isArray(s.chat) ? s.chat.filter(isPlainObject) : [],
     }));
@@ -229,10 +230,12 @@ export function normalizeState(candidate) {
             cleanThreads[tid] = {
                 ...th,
                 id: tid,
+                name: typeof th.name === 'string' ? th.name : null,
                 participants: Array.isArray(th.participants) ? th.participants.filter((p) => typeof p === 'string' && !UNSAFE_KEYS.has(p) && cleanUserIdSet.has(p)) : [],
+                seenBy: Array.isArray(th.seenBy) ? th.seenBy.filter((p) => typeof p === 'string' && !UNSAFE_KEYS.has(p) && cleanUserIdSet.has(p)) : [],
                 nicknames: cleanEnumMap(th.nicknames, null) || {},
                 messages: Array.isArray(th.messages)
-                    ? th.messages.filter(isPlainObject).map((m) => ({ ...m, reactions: cleanEnumMap(m.reactions, null) || {} }))
+                    ? th.messages.filter(isPlainObject).map((m) => ({ ...m, text: typeof m.text === 'string' ? m.text : '', reactions: cleanEnumMap(m.reactions, null) || {} }))
                     : [],
                 unread: Number.isFinite(Number(th.unread)) ? Math.max(0, Math.floor(Number(th.unread))) : 0,
                 ...(unreadByUser ? { unreadByUser } : { unreadByUser: undefined }),
@@ -285,16 +288,16 @@ export function normalizeState(candidate) {
         stories: cleanStories(candidate.stories, defaults.stories),
         savedItems: cleanObjectArray(candidate.savedItems, defaults.savedItems),
         ...(cleanedSavedByUser ? { savedByUser: cleanedSavedByUser } : { savedByUser: undefined }),
-        groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, joinedByUser: cleanBoolMap(g.joinedByUser) })),
+        groups: cleanObjectArray(candidate.groups, defaults.groups).map((g) => ({ ...g, name: typeof g.name === 'string' ? g.name : '', joinedByUser: cleanBoolMap(g.joinedByUser) })),
         videos: cleanObjectArray(candidate.videos, defaults.videos).map((v) => ({ ...v, title: typeof v.title === 'string' ? v.title : '', likes: Math.max(0, Math.floor(Number(v.likes) || 0)), likedByUsers: cleanBoolMap(v.likedByUsers) })),
         notifications: cleanObjectArray(candidate.notifications, defaults.notifications),
         ...(cleanedNotifsByUser ? { notificationsByUser: cleanedNotifsByUser } : { notificationsByUser: undefined }),
         sponsored: cleanObjectArray(candidate.sponsored, defaults.sponsored),
         birthdays: cleanStringArray(candidate.birthdays, defaults.birthdays),
-        marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace),
+        marketplace: cleanObjectArray(candidate.marketplace, defaults.marketplace).map((m) => ({ ...m, title: typeof m.title === 'string' ? m.title : '' })),
         gamingStreams: cleanGamingStreams(candidate.gamingStreams, defaults.gamingStreams),
         threads: activeThreads,
-        events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
+        events: cleanObjectArray(candidate.events, defaults.events).map((e) => ({ ...e, title: typeof e.title === 'string' ? e.title : '', rsvpsByUser: cleanEnumMap(e.rsvpsByUser, VALID_RSVP) })),
         memories: cleanObjectArray(candidate.memories, defaults.memories),
         pages: cleanObjectArray(candidate.pages, defaults.pages).map((p) => ({ ...p, followedByUser: cleanBoolMap(p.followedByUser) })),
         settings: cleanSettings(candidate.settings, defaults.settings),

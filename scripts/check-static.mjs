@@ -54,13 +54,13 @@ for (const file of files) {
         if (/<[^>]*[\s/]on[a-z]+\s*=/i.test(content)) {
             errors.push(`${file.rel}: inline on* event handler forbidden`);
         }
-        if (/<(?:script|link|img|iframe|video|audio|source)\b[^>]*\b(?:href|src)\s*=\s*["'](?:https?:)?\/\//i.test(content)) {
+        if (/<(?:script|link|img|iframe|video|audio|source|object|embed)\b[^>]*\b(?:href|src|srcset|poster|data)\s*=\s*["']?(?:https?:)?\/\//i.test(content)) {
             errors.push(`${file.rel}: external CDN or protocol-relative resource href/src forbidden`);
         }
-        if (/autocomplete\s*=\s*["'](?:username|current-password|new-password)["']/i.test(content)) {
+        if (/autocomplete\s*=\s*["']?(?:username|current-password|new-password)["']?/i.test(content)) {
             errors.push(`${file.rel}: browser credential autofill attributes forbidden in demo shell`);
         }
-        if (/(href|src)\s*=\s*["']\/(?!\/)/i.test(content)) {
+        if (/\b(?:href|src|poster|data|action)\s*=\s*["']?\/(?!\/)/i.test(content)) {
             errors.push(`${file.rel}: root-absolute path breaks GitHub Pages subpath hosting`);
         }
         for (const match of content.matchAll(/(?:href|src)\s*=\s*["'](\.\/[^"'#?]+)["']/g)) {
@@ -134,7 +134,7 @@ for (const file of files) {
         for (const match of content.matchAll(/['"`](\.\/images\/[^'"`${}]+)['"`]/g)) {
             referencedAssets.add(match[1]);
         }
-        if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b/.test(content)) {
+        if (/['"`]\/(?:images|css|js|home\.html|index\.html|404\.html|sw\.js|manifest\.webmanifest)\b|(?:location\.href\s*=|fetch\s*\()\s*['"`]\/|['"`]\.\.\/images\//.test(content)) {
             errors.push(`${file.rel}: root-absolute asset/page path forbidden (must be relative ./...)`);
         }
     }

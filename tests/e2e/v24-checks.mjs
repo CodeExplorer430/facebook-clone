@@ -366,4 +366,19 @@ export async function runV24Checks(page, baseUrl, sampleUploadFile) {
         const mod = await import('./js/state/store.js');
         mod.store.unhidePost('post-1');
     });
+
+    // v2.9.6: Friends Birthdays tab obeys Search Friends filter & Reaction Dock Escape restores focus cleanly
+    await page.goto(`${baseUrl}/home.html#/friends`, { waitUntil: 'networkidle' });
+    await page.locator('.view-sidebar button:has-text("Birthdays")').click();
+    await page.fill('input[aria-label="Search friends"]', 'zzzz-no-match');
+    await page.waitForSelector('text=No matching birthdays found.');
+    await page.fill('input[aria-label="Search friends"]', '');
+
+    await page.goto(`${baseUrl}/home.html#/feed`, { waitUntil: 'networkidle' });
+    const likeBtn = page.locator('.post-card').first().locator('.post-action-btn').first();
+    await likeBtn.focus();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Escape');
+    const ariaHidden = await page.locator('.post-card').first().locator('.reaction-dock').getAttribute('aria-hidden');
+    assert.equal(ariaHidden, 'true', 'Reaction dock Escape must close dock cleanly');
 }

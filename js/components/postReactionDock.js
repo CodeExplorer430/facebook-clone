@@ -11,6 +11,11 @@ import { t } from '../utils/i18n.js';
 
 export function closeAllReactionDocks() {
     document.querySelectorAll('.reaction-dock.open').forEach((dock) => {
+        if (dock.contains(document.activeElement)) {
+            const trigger = dock.closest('.post-action-item')?.querySelector('.post-action-btn');
+            if (trigger) trigger.focus();
+            else document.activeElement?.blur?.();
+        }
         dock.classList.remove('open');
         dock.setAttribute('aria-hidden', 'true');
         dock.querySelectorAll('.reaction-choice').forEach((b) => b.setAttribute('tabindex', '-1'));
@@ -49,6 +54,9 @@ export function createReactionActionItem(post, locale) {
 
     function setDockOpen(open) {
         if (open && !reactionDock.classList.contains('open')) closeAllReactionDocks();
+        if (!open && reactionDock.contains(document.activeElement)) {
+            likeBtn.focus();
+        }
         reactionDock.classList.toggle('open', open);
         reactionDock.setAttribute('aria-hidden', String(!open));
         choiceBtns.forEach((btn) => btn.setAttribute('tabindex', open ? '0' : '-1'));
@@ -83,8 +91,8 @@ export function createReactionActionItem(post, locale) {
             choiceBtns[choiceBtns.length - 1]?.focus();
         } else if (event.key === 'Escape') {
             event.stopPropagation();
-            setDockOpen(false);
             likeBtn.focus();
+            setDockOpen(false);
         }
     });
 

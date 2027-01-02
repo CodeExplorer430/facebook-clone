@@ -114,10 +114,10 @@ export function renderFriendsView() {
 
     const sections = [];
     if (friendsTab === 'birthdays') {
-        const bdayUsers = (state.birthdays || [])
+        const bdayUsers = filterBySearch((state.birthdays || [])
             .filter((id) => id !== state.currentUserId && !blocked.has(id))
             .map((id) => state.users[id])
-            .filter(Boolean);
+            .filter(Boolean));
         sections.push(el('section', { className: 'card', style: 'padding:20px;max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:16px;' }, [
             el('h2', { style: 'font-size:20px;' }, 'Today\'s Birthdays'),
             bdayUsers.length ? bdayUsers.map((bdayUser) => {
@@ -146,7 +146,7 @@ export function renderFriendsView() {
                         },
                     }, [wishInput, el('button', { type: 'submit', className: 'btn btn-primary' }, 'Send')]),
                 ]);
-            }) : el('p', {}, 'No birthdays today.'),
+            }) : el('p', {}, q ? 'No matching birthdays found.' : 'No birthdays today.'),
         ]));
     } else {
         if (friendsTab === 'home' || friendsTab === 'requests') {

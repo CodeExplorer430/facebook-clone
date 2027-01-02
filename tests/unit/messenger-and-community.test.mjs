@@ -271,3 +271,28 @@ test('v2.9.5 closure: map-key id enforcement, participants/video/story cleanup, 
     s.toggleArchiveThread('user6');
     assert.equal(Object.keys(s.getState().threads).length, beforeCount);
 });
+
+test('v2.9.6 closure: thread seenBy/name/text & searchable collection string normalization on import', () => {
+    const s = createStore(createMemoryStorage());
+    const b = JSON.parse(s.exportState());
+    b.threads.user2.seenBy = 'not-an-array';
+    b.threads.user2.name = 999;
+    b.threads.user2.messages[0].text = { bad: true };
+    b.groups[0].name = null;
+    b.marketplace[0].title = 42;
+    b.gamingStreams[0].title = null;
+    b.gamingStreams[0].game = 123;
+    b.gamingStreams[0].streamer = false;
+    b.events[0].title = undefined;
+    assert.equal(s.importState(JSON.stringify(b)).ok, true);
+    const st = s.getState();
+    assert.deepEqual(st.threads.user2.seenBy, []);
+    assert.equal(st.threads.user2.name, null);
+    assert.equal(st.threads.user2.messages[0].text, '');
+    assert.equal(st.groups[0].name, '');
+    assert.equal(st.marketplace[0].title, '');
+    assert.equal(st.gamingStreams[0].title, '');
+    assert.equal(st.gamingStreams[0].game, '');
+    assert.equal(st.gamingStreams[0].streamer, '');
+    assert.equal(st.events[0].title, '');
+});
